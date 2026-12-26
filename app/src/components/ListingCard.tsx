@@ -1,6 +1,6 @@
 /* Karte für ein Fahrer-Angebot zum Festpreis (Kundenliste und eigene Angebote) */
-import { Image, View } from 'react-native';
-import { Avatar, Card, Chip, Icon, Stars, T } from './ui';
+import { View } from 'react-native';
+import { Avatar, Card, Chip, Icon, Stars, T, Photo } from './ui';
 import { C } from '@/lib/theme';
 import { money, rating } from '@/lib/format';
 import type { Listing } from '@/lib/api';
@@ -23,7 +23,7 @@ export function ListingCard({ l, onPress, showStatus }: { l: Listing; onPress?: 
   return (
     <Card onPress={onPress} style={{ padding: 12, gap: 8 }}>
       <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-        {photo ? <Image source={{ uri: photo }} style={{ width: 44, height: 44, borderRadius: 22 }} accessibilityLabel="Foto vom Kurier" /> : d ? <Avatar initials={d.initials} size={44} /> : null}
+        {photo ? <Photo source={{ uri: photo }} style={{ width: 44, height: 44, borderRadius: 22 }} accessibilityLabel="Foto vom Kurier" /> : d ? <Avatar initials={d.initials} size={44} /> : null}
         <View style={{ flex: 1, gap: 2 }}>
           {showStatus ? <View style={{ flexDirection: 'row' }}><Chip label={l.active ? 'Aktiv' : 'Pausiert'} tone={l.active ? 'green' : 'grey'} dot /></View>
             : d && <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
@@ -43,7 +43,7 @@ export function ProviderRow({ l }: { l: Listing }) {
   const d = l.driver; if (!d) return null;
   return (
     <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-      {l.driverPhoto ? <Image source={{ uri: l.driverPhoto }} style={{ width: 64, height: 64, borderRadius: 32 }} accessibilityLabel="Foto vom Kurier" /> : <Avatar initials={d.initials} />}
+      {l.driverPhoto ? <Photo source={{ uri: l.driverPhoto }} style={{ width: 64, height: 64, borderRadius: 32 }} accessibilityLabel="Foto vom Kurier" /> : <Avatar initials={d.initials} />}
       <View style={{ flex: 1 }}>
         <T w="bold" size={17} color={C.navy}>{d.company ?? d.name}</T>
         {d.company && <T size={13} color={C.muted}>Ansprechpartner: {d.name}</T>}

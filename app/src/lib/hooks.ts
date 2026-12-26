@@ -41,12 +41,25 @@ export function useAction() {
   return { run, busy, done, error, setError };
 }
 
+/** Ladezeichen am Foto: `upload(feld, async picked => { … pickAndUpload(…, picked) …; Foto eintragen })`.
+ *  `uploading(feld)` gilt ab der Auswahl, bis das Foto eingetragen ist. So lange wird für dasselbe Feld kein zweites angenommen. */
+export function useUpload() {
+  const [fields, setFields] = useState<string[]>([]);
+  const uploading = (field?: string) => (field === undefined ? fields.length > 0 : fields.includes(field));
+  async function upload(field: string, fn: (picked: () => void) => Promise<void>) {
+    if (fields.includes(field)) return;
+    try { await fn(() => setFields(x => [...x, field])); } finally { setFields(x => x.filter(f => f !== field)); }
+  }
+  return { upload, uploading };
+}
+
 /** Foto aufnehmen (Kamera) oder aus der Mediathek wählen und hochladen */
 /** doc = Prüfunterlage → privat gespeichert, ohne Link (Vorschau immer über `local`) */
-export async function pickAndUpload(source: 'camera' | 'library' = 'camera', front = false, square = false, doc = false): Promise<{ id: string; url: string | null; local: string } | null> {
+export async function pickAndUpload(source: 'camera' | 'library' = 'camera', front = false, square = false, doc = false, /** sobald ein Foto gewählt ist, vor dem Hochladen */ picked?: () => void): Promise<{ id: string; url: string | null; local: string } | null> {
   const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.6, allowsEditing: square, ...(square ? { aspect: [1, 1] as [number, number] } : {}), cameraType: front ? ImagePicker.CameraType.front : ImagePicker.CameraType.back };
   const a = source === 'camera' ? await shoot(opts) : await pickOne(opts);
   if (!a) return null;
+  picked?.();
   // Im Browser kommen Handyfotos unverkleinert (oft > 8 MB) → vorher verkleinern; scheitert das, geht das Original hoch
   let small: string | null = null;
   try { small = await renderPhoto(a.uri, square ? { ...NO_EDIT, aspect: '1:1' } : NO_EDIT); } catch { small = null; }

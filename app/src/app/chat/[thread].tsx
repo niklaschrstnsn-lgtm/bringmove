@@ -1,9 +1,9 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, TextInput, View, KeyboardAvoidingView, Platform } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, TextInput, View, KeyboardAvoidingView, Platform } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, ErrorText, Field, HeaderSub, Icon, MAX_W, Radio, Sheet, T, Thumb, ToastView } from '@/components/ui';
+import { Button, ErrorText, Field, HeaderSub, Icon, MAX_W, Radio, Sheet, T, Thumb, ToastView, Photo, PhotoBusy } from '@/components/ui';
 import { LoadState } from '@/components/LoadState';
 import { C, F, ground, isGlass, line, paint, pen } from '@/lib/theme';
 import { refreshAll, useSession } from '@/lib/session';
@@ -119,7 +119,7 @@ export default function Chat() {
           {quick.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{quick.map(q => <Pressable key={q} disabled={sending} onPress={() => send(q)} accessibilityRole="button" style={{ borderWidth: 1.5, borderColor: C.field, borderRadius: 13, paddingHorizontal: 12, paddingVertical: 7 }}><T w="semibold" size={13} color={C.navy}>{q}</T></Pressable>)}{isOrder && <Pressable onPress={() => router.push('/help')} accessibilityRole="button" style={{ flexDirection: 'row', gap: 6, alignItems: 'center', paddingHorizontal: 8, paddingVertical: 7 }}><Icon name="headset" size={17} color={C.blue} /><T w="semibold" size={13} color={C.blue}>Ich brauche Hilfe</T></Pressable>}</ScrollView>}
           {!!blocked && <View accessibilityRole="alert" style={{ flexDirection: 'row', gap: 8, backgroundColor: C.orangeBg, borderRadius: 13, padding: 10 }}>
             <Icon name="warn" size={18} color={C.orange} /><T size={13} color={C.ink} style={{ flex: 1 }}>{blocked}</T></View>}
-          {photo && <View style={{ alignSelf: 'flex-start', marginLeft: 44 }}><Image source={{ uri: photo.uri }} resizeMode="cover" style={{ width: 84, height: 84, borderRadius: 12 }} accessibilityLabel="Ausgewähltes Foto" /><Pressable onPress={() => setPhoto(null)} accessibilityRole="button" accessibilityLabel="Foto entfernen" hitSlop={10} style={{ position: 'absolute', top: 4, right: 4, width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(4,11,46,.72)', alignItems: 'center', justifyContent: 'center' }}><Icon name="x" size={16} color="#fff" /></Pressable></View>}
+          {loadingPhoto ? <PhotoBusy style={{ alignSelf: 'flex-start', marginLeft: 44, width: 84, height: 84, borderRadius: 12 }} /> : photo && <View style={{ alignSelf: 'flex-start', marginLeft: 44 }}><Photo source={{ uri: photo.uri }} resizeMode="cover" style={{ width: 84, height: 84, borderRadius: 12 }} accessibilityLabel="Ausgewähltes Foto" /><Pressable onPress={() => setPhoto(null)} accessibilityRole="button" accessibilityLabel="Foto entfernen" hitSlop={10} style={{ position: 'absolute', top: 4, right: 4, width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(4,11,46,.72)', alignItems: 'center', justifyContent: 'center' }}><Icon name="x" size={16} color="#fff" /></Pressable></View>}
           {isPerson && smileys && <Smileys onPick={s => setText(x => x + s)} />}
           <View style={{ flexDirection: 'row', gap: isPerson ? 6 : 8, alignItems: 'flex-end', ...(isPerson ? { width: '100%' as const, maxWidth: MAX_W, alignSelf: 'center' as const } : {}) }}>
             {isPerson && <RoundButton icon="clip" label="Foto anhängen" busy={loadingPhoto} onPress={() => void addPhoto()} />}
@@ -128,7 +128,7 @@ export default function Chat() {
               onKeyPress={e => { const k = e.nativeEvent as any; if (Platform.OS === 'web' && k.key === 'Enter' && !k.shiftKey && !k.isComposing) { e.preventDefault(); void send(); } }} returnKeyType="send"
               style={[{ flex: isPerson ? 1 : undefined, borderWidth: isPerson ? 0 : 1.5, borderColor: C.field, borderRadius: isPerson ? 24 : 8, paddingHorizontal: 14, paddingTop: isPerson ? 13 : 11, paddingBottom: 11, minHeight: isPerson ? 48 : 46, maxHeight: INPUT_MAX, fontFamily: F.regular, fontSize: 16, color: C.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
             {isPerson && <RoundButton icon="smile" label={smileys ? 'Smileys schließen' : 'Smiley einfügen'} onPress={() => setSmileys(!smileys)} />}</View>
-            {isPerson ? <RoundButton blue icon="send" label="Senden" busy={sending} onPress={() => void send()} /> : <Pressable onPress={() => send()} disabled={sending} style={{ width: 46, height: 46, borderRadius: 16, backgroundColor: C.fill, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Senden">{sending ? <ActivityIndicator color="#fff" /> : <Icon name="send" size={20} color="#fff" />}</Pressable>}
+            {isPerson ? <RoundButton blue icon="send" label="Senden" busy={sending || loadingPhoto} onPress={() => void send()} /> : <Pressable onPress={() => send()} disabled={sending} style={{ width: 46, height: 46, borderRadius: 16, backgroundColor: C.fill, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Senden">{sending ? <ActivityIndicator color="#fff" /> : <Icon name="send" size={20} color="#fff" />}</Pressable>}
           </View>
         </>}
       </View>

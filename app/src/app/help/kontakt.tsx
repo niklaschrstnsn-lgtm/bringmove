@@ -1,12 +1,12 @@
 /** Hilfe → „Kontakt aufnehmen“: Anliegen, Nachricht (max. 1000 Zeichen), optional ein Foto. Wird als Support-Fall angelegt. */
 import { useState } from 'react';
-import { Image, Platform, Pressable, TextInput, View } from 'react-native';
+import { Platform, Pressable, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
-import { Button, ErrorText, Icon, List, Row, Select, T, say } from '@/components/ui';
+import { Button, ErrorText, Icon, List, Row, Select, T, say, Photo, PhotoBusy } from '@/components/ui';
 import { HelpNote, HelpScreen } from '@/components/Help';
 import { C, F, easy, line, paint } from '@/lib/theme';
 import { useSession } from '@/lib/session';
-import { useAction, pickAndUpload } from '@/lib/hooks';
+import { useAction, pickAndUpload, useUpload } from '@/lib/hooks';
 import { post, type Case } from '@/lib/api';
 import { CONTACT_REASONS } from '@/lib/help';
 
@@ -19,6 +19,7 @@ export default function HelpContact() {
   const [file, setFile] = useState<{ id: string; local: string } | null>(null);
   const [tried, setTried] = useState(false);
   const { run, busy, error, setError } = useAction();
+  const { upload, uploading } = useUpload();
   const sub = 'Wähle, wie du uns erreichen möchtest.';
 
   if (!token) return (
@@ -56,14 +57,14 @@ export default function HelpContact() {
       </View>
 
       <View style={{ backgroundColor: C.card, borderRadius: 16, borderWidth: 1.5, borderStyle: 'dashed', borderColor: line('#C9D5EE'), padding: 14, flexDirection: 'row', flexWrap: easy.on ? 'wrap' : 'nowrap', alignItems: 'center', gap: 12 }}>
-        {file ? <Image source={{ uri: file.local }} style={{ width: 52, height: 52, borderRadius: 16 }} accessibilityLabel="Angehängtes Bild" />
+        {uploading() ? <PhotoBusy small style={{ width: 52, height: 52, borderRadius: 16 }} /> : file ? <Photo source={{ uri: file.local }} style={{ width: 52, height: 52, borderRadius: 16 }} accessibilityLabel="Angehängtes Bild" />
           : <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: paint('#E8EFFD'), alignItems: 'center', justifyContent: 'center' }}><Icon name="clip" size={24} color={C.blue} /></View>}
         <View style={{ flex: 1, minWidth: easy.on ? 200 : 0 }}>
-          <T w="bold" size={15} color={C.navy}>{file ? 'Datei angehängt' : 'Optional: Datei anhängen'}</T>
+          <T w="bold" size={15} color={C.navy}>{uploading() ? 'Foto lädt …' : file ? 'Datei angehängt' : 'Optional: Datei anhängen'}</T>
           <T size={13} color={C.muted}>z. B. Screenshot oder Beleg</T>
         </View>
-        {file ? <Pressable onPress={() => setFile(null)} accessibilityRole="button" accessibilityLabel="Datei entfernen" hitSlop={8}><Icon name="trash" size={20} color={C.red} /></Pressable>
-          : <Button small kind="outline" label="Datei auswählen" onPress={async () => { const up = await run(() => pickAndUpload('library')); if (up) setFile(up); }} />}
+        {uploading() ? null : file ? <Pressable onPress={() => setFile(null)} accessibilityRole="button" accessibilityLabel="Datei entfernen" hitSlop={8}><Icon name="trash" size={20} color={C.red} /></Pressable>
+          : <Button small kind="outline" label="Datei auswählen" onPress={() => upload('file', async picked => { const up = await run(() => pickAndUpload('library', false, false, false, picked)); if (up) setFile(up); })} />}
       </View>
 
       <HelpNote icon="shield" title="Deine Angaben" text="Deine Daten werden vertraulich behandelt und nur zur Bearbeitung deiner Anfrage genutzt." />

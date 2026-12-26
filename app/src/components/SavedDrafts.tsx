@@ -1,8 +1,8 @@
 /* Selbst gespeicherte Entwürfe von Transportanfragen (Wunsch Eigentümer 23.12.2026). Liegen nur auf diesem Gerät,
  * gehören zum angemeldeten Konto und werden nie von selbst veröffentlicht (anders als die wartende Anfrage in DraftCard). */
-import { Image, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { Card, Icon, T } from './ui';
+import { Card, Icon, T, Photo } from './ui';
 import { C } from '@/lib/theme';
 import { dmy } from '@/lib/format';
 import { useSession } from '@/lib/session';
@@ -20,7 +20,7 @@ export function SavedDrafts() {
             <Pressable onPress={() => router.push({ pathname: '/customer/request', params: { draft: d.id } })} accessibilityRole="button" accessibilityLabel={`Entwurf ${name} weiter bearbeiten`}
               style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <View style={{ width: 44, height: 44, borderRadius: 13, overflow: 'hidden', backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}>
-                {image ? <Image source={{ uri: image }} style={{ width: '100%', height: '100%' }} /> : <Icon name="box" size={22} color={C.iconNavy} />}
+                {image ? <Photo source={{ uri: image }} style={{ width: '100%', height: '100%' }} /> : <Icon name="box" size={22} color={C.iconNavy} />}
               </View>
               <View style={{ flex: 1 }}>
                 <T w="semibold" size={15.5} color={C.navy} numberOfLines={1}>{name}</T>

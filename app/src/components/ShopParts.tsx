@@ -1,8 +1,8 @@
 /* Bausteine der Laden-Profile: Karte in der Liste, Kopf, Artikel, Platzhalter solange die Läden aus sind */
 import type { ReactNode } from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { Avatar, Button, Empty, HeaderSub, Screen, Stars, T } from '@/components/ui';
+import { Avatar, Button, Empty, HeaderSub, Screen, Stars, T, Photo } from '@/components/ui';
 import { FOLLOW_SPACE, FollowButton, useCanFollow } from '@/components/FollowButton';
 import { Icon } from '@/components/Icon';
 import { Soon } from '@/components/Soon';
@@ -16,7 +16,7 @@ export const priceText = (a: ShopArticle) => a.price == null ? 'Preis auf Anfrag
 
 export function ShopLogo({ s, size = 56 }: { s: Pick<ShopCard, 'name' | 'logo'>; size?: number }) {
   if (!s.logo) return <Avatar initials={initialsOf(s.name)} size={size} />;
-  return <Image source={{ uri: s.logo }} accessibilityLabel={`Logo ${s.name}`} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: C.card, borderWidth: 1, borderColor: C.line }} resizeMode="cover" />;
+  return <Photo source={{ uri: s.logo }} accessibilityLabel={`Logo ${s.name}`} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: C.card, borderWidth: 1, borderColor: C.line }} resizeMode="cover" />;
 }
 export function OpenLine({ s, size = 14 }: { s: ShopCard; size?: number }) {
   return s.open ? <T w="medium" size={size} color={s.open.open ? C.green : C.muted}>{s.open.label}</T> : null;
@@ -47,7 +47,7 @@ export function ArticleGrid({ items, onOpen }: { items: ShopArticle[]; onOpen: (
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6, rowGap: 16 }}>{items.map(a => (
       <Pressable key={a.id} onPress={() => onOpen(a)} accessibilityRole="button" accessibilityLabel={`Artikel ${a.name}`} style={({ pressed }) => ({ width: '50%', paddingHorizontal: 6, gap: 6, opacity: pressed ? 0.7 : 1 })}>
-        {a.image ? <Image source={{ uri: a.image }} style={{ width: '100%', aspectRatio: 1, borderRadius: R.field, backgroundColor: C.greyBg, opacity: a.available ? 1 : 0.5 }} resizeMode="cover" />
+        {a.image ? <Photo source={{ uri: a.image }} style={{ width: '100%', aspectRatio: 1, borderRadius: R.field, backgroundColor: C.greyBg, opacity: a.available ? 1 : 0.5 }} resizeMode="cover" />
           : <View style={{ width: '100%', aspectRatio: 1, borderRadius: R.field, backgroundColor: C.soft2, alignItems: 'center', justifyContent: 'center' }}><Icon name="tag" size={34} color={C.navySoft} /></View>}
         <View><T w="medium" size={15} color={C.navy} numberOfLines={2}>{a.name}</T><T w="bold" size={15} color={C.navy}>{priceText(a)}</T>
           {!a.available && <T size={13} color={C.muted}>Gerade nicht da</T>}</View>
