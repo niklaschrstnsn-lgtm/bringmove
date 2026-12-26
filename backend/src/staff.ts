@@ -39,6 +39,7 @@ import { detailsOut } from './details.ts';
 import { cancelReasonsOf, cancelReasonStats } from './cancelreasons.ts';
 import { carryAgreed } from './carry.ts';
 import { createToken, consumeToken, sendSafe, templates, deviceLabel } from './email.ts';
+import { driversOnline, openChecks, suspendedDrivers } from './checks.ts';
 
 export type StaffRole = 'owner' | 'admin' | 'support' | 'viewer';
 export const STAFF_ROLES: StaffRole[] = ['owner', 'admin', 'support', 'viewer'];
@@ -294,7 +295,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
   /* ===== Übersicht ===== */
   app.get('/api/staff/overview', async req => {
     const s = requireStaff(req, 'tickets.read'); const perms = permissionsOf(s.role);
-    const n = (sql: string, ...p: any[]) => one(sql, ...p)!.n as number;
+    const n = (sql: string, ...p: any[]) => one(sql, ...p)!.n as number, checks = openChecks();
     return {
       tickets: {
         open: n('SELECT COUNT(*) n FROM cases WHERE step < 4'),
@@ -305,9 +306,9 @@ export function registerStaffRoutes(app: FastifyInstance) {
         mine: s.userId ? n('SELECT COUNT(*) n FROM cases WHERE step < 4 AND assignee_id = ?', s.userId) : 0,
       },
       chats: { unanswered: supportThreads(s.userId).filter(t => t.waiting).length },
-      drivers: { pending: n(`SELECT COUNT(*) n FROM drivers WHERE verification = 'pending'`), suspended: n(`SELECT COUNT(*) n FROM drivers WHERE verification = 'suspended'`), online: n('SELECT COUNT(*) n FROM drivers WHERE online = 1') },
-      identity: { pending: n(`SELECT COUNT(*) n FROM users WHERE identity_status = 'pending' AND deleted_at IS NULL`) },
-      selfies: { pending: n(`SELECT COUNT(*) n FROM drivers WHERE selfie_status = 'checking'`) },
+      drivers: { pending: checks.drivers, suspended: suspendedDrivers(), online: driversOnline() },
+      identity: { pending: checks.identities },
+      selfies: { pending: checks.selfies }, trade: { pending: checks.trade },
       companies: { pending: listCompanyIds('pending').length, total: listCompanyIds().length },
       orders: {
         open: n(`SELECT COUNT(*) n FROM orders WHERE status = 'open'`),
