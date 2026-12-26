@@ -3,11 +3,13 @@
  * Ein Browser-Tab kann tagelang eine alte App-Version weiterlaufen lassen – und beim Zurückblättern oder
  * Wiederherstellen eines Tabs holt der Browser sie sogar aus dem Speicher. Darum vergleicht die App ihr eigenes
  * JS-Paket mit dem, das der Server gerade ausliefert (`/api/meta.webBundle`), und lädt bei Abweichung einmal neu:
- * beim Start und immer, wenn man zur App zurückkehrt (Tab wieder sichtbar). Nicht während man etwas tippt. */
+ * beim Start und immer, wenn man zur App zurückkehrt (Tab wieder sichtbar). Nicht während man etwas ausfüllt oder ein Foto
+ * aufnimmt: Auch die Rückkehr aus der Kamera zählt als „wieder sichtbar“ und hätte sonst Code und Foto gelöscht. */
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { API_URL } from './api';
 import { shopSite } from './door';
+import { onHold } from './hold';
 
 const KEY = 'bringmove.reloadedFor';
 
@@ -21,16 +23,19 @@ function runningBundle(): string | null {
   return null;
 }
 
+/** Steht gerade etwas in einem Eingabefeld? Dann erst beim nächsten Zurückkehren neu laden */
+const filling = () => Array.from(document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea')).some(el => !!el.value && !['checkbox', 'radio', 'range', 'hidden'].includes(el.type));
+
 export async function checkForUpdate() {
   const mine = runningBundle();
-  if (!mine) return false;
+  if (!mine || onHold() || filling()) return false;
   let latest: string | null = null;
   try {
     const r = await fetch(`${API_URL}/api/meta`, { cache: 'no-store' });
     if (!r.ok) return false;
     latest = ((await r.json()) as { webBundle?: string | null; shopBundle?: string | null })[shopSite ? 'shopBundle' : 'webBundle'] ?? null;
   } catch { return false; }
-  if (!latest || latest === mine) return false;
+  if (!latest || latest === mine || onHold() || filling()) return false;
   // Höchstens einmal pro neuer Version neu laden (kein Endlos-Neuladen, falls etwas schiefgeht)
   try { if (sessionStorage.getItem(KEY) === latest) return false; sessionStorage.setItem(KEY, latest); } catch { /* privat-Modus */ }
   location.reload();

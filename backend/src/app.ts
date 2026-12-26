@@ -64,7 +64,7 @@ import { purgeChats, purgeThread } from './chatpurge.ts';
 import { registerJob, pokeJobs, jobStatus, runDueJobs } from './jobs.ts';
 import { sendDigests } from './email.ts';
 import { messageFindings } from './contact.ts';
-import { assertReply, repliesFor } from './chatreplies.ts';
+import { assertReply, freeText, isReply, repliesFor } from './chatreplies.ts';
 import { assertChatOpen, assertIdentity, blockedAttempt, chatLocked, cleanupWatch, finishIdentity, forgetWatch, identityRequestOut, rememberSuspended } from './watch.ts';
 import { cleanupGroups, forgetGroups, ownPhoto, registerGroupRoutes } from './groups.ts';
 import { addPhoto, assertPersonMessage, cleanupPeople, forgetPeople, personHead, personThreadAccess, personThreadsOf, photosIn, readUntil, registerPeopleRoutes, touchPersonThread } from './people.ts';
@@ -768,7 +768,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     tx(() => threads.forEach(t => hideThread(a.userId, t)));
     return { ok: true };
   });
-  /** Auftrag und Festpreis-Angebot: nur fertige Nachrichten (chatreplies.ts). Marktplatz: Filter (contact.ts) – vor bestätigter Zahlung keine
+  /** Festpreis-Angebot: nur fertige Nachrichten (chatreplies.ts). Auftrag: fertige Nachrichten und freier Text. Marktplatz und Auftrag: Filter (contact.ts) – vor bestätigter Zahlung keine
    *  Kontaktdaten, nie Absprachen an der Plattform vorbei; Versuche werden gezählt (watch.ts). Support-Chat: frei. */
   const replyRole = (uid: string, thread: string) => {
     const m = thread.match(/^order:(.+)$/);
@@ -777,17 +777,25 @@ export async function buildApp(): Promise<FastifyInstance> {
   };
   function assertMessageAllowedIn(uid: string, thread: string, body: string) {
     if (thread.startsWith('support:')) return;
-    assertReply(thread, replyRole(uid, thread), body);
+    const role = replyRole(uid, thread);
+    if (freeText(thread)) {
+      if (isReply(thread, role, body)) return; // Knöpfe gehen immer, auch wenn freier Text gesperrt ist
+      assertChatOpen(uid, thread);
+      const bad = messageFindings(body, paymentConfirmed(thread.slice('order:'.length)));
+      if (bad.length) blockedAttempt(uid, thread, bad, body);
+      return;
+    }
+    assertReply(thread, role, body);
     const it = itemThreadAccess(uid, thread); if (!it) return;
     assertChatOpen(uid, thread);
     const buyer = thread.split(':')[2];
     const found = messageFindings(body, !!one(`SELECT 1 FROM purchases WHERE item_id = ? AND buyer_id = ? AND status IN ('accepted','completed','disputed')`, it.item.id, buyer));
     if (found.length) blockedAttempt(uid, thread, found, body);
   }
-  /** Womit wird hier geschrieben? replies = Knöpfe (null = freier Text), locked = Chat für dieses Konto gesperrt */
+  /** Womit wird hier geschrieben? replies = Knöpfe (null = nur freier Text), free = Knöpfe und freier Text, locked = freier Text für dieses Konto gesperrt */
   app.get('/api/threads/:thread/replies', async req => {
     const a = requireAuth(req); const thread = decodeURIComponent((req.params as any).thread); canAccess(a.userId, thread);
-    return { replies: repliesFor(thread, replyRole(a.userId, thread)), locked: chatLocked(a.userId, thread), ...(thread.startsWith('person:') ? { person: personHead(a.userId, thread) } : {}), ...(thread.startsWith('support:') ? { assistant: chatHelp(a.userId, supportRole(a)) } : {}) };
+    return { replies: repliesFor(thread, replyRole(a.userId, thread)), free: freeText(thread), locked: chatLocked(a.userId, thread), ...(thread.startsWith('person:') ? { person: personHead(a.userId, thread) } : {}), ...(thread.startsWith('support:') ? { assistant: chatHelp(a.userId, supportRole(a)) } : {}) };
   });
   app.post('/api/threads/:thread/messages', async req => {
     const a = requireAuth(req); const thread = decodeURIComponent((req.params as any).thread); canAccess(a.userId, thread);
@@ -821,6 +829,20 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (thread.startsWith('support:')) answerInChat(a.userId, supportRole(a), body);
     run('INSERT OR REPLACE INTO thread_reads (user_id, thread, last_read_at) VALUES (?,?,?)', a.userId, thread, now());
     return { ok: true };
+  });
+
+  /** Kunde schickt dem Kurier den Abholcode in den Chat (Wunsch Eigentümer 25.12.2026), z. B. wenn der Verkäufer ihn nicht zur Hand hat.
+   *  Steht danach im Verlauf des Auftrags: Der Code kam dann vom Kunden, nicht vom Verkäufer. */
+  app.post('/api/orders/:oid/share-pickup-code', async req => {
+    const a = requireAuth(req), o = O.getOrder((req.params as any).oid);
+    if (o.customer_id !== a.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
+    if (!o.driver_id || !['confirmed', 'at_pickup'].includes(o.status)) fail(409, 'state', 'Der Abholcode wird gerade nicht gebraucht.');
+    throttle('sharecode:' + o.id, 5, 60 * 60_000, 'Du hast den Code schon mehrmals geschickt. Er steht im Chat.');
+    const thread = `order:${o.id}`;
+    postMessage(thread, a.userId, `Abholcode: ${o.pickup_code}`);
+    O.event(o.id, 'Kunde hat dem Kurier den Abholcode geschickt');
+    for (const uid of new Set([o.driver_id, o.assigned_driver_id])) if (uid) notify(uid, { type: 'message', title: userNameSafe(a.userId), body: `Der Abholcode für „${o.title}“ ist da.`, link: { screen: 'chat', params: { thread } } });
+    return O.orderView(O.getOrder(o.id), a);
   });
 
   /** Gesprächspartner melden (Belästigung, Betrugsversuch, Spam). Landet in der Konsole unter Marktplatz → „Gemeldete Nutzer“,

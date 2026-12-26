@@ -1,4 +1,5 @@
 /* Marktplatz: meine Inserate, Käufe, Verkäufe und Merkliste */
+import { withAccount } from '@/components/NeedAccount';
 import { useFees } from '@/lib/fees';
 import { useMarketLive } from '@/lib/market';
 import { MarketSoon } from '@/components/MarketSoon';
@@ -91,4 +92,5 @@ function Mine() {
 }
 
 /** Marktplatz vorerst aus: nur „Bald verfügbar“ */
-export default function MineGate() { return useMarketLive() ? <Mine /> : <MarketSoon />; }
+const MinePage = withAccount('Mein Marktplatz', 'Hier stehen deine Inserate, Käufe und gemerkten Artikel.', Mine);
+export default function MineGate() { return useMarketLive() ? <MinePage /> : <MarketSoon />; }

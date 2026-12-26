@@ -68,18 +68,41 @@ const { messageFindings } = await import('../src/contact.ts');
 const say = (t: string, thread: string, body: string) => call('POST', `/threads/${encodeURIComponent(thread)}/messages`, t, { body });
 const reports = async (uid: string) => ((await call('GET', '/staff/market/user-reports', chef)).body.find((x: any) => x.user.id === uid)?.reports ?? []) as any[];
 
-test('Auftrags-Chat: Knöpfe je Rolle, kein freier Text, Support bleibt frei', async () => {
+test('Auftrags-Chat: Knöpfe je Rolle und freier Text mit Filter, nach drei Versuchen nur noch Knöpfe, Support bleibt frei', async () => {
   const c = await customer(), d = await courier(), oid = await book(c, d, 20), th = `order:${oid}`;
   const rep = async (t: string, x = th) => (await call('GET', `/threads/${encodeURIComponent(x)}/replies`, t)).body;
   const rc = await rep(c.token), rd = await rep(d.token);
-  assert.ok(rc.replies.includes('Bitte klingeln.')); assert.ok(rd.replies.includes('Niemand öffnet.')); assert.equal(rc.locked, false);
+  assert.ok(rc.replies.includes('Bitte klingeln.')); assert.ok(rd.replies.includes('Niemand öffnet.')); assert.equal(rc.locked, false); assert.equal(rc.free, true);
   for (const x of rc.replies) assert.equal((await say(c.token, th, x)).status, 200, x);
   assert.equal((await say(d.token, th, 'Bin in 10 Min. da.')).status, 200, 'ältere App-Version');
-  assert.equal((await say(c.token, th, 'Wollen wir das bar machen?')).body.error, 'buttons_only');
-  assert.equal((await say(c.token, th, 'Niemand öffnet.')).body.error, 'buttons_only', 'Knopf der anderen Seite');
+  assert.equal((await say(c.token, th, 'Die Klingel ist kaputt, ruf kurz an: 0151 2345678')).status, 200, 'Kontakt ist nach der Buchung erlaubt');
+  assert.equal((await say(d.token, th, 'Ich stehe hinten im Hof.')).status, 200);
+  let x = await say(c.token, th, 'Überweise lieber auf DE89 3704 0044 0532 0130 00'); assert.equal(x.body.error, 'contact_blocked');
+  x = await say(c.token, th, 'Lass uns das ohne die App regeln'); assert.match(x.body.message, /Beim nächsten Versuch/);
+  assert.equal((await say(c.token, th, 'Können wir das privat machen?')).body.error, 'chat_locked');
+  assert.equal((await say(c.token, th, 'Bis gleich!')).body.error, 'chat_locked'); assert.equal((await rep(c.token)).locked, true);
+  assert.equal((await say(c.token, th, 'Bitte klingeln.')).status, 200, 'Knöpfe gehen weiter'); assert.equal((await say(d.token, th, 'Alles klar, bis gleich!')).status, 200, 'Gegenseite nicht betroffen');
+  assert.match((await reports(c.id))[0].details, /Auftrags-Chat/);
   assert.equal((await rep(c.token, `support:${c.id}`)).replies, null);
   assert.equal((await say(c.token, `support:${c.id}`, 'Meine Nummer ist 0151 2345678')).status, 200);
   assert.equal((await call('GET', `/threads/${encodeURIComponent(th)}/replies`, (await customer()).token)).status, 404);
+});
+
+test('Abholcode im Chat: nur der Kunde, nur bis zur Abholung, danach kann der Kurier ihn übernehmen', async () => {
+  const c = await customer(), d = await courier(), oid = await book(c, d, 20), th = `order:${oid}`;
+  const view = async (t: string) => (await call('GET', `/orders/${oid}`, t)).body, share = (t: string) => call('POST', `/orders/${oid}/share-pickup-code`, t);
+  const code = (await view(c.token)).pickupCode as string;
+  assert.equal((await view(c.token)).pickupCodeSent, false); assert.equal((await view(d.token)).sharedPickupCode, null, 'Kurier sieht den Code nicht von selbst');
+  assert.equal((await share(d.token)).status, 404); assert.equal((await share((await customer()).token)).status, 404);
+  assert.equal((await say(d.token, th, `Ist es ${code}?`)).status, 200); assert.equal((await view(d.token)).sharedPickupCode, null, 'nur Nachrichten des Kunden zählen');
+  const r = await share(c.token); assert.equal(r.status, 200); assert.equal(r.body.pickupCodeSent, true); assert.ok(r.body.events.some((e: any) => /Abholcode geschickt/.test(e.text)));
+  assert.equal((await call('GET', `/threads/${encodeURIComponent(th)}/messages`, d.token)).body.at(-1).body, `Abholcode: ${code}`);
+  const n = (await call('GET', '/notifications', d.token)).body[0]; assert.match(n.body, /Abholcode/); assert.ok(!n.body.includes(code), 'Code steht nicht in der Mitteilung');
+  assert.equal((await view(d.token)).sharedPickupCode, code);
+  run(`UPDATE orders SET pickup_code = '000111', pickup_code_renewed_at = ? WHERE id = ?`, Date.now(), oid);
+  assert.equal((await view(d.token)).sharedPickupCode, null, 'nach neuem Code zählt der alte nicht'); assert.equal((await view(c.token)).pickupCodeSent, false);
+  run(`UPDATE orders SET status = 'in_transit' WHERE id = ?`, oid);
+  assert.equal((await share(c.token)).body.error, 'state');
 });
 
 test('Filter: erkannte Umgehung und normale Sätze', () => {

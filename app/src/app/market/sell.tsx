@@ -1,5 +1,6 @@
 /* Marktplatz: Artikel einstellen oder bearbeiten (Biete/Suche → Fotos → Angaben → Preis → Standort und Übergabe).
  * Fotos: mehrere auf einmal wählen, einzeln drehen/zuschneiden/verschieben (components/PhotoEditor.tsx, lib/photos.ts). */
+import { withAccount } from '@/components/NeedAccount';
 import { MarketSoon } from '@/components/MarketSoon';
 import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
@@ -222,4 +223,5 @@ function SellForm({ item, draft, startKind }: { item?: MarketItem; draft?: Marke
 }
 
 /** Marktplatz vorerst aus: nur „Bald verfügbar“ */
-export default function SellGate() { return useMarketLive() ? <Sell /> : <MarketSoon />; }
+const SellPage = withAccount('Artikel verkaufen', 'Um etwas zu verkaufen oder zu verschenken, brauchen wir dein Konto.', Sell);
+export default function SellGate() { return useMarketLive() ? <SellPage /> : <MarketSoon />; }

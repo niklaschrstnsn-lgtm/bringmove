@@ -165,7 +165,7 @@ export type Order = {
   /** Unterwegs: teilt der Kurier seinen Live-Standort für diesen Auftrag? */
   locationSharing?: boolean;
   /** Kuriersicht: direkte Zahlung des Kunden */ directPay?: Payment | null;
-  driver?: DriverPublic | null; pickupCode?: string | null; deliveryCode?: string | null; codeRevealed?: boolean;
+  driver?: DriverPublic | null; pickupCode?: string | null; /** Kunde: Code schon im Chat an den Kurier geschickt */ pickupCodeSent?: boolean; /** Kurier: Code, den der Kunde im Chat geschickt hat */ sharedPickupCode?: string | null; deliveryCode?: string | null; codeRevealed?: boolean;
   myRating?: { stars: number; comment: string } | null; events?: { text: string; at: number }[]; thread?: string | null;
   customer?: { id?: string; name: string }; pickupAttemptsLeft?: number; deliveryAttemptsLeft?: number;
   myOffer?: { id: string; price: number; helpers: number | null; mode?: 'car' | 'cargobike' | 'bike' | 'foot' | null; status: string; at: number; kind?: 'accept' | 'counter' | null; carryTo?: CarryPledge | null } | null; wishPrice?: number | null; deliveryCodeLength?: number;
@@ -215,7 +215,7 @@ export type Notification = { id: string; type: string; title: string; body: stri
 export type Thread = { thread: string; orderId: string | null; title: string; subtitle: string; image: string | null; /** Gesprächspartner (null = Support, Marktplatz) */ person?: { avatarUrl: string | null; initials: string } | null; canWrite: boolean; last: { body: string; mine: boolean; at: number } | null; unread: number };
 /** Fertige Nachrichten für diese Unterhaltung; null = freier Text. locked = Chat für dieses Konto gesperrt */
 /** assistant: nur im Support-Chat (backend/src/supportbot.ts). bot = Assistent antwortet, waiting = an das Team übergeben, human = ein Mitarbeiter schreibt */
-export type Replies = { replies: string[] | null; locked: boolean; assistant?: { state: 'bot' | 'waiting' | 'human'; links: { label: string; to: string }[]; quick: string[] }; /** Private Unterhaltung aus der Community (backend/src/people.ts) */ person?: ChatPerson };
+export type Replies = { replies: string[] | null; /** neben den Knöpfen auch freier Text (Auftrags-Chat) */ free?: boolean; locked: boolean; assistant?: { state: 'bot' | 'waiting' | 'human'; links: { label: string; to: string }[]; quick: string[] }; /** Private Unterhaltung aus der Community (backend/src/people.ts) */ person?: ChatPerson };
 export type ChatPerson = { id: string; name: string; avatarUrl: string | null; initials: string; online: boolean; blocked: boolean; canWrite: boolean; about: { postId: string; title: string } | null };
 export type Message = { id: string; body: string; system: boolean; bot?: boolean; mine: boolean; fromSupport: boolean; at: number; /** nur private Chats: vom Gegenüber gelesen, Foto */ read?: boolean; photo?: string | null };
 export type Case = { id: string; orderId: string | null; orderTitle: string; type: string; description: string; step: number; question: string | null; answer: string | null; createdAt: number; photos: string[]; history: { text: string; at: number }[] };

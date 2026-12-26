@@ -16,6 +16,7 @@ import { DeskExample, DeskSplit } from '@/components/DeskBar';
 import { CLASSIC as C, easy } from '@/lib/theme';
 import { Classic } from '@/lib/look';
 import { publishDraft, type Req } from '@/lib/draft';
+import { backTo, openAfterLogin } from '@/lib/weiter';
 
 export function Logo() {
   return <View style={{ alignItems: 'center', marginTop: 18 }}><BrandLogo height={52} /></View>;
@@ -28,13 +29,13 @@ function DemoReset() {
 }
 
 function LoginPage() {
-  const params = useLocalSearchParams<{ role?: string; publish?: string; ziel?: string }>();
-  return <LoginForm role={params.role ?? (shopDoor || params.ziel === 'webseite' ? 'shop' : undefined)} publish={params.publish} ziel={params.ziel} />;
+  const params = useLocalSearchParams<{ role?: string; publish?: string; ziel?: string; weiter?: string }>();
+  return <LoginForm role={params.role ?? (shopDoor || params.ziel === 'webseite' ? 'shop' : undefined)} publish={params.publish} ziel={params.ziel} weiter={backTo(params.weiter)} />;
 }
 
 const BG = require('@/assets/images/brand/start-bg.jpg');
 /** Eine Anmeldung für alle (Wunsch Eigentümer 23.12.2026): die App erkennt am Konto, ob Kunde, Kurier oder Geschäft, und öffnet den passenden Bereich */
-function LoginForm({ role, publish, ziel }: { role?: string; publish?: string; ziel?: string }) {
+function LoginForm({ role, publish, ziel, weiter }: { role?: string; publish?: string; ziel?: string; /** Seite, auf der es danach weitergeht (Marktplatz als Gast) */ weiter?: string }) {
   const insets = useSafeAreaInsets(), desk = useDesk();
   const { login, google, apple, draft, saveDraft, showToast } = useSession();
   const [email, setEmail] = useState(''), [pw, setPw] = useState(''), [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false);
@@ -47,7 +48,7 @@ function LoginForm({ role, publish, ziel }: { role?: string; publish?: string; z
     setBusy(true); setErr(null);
     try {
       const r = await google(credential);
-      if ('needsSignup' in r) { setPendingGoogle({ provider: 'google', credential, email: r.email, firstName: r.firstName, lastName: r.lastName }); router.push({ pathname: '/register', params: { role: role ?? '', publish: publish ?? '', ziel: ziel ?? '', google: '1' } }); return; }
+      if ('needsSignup' in r) { setPendingGoogle({ provider: 'google', credential, email: r.email, firstName: r.firstName, lastName: r.lastName }); router.push({ pathname: '/register', params: { role: role ?? '', publish: publish ?? '', ziel: ziel ?? '', weiter: weiter ?? '', google: '1' } }); return; }
       await afterLogin(r);
     } catch (e) { setErr(e instanceof ApiError ? e.message : 'Anmeldung mit Google fehlgeschlagen.'); } finally { setBusy(false); }
   }
@@ -55,12 +56,13 @@ function LoginForm({ role, publish, ziel }: { role?: string; publish?: string; z
     setBusy(true); setErr(null);
     try {
       const r = await apple(credential, { firstName, lastName });
-      if ('needsSignup' in r) { setPendingGoogle({ provider: 'apple', credential, email: r.email, firstName: r.firstName, lastName: r.lastName }); router.push({ pathname: '/register', params: { role: role ?? '', publish: publish ?? '', ziel: ziel ?? '', google: '1' } }); return; }
+      if ('needsSignup' in r) { setPendingGoogle({ provider: 'apple', credential, email: r.email, firstName: r.firstName, lastName: r.lastName }); router.push({ pathname: '/register', params: { role: role ?? '', publish: publish ?? '', ziel: ziel ?? '', weiter: weiter ?? '', google: '1' } }); return; }
       await afterLogin(r);
     } catch (e) { setErr(e instanceof ApiError ? e.message : 'Anmeldung mit Apple fehlgeschlagen.'); } finally { setBusy(false); }
   }
   async function afterLogin(me: Me) {
     {
+      if (weiter) { openAfterLogin(me, weiter, ziel); return; }
       if (me.role === 'driver' || me.shopAccount) { router.replace(homePath(me, ziel)); return; }
       if (publish && draft) {
         if (me.contactOpen) { router.replace('/customer'); return; } // Eingangssperre; die Anfrage bleibt als Entwurf
@@ -104,6 +106,7 @@ function LoginForm({ role, publish, ziel }: { role?: string; publish?: string; z
         </View>
         <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, marginTop: -24, paddingHorizontal: 20, paddingTop: 22, paddingBottom: insets.bottom + 18, gap: 14 }}>
           {form}
+          {!!weiter && <LinkBtn label="Noch kein Konto? Kostenlos registrieren" onPress={() => router.push({ pathname: '/register', params: { role: 'customer', weiter } })} />}
           {publish && <LinkBtn label="Noch kein Konto? Registrieren" onPress={() => router.push({ pathname: '/register', params: { role: role ?? '', publish } })} />}
           <Pressable onPress={() => router.push('/help')} accessibilityRole="link" hitSlop={8} style={{ alignSelf: 'center' }}><T w="semibold" size={15} color={C.blue} style={{ textDecorationLine: 'underline' }}>Hilfe & Support</T></Pressable>
           {isDemo() && <DemoReset />}

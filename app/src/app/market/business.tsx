@@ -1,4 +1,5 @@
 /* Marktplatz: Händlerprofil – Pflichtangaben für gewerbliche Verkäufer, Prüfung durch das BringMove-Team */
+import { withAccount } from '@/components/NeedAccount';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
@@ -48,7 +49,7 @@ function Editor({ data, onDone }: { data: BusinessOwn; onDone: () => void }) {
   </>;
 }
 
-export default function BusinessScreen() {
+function BusinessScreen() {
   const q = useQuery({ queryKey: ['market-business'], queryFn: () => get<BusinessOwn>('/market/business') });
   const [editing, setEditing] = useState(false);
   const shop = !!useSession().me?.shopAccount;
@@ -70,3 +71,5 @@ export default function BusinessScreen() {
     </Screen>
   );
 }
+
+export default withAccount('Händlerprofil', 'Hier hinterlegen Händler ihre Angaben.', BusinessScreen);

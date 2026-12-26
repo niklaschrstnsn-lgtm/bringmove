@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import { get, uploadPhoto, ApiError, type Order, type Offer } from './api';
 import { renderPhoto, NO_EDIT } from './photos';
+import { pickOne, shoot } from './camera';
 import { queryClient, refreshAll, useSession } from './session';
 
 export const useOrders = (scope: 'active' | 'past' | 'all' = 'all', enabled = true) =>
@@ -43,18 +44,13 @@ export function useAction() {
 /** Foto aufnehmen (Kamera) oder aus der Mediathek wählen und hochladen */
 /** doc = Prüfunterlage → privat gespeichert, ohne Link (Vorschau immer über `local`) */
 export async function pickAndUpload(source: 'camera' | 'library' = 'camera', front = false, square = false, doc = false): Promise<{ id: string; url: string | null; local: string } | null> {
-  const perm = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
   const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.6, allowsEditing: square, ...(square ? { aspect: [1, 1] as [number, number] } : {}), cameraType: front ? ImagePicker.CameraType.front : ImagePicker.CameraType.back };
-  let res: ImagePicker.ImagePickerResult;
-  if (source === 'camera' && perm.granted) {
-    try { res = await ImagePicker.launchCameraAsync(opts); } catch { res = await ImagePicker.launchImageLibraryAsync(opts); } // z. B. Simulator/Web ohne Kamera
-  } else res = await ImagePicker.launchImageLibraryAsync(opts);
-  if (res.canceled || !res.assets?.[0]) return null;
-  const a = res.assets[0];
+  const a = source === 'camera' ? await shoot(opts) : await pickOne(opts);
+  if (!a) return null;
   // Im Browser kommen Handyfotos unverkleinert (oft > 8 MB) → vorher verkleinern; scheitert das, geht das Original hoch
   let small: string | null = null;
   try { small = await renderPhoto(a.uri, square ? { ...NO_EDIT, aspect: '1:1' } : NO_EDIT); } catch { small = null; }
-  const up = small ? await uploadPhoto(small, 'image/jpeg', undefined, doc) : await uploadPhoto(a.uri, a.mimeType ?? 'image/jpeg', (a as any).file, doc);
+  const up = small ? await uploadPhoto(small, 'image/jpeg', undefined, doc) : await uploadPhoto(a.uri, a.mimeType ?? 'image/jpeg', a.file, doc);
   return { ...up, local: small ?? a.uri };
 }
 
