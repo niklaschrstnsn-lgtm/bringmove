@@ -43,7 +43,7 @@ test('Nach der Buchung: Auftragsseite mit Abholcode als erster Aufgabe, auch auf
   // Erledigt: Aufgabe weg, der Code bleibt weiter unten stehen – auch nach dem Neuladen
   await btn(page, 'Schon verschickt').click();
   await expect(seen(page, 'Abholcode an den Verkäufer schicken')).toHaveCount(0);
-  await expect(btn(page, 'Code noch einmal schicken')).toBeVisible();
+  await expect(btn(page, 'Code noch einmal an Verkäufer schicken')).toBeVisible();
   await back(page);
   await expect(seen(page, 'Kommode').first()).toBeVisible();
   await expect(seen(page, 'Abholcode an den Verkäufer schicken')).toHaveCount(0);
