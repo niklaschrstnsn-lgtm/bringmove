@@ -8,7 +8,7 @@ test('Kunde: Suchfeld der Startseite öffnet die Anfrage mit dem Gegenstand', as
   await register(page, 'customer', { first: 'Stella', last: 'Start', email: email('start-kunde') });
   await verifyCustomer(page, '0151 44443334');
   await expect(page.getByText('Hallo Stella!').filter({ visible: true })).toBeVisible();
-  await expect(page.getByText(/^Transport einfach\.\s+Sicher\. Schnell\.$/).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('Was soll transportiert werden?').filter({ visible: true })).toBeVisible();
   await page.getByLabel('Was soll transportiert werden?').filter({ visible: true }).fill('Fahrrad blau');
   await btn(page, 'Anfrage starten').click();
   await expect(page.getByLabel('Bezeichnung', { exact: false }).filter({ visible: true }).first()).toHaveValue('Fahrrad blau');
@@ -57,7 +57,7 @@ test('Kunde: Liste „Transport anfragen“ öffnet dieselbe Anfrage, passend vo
   await page.getByRole('button', { name: 'Möbel', exact: true }).filter({ visible: true }).last().click(); await step1();
   await expect(radio('Möbel')).toBeChecked();
   await back(page);
-  await page.getByRole('button', { name: 'Mehrere Gegenstände', exact: true }).filter({ visible: true }).last().click(); await step1();
+  await page.getByRole('button', { name: 'Mehrere Sachen', exact: true }).filter({ visible: true }).last().click(); await step1();
   await expect(radio('Mehrere Gegenstände in einem Transport')).toBeChecked();
   await expect(page.getByText('Gegenstand 2').filter({ visible: true })).toBeVisible();
   await back(page);
@@ -91,7 +91,8 @@ test('Kurier: Online-Schalter, Aufträge ansehen, Übersicht, Sicherheit', async
   await expect(page.getByText('Du bist für Aufträge verfügbar').filter({ visible: true })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('kurier-online.png') });
   await expect(page.getByLabel('Ø Bewertung: –').filter({ visible: true })).toBeVisible();
-  await btn(page, 'Sicher & zuverlässig').click();
+  // Sicherheit steht seit 26.12.2026 im Menü
+  await btn(page, 'Menü öffnen').click(); await btn(page, 'Sicherheit und Vertrauen').click();
   await expect(page.getByText('Sicherheit', { exact: false }).filter({ visible: true }).first()).toBeVisible();
   await back(page);
   await btn(page, 'Aufträge ansehen').click();

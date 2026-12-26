@@ -160,6 +160,13 @@ const STATUS: Record<string, { label: string; tone: 'blue' | 'green' | 'orange' 
   open: { label: 'Warte auf Angebote', tone: 'blue' }, confirmed: { label: 'Bestätigt', tone: 'green' }, at_pickup: { label: 'Kurier am Abholort', tone: 'blue' },
   in_transit: { label: 'Unterwegs', tone: 'blue' }, at_dropoff: { label: 'Kurier am Lieferort', tone: 'orange' },
 };
+/** Stand, Kurzinfo und Ziel eines laufenden Auftrags */
+export function runningInfo(o: Order) {
+  const st = o.status === 'open' && o.offerCount ? { label: `${o.offerCount} Angebot${o.offerCount > 1 ? 'e' : ''}`, tone: 'green' as const } : STATUS[o.status];
+  const info = o.status === 'in_transit' ? `Lieferung nach ${short(o.drop.district)}` : o.status === 'open' ? `${short(o.pickup.district)} → ${short(o.drop.district)}` : o.window.label;
+  const to = o.status === 'open' && o.offerCount ? `/customer/offers/${o.id}` : o.status === 'in_transit' ? `/customer/track/${o.id}` : o.status === 'at_dropoff' ? `/customer/code/${o.id}` : `/customer/order/${o.id}`;
+  return { ...st, info: `${info}${o.driver ? ` · ${o.driver.name}` : ''}`, to };
+}
 export function RunningOrders({ orders }: { orders: Order[] }) {
   if (!orders.length) return null;
   return (
@@ -169,17 +176,15 @@ export function RunningOrders({ orders }: { orders: Order[] }) {
         <Pressable accessibilityRole="button" onPress={() => router.push('/customer/orders')} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><T w="semibold" size={14} color={C.blue}>Alle anzeigen</T><Icon name="right" size={14} color={C.blue} /></Pressable>
       </View>
       {orders.map((o, i) => {
-        const st = o.status === 'open' && o.offerCount ? { label: `${o.offerCount} Angebot${o.offerCount > 1 ? 'e' : ''}`, tone: 'green' as const } : STATUS[o.status];
-        const info = o.status === 'in_transit' ? `Lieferung nach ${short(o.drop.district)}` : o.status === 'open' ? `${short(o.pickup.district)} → ${short(o.drop.district)}` : o.window.label;
-        const to = o.status === 'open' && o.offerCount ? `/customer/offers/${o.id}` : o.status === 'in_transit' ? `/customer/track/${o.id}` : o.status === 'at_dropoff' ? `/customer/code/${o.id}` : `/customer/order/${o.id}`;
+        const st = runningInfo(o);
         return (
           <FadeIn key={o.id} delay={i * 70}>
-            <Card onPress={() => router.push(to as any)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}>
+            <Card onPress={() => router.push(st.to as any)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}>
               <Thumb uri={o.image} size={60} />
               <View style={{ flex: 1, gap: 4 }}>
                 <Chip label={st.label} tone={st.tone} dot={st.tone !== 'green'} />
                 <T w="bold" size={15.5} color={C.navy}>{o.title}</T>
-                <T size={13.5}>{info}{o.driver ? ` · ${o.driver.name}` : ''}</T>
+                <T size={13.5}>{st.info}</T>
               </View>
               <Icon name="right" size={20} />
             </Card>

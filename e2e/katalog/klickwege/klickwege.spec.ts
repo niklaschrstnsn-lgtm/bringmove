@@ -81,7 +81,7 @@ test('Klickwege: Kunde, Kurier, Verkäufer und Käufer', async ({ page }) => {
   w = new Weg(page, '03-transport-anfragen', 'Transport anfragen in vier Schritten', 'Kunde');
   await abschnitt(w, async () => {
     await zuStart(page, 'customer');
-    await w.tippe('Übersicht', 'Tippen auf „Transport anfragen“', TXT(page, 'Transport anfragen'));
+    await w.tippe('Übersicht', 'Tippen auf den Pfeil im Suchfeld', page.getByRole('button', { name: 'Anfrage starten' }).filter({ visible: true }).last());
     await sieht(page, 'Schritt 1 von 4');
     await w.bild('Schritt 1 Gegenstand: oben „Online gekauft? Link einfügen“, darunter Bezeichnung, Kategorie, Größe, Gewicht, Fotos, Helfer, Montage');
     await fill(page, 'Bezeichnung', 'Kommode');

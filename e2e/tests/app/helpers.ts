@@ -204,13 +204,7 @@ export async function logout(page: Page) {
 
 /** Kunde stellt eine Transportanfrage (4 Schritte) – wird auch im Gesamtablauf verwendet */
 export async function createRequest(page: Page, title: string, opts: { helpers?: 0 | 1 | 2; value?: string; assembly?: string; size?: string | RegExp; vehicle?: string; express?: boolean; shop?: string; recipient?: { name: string; email: string } } = {}) {
-  // Übersicht („Transport anfragen“) – nur das tatsächlich klickbare Element
-  const all = await page.getByText(/^(Jetzt Lieferung buchen|Transport anfragen)$/).filter({ visible: true }).all();
-  let done = false;
-  for (const el of all) {
-    if (await el.click({ trial: true, timeout: 1500 }).then(() => true, () => false)) { await el.click(); done = true; break; }
-  }
-  if (!done) throw new Error('Kein Buchungseinstieg gefunden');
+  await btn(page, 'Anfrage starten').click(); // Pfeil im Suchfeld der Startseite
   await fillRequest(page, title, opts);
   // Preis-Orientierung für Kunden vor dem Veröffentlichen
   await expect(page.getByText(/^Richtwert: ca\. /).filter({ visible: true })).toBeVisible();
@@ -298,7 +292,7 @@ export async function home(page: Page) {
   const on = page.getByRole('tab', { selected: true });
   await on.first().waitFor({ timeout: 3000 }).catch(() => {}); // Leiste braucht nach „Zurück“ einen Moment
   if (await on.count()) await on.last().click();
-  await expect(page.getByText('Was möchtest du transportieren?').filter({ visible: true }).first()).toBeInViewport();
+  await expect(page.getByText('Was soll transportiert werden?').filter({ visible: true }).first()).toBeInViewport();
 }
 
 /** Marktplatz: verkaufen / Gesuch aufgeben – Kunden über „Anfragen“ in der Leiste, sonst über den Knopf auf der Seite */

@@ -5,12 +5,15 @@ import { useQuery } from '@tanstack/react-query';
 import { Bell, Button, Empty, HeaderTitle, Icon, List, Loading, Row, Screen, T } from '@/components/ui';
 import { ShopNotice, useMyShop } from '@/components/ShopManage';
 import { PushCard } from '@/components/PushCard';
-import { C } from '@/lib/theme';
+import { C, paint } from '@/lib/theme';
 import { get } from '@/lib/api';
 import { refreshAll, useMe } from '@/lib/session';
-import { shopsLive } from '@/lib/shops';
+import { shopsLive, type ShopStats } from '@/lib/shops';
+import { useAdsLive } from '@/lib/ads';
+import { HomeHero, HomeSheet, homeCard } from '@/components/HomeHero';
+import { HomeHead, HomeNow, HomeNumbers, HomeRows, HomeTiles, type HomeTile } from '@/components/HomeParts';
 import { useDesk } from '@/lib/desk';
-import { localLive, type LocalMine } from '@/lib/local';
+import { localLive, STATUS, type LocalMine } from '@/lib/local';
 
 function Step({ done, title, text, onPress, first }: { done: boolean; title: string; text: string; onPress: () => void; first?: boolean }) {
   return (
@@ -26,6 +29,7 @@ export default function ShopHome() {
   const desk = useDesk();
   const me = useMe(), live = shopsLive(), site = localLive();
   const q = useMyShop(live), l = useQuery({ queryKey: ['local'], queryFn: () => get<LocalMine>('/local/mine'), enabled: site });
+  const ads = useAdsLive(), st = useQuery({ queryKey: ['shop-stats'], queryFn: () => get<ShopStats>('/shop/stats'), enabled: live && !!q.data?.shop && !desk });
   const d = q.data, s = d?.shop, open = d?.extras?.openReservations ?? 0;
   const header = <HeaderTitle title={s?.name ?? d?.businessName ?? 'Dein Geschäft'} right={<Bell />} />;
   if (desk && !live && site) return <Redirect href={'/local' as any} />; // am Computer ist die eigene Webseite die Startseite, solange es die Läden noch nicht für alle gibt
@@ -39,7 +43,63 @@ export default function ShopHome() {
     ] : []),
     ...(site ? [{ done: !!l.data?.site, title: 'Eigene Webseite (freiwillig)', text: 'Kostenlos, mit deinen Fotos und Texten', to: '/local' }] : []),
   ];
+  const page = l.data?.site;
+  // Handy: gleiche Anordnung wie bei Kunden und Kurieren (Vorschlag A, 26.12.2026). Am Computer bleibt die bisherige Übersicht
+  if (!desk && (s || page)) {
+    const go = (to: string) => () => router.navigate(to as any), todo = steps.filter(x => !x.done), state = page && STATUS[page.status], ready = !!d?.visible;
+    const top = s ? { on: ready, title: !ready ? 'Noch nicht sichtbar' : s.open && s.open.label.length <= 30 ? s.open.label : 'Dein Laden ist sichtbar', text: ready ? (s.open && s.open.label.length > 30 ? s.open.label : 'Kunden sehen deinen Laden') : d!.business === 'approved' ? 'Einschalten kannst du ihn im Profil' : 'Erst nach der Prüfung durch unser Team', to: '/shop/profile' }
+      : { on: page!.online, title: state!.label, text: page!.online ? 'Kunden sehen deine Webseite' : 'Nur du siehst deine Webseite', to: '/local' };
+    const tiles: HomeTile[] = s ? [
+      { icon: 'tag', label: 'Artikel', onPress: go('/shop/items') },
+      { icon: 'megaphone', label: 'Neuigkeit posten', onPress: go('/shop/items?tab=news') },
+      site ? { icon: 'monitor', label: page ? 'Meine Webseite' : 'Webseite anlegen', onPress: go('/local') } : { icon: 'chart', label: 'Statistik', onPress: () => router.push('/shops/more/stats' as any) },
+      { icon: 'eye', label: ready ? 'Laden ansehen' : 'Vorschau ansehen', onPress: () => router.push(`/shops/${s.id}` as any) },
+    ] : [
+      { icon: 'pencil', label: 'Webseite bearbeiten', onPress: () => router.push('/local/edit' as any) },
+      { icon: 'chart', label: 'Besucher ansehen', onPress: go('/local') },
+      ads ? { icon: 'megaphone', label: 'Werbung buchen', onPress: () => router.push('/local/ads' as any) } : { icon: 'help', label: 'Hilfe', onPress: () => router.push('/help') },
+      { icon: 'store', label: 'Mein Laden', onPress: go('/shop/mine') },
+    ];
+    const n = (x: number | null | undefined) => x == null ? '–' : String(x), visitors = s ? st.data?.views.now : page!.stats.visitors.now, stars = s?.rating == null ? '–' : s.rating.toFixed(1).replace('.', ',');
+    const nums = [{ label: 'Besucher in 30 Tagen', v: n(visitors) }, { label: 'Follower', v: n(s ? s.followers : page!.stats.followers) }, s ? { label: 'Ø Bewertung', v: stars } : { label: 'Besucher heute', v: n(page!.stats.today.visitors) }];
+    return (
+      <Screen bleed padded={false} gap={0} onRefresh={refreshAll} refreshing={q.isRefetching}>
+        <HomeHero greeting={`Hallo ${me.firstName}!`} title={s?.name || d?.businessName || page?.draft.name || 'Dein Geschäft'} role="shop" image={d?.coverUrl} />
+        <HomeSheet gap={16}>
+          <View style={{ ...homeCard, backgroundColor: C.float, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 16, minHeight: 68 }}>
+            <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: top.on && s?.open?.open !== false ? C.greenBright : paint('#8E98B0') }} />
+            <View style={{ flex: 1 }}><T w="bold" size={17} color={top.on && s?.open?.open !== false ? C.green : C.navy}>{top.title}</T><T size={14} color={C.muted}>{top.text}</T></View>
+            <Pressable onPress={go(top.to)} accessibilityRole="button" accessibilityLabel={s ? 'Profil und Öffnungszeiten ändern' : 'Webseite ansehen'} hitSlop={12}><T w="semibold" size={15} color={C.blue}>{s ? 'Ändern' : 'Ansehen'}</T></Pressable>
+          </View>
+          {d && <ShopNotice d={d} />}
+          <HomeTiles items={tiles} />
+          {open > 0 && <HomeNow warm icon="inbox" kicker="Wartet auf dich" title={open === 1 ? '1 neue Reservierung' : `${open} neue Reservierungen`} action="Antworten" onPress={go('/shop/desk')} />}
+          {me.unreadMessages > 0 && <HomeNow icon="msg" kicker="Nachrichten" title={me.unreadMessages === 1 ? '1 neue Nachricht' : `${me.unreadMessages} neue Nachrichten`} action="Lesen" onPress={go('/shop/messages')} />}
+          <PushCard variant="prompt" text="Dein Handy meldet sich bei neuen Reservierungen und Nachrichten, auch wenn BringMove zu ist." />
+          <View><HomeHead title="Deine Zahlen" action={s ? 'Mehr' : undefined} name="Mehr Zahlen" onAction={() => router.push('/shops/more/stats' as any)} /><HomeNumbers items={nums.map(x => ({ label: x.label, text: x.v, value: x.v }))} /></View>
+          <View><HomeHead title={s ? 'Mach deinen Laden bekannter' : 'Das kannst du noch machen'} /><HomeRows rows={[
+            ...todo.map(x => ({ icon: x.to === '/local' ? 'monitor' as const : x.to === '/shop/items' ? 'tag' as const : x.to === '/shop/profile' ? 'store' as const : 'doc' as const, label: x.title, text: x.text, onPress: go(x.to) })),
+            ...(s ? [{ icon: 'clock' as const, label: 'Öffnungszeiten ändern', onPress: go('/shop/profile') }] : []),
+            ...(ads && page?.online ? [{ icon: 'megaphone' as const, label: 'Anzeige in der App buchen', onPress: () => router.push('/local/ads' as any) }] : []),
+            { icon: 'help' as const, label: 'Hilfe & Support', onPress: () => router.push('/help') },
+          ]} /></View>
+        </HomeSheet>
+      </Screen>
+    );
+  }
   const show = s ? steps.filter(x => !x.done) : steps; // solange der Laden entsteht, bleiben erledigte Schritte als Überblick stehen
+  if (!desk && steps.length) return (
+    <Screen bleed padded={false} gap={0} onRefresh={refreshAll} refreshing={q.isRefetching}>
+      <HomeHero greeting={`Hallo ${me.firstName}!`} title={d?.businessName ?? 'Bring dein Geschäft zu BringMove'} role="shop" image={d?.coverUrl} />
+      <HomeSheet gap={16}>
+        <View style={{ ...homeCard, backgroundColor: C.float, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 2 }}><T w="bold" size={18} color={C.navy} accessibilityRole="header">So geht es los</T>
+          {steps.map((x, i) => <Step key={x.title} first={!i} {...x} onPress={() => router.navigate(x.to as any)} />)}</View>
+        {d && <ShopNotice d={d} />}
+        {me.unreadMessages > 0 && <HomeNow icon="msg" kicker="Nachrichten" title={me.unreadMessages === 1 ? '1 neue Nachricht' : `${me.unreadMessages} neue Nachrichten`} action="Lesen" onPress={() => router.navigate('/shop/messages' as any)} />}
+        <PushCard variant="prompt" text="Dein Handy meldet sich bei neuen Reservierungen und Nachrichten, auch wenn BringMove zu ist." />
+      </HomeSheet>
+    </Screen>
+  );
   return (
     <Screen header={header} onRefresh={refreshAll} refreshing={q.isRefetching}>
       <PushCard variant="prompt" text="Dein Handy meldet sich bei neuen Reservierungen und Nachrichten, auch wenn BringMove zu ist." />

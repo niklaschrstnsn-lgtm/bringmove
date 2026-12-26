@@ -69,7 +69,7 @@ test('Kunde: Profil, Datenauskunft, Hilfe, Benachrichtigungen, Support-Chat, Anf
 
   // Offene Anfrage ohne Angebote zurückziehen – von der Übersicht aus (Nachrichten erneut antippen)
   await home(page);
-  await expect(page.getByText('Was möchtest du transportieren?').filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('Was soll transportiert werden?').filter({ visible: true })).toBeVisible();
   await createRequest(page, 'Regal');
   await publish(page);
   await page.getByText('Regal', { exact: true }).filter({ visible: true }).last().click();
