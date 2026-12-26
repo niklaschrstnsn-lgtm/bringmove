@@ -5,6 +5,7 @@
  * Eigener Eingang für Geschäfte (Eigentümer 24.12.2026): Mit LOCAL=on kommen Geschäfte ohne Code hinein (DOOR), Kunden und Kuriere bleiben auf der
  *   Warteliste. Das Cookie bm_laden sagt der App, dass sie nur den Bereich für Geschäfte zeigt (app/src/lib/door.ts); 2 = hier war schon ein Geschäft angemeldet.
  *   Es ist kein Zugangsrecht: Welche Konten es gibt und was sie dürfen, prüft der Server bei jeder Anfrage selbst (shopaccount.ts, createAccount in app.ts).
+ * QR-Codes der Läden (/app/shops/<id>) führen solange zur Webseite des Geschäfts (shopLanding in local.ts).
  * Die Konsole (/console) ist davon nicht betroffen. Links aus E-Mails (bestätigen, neues Passwort) führen auf die Seiten der Website. */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
@@ -13,6 +14,7 @@ import { resolve } from 'node:path';
 import { config } from './config.ts';
 import { hitsFor, recordHit } from './ratelimit.ts';
 import { hostArea, rootOf } from './hosts.ts';
+import { shopLanding } from './local.ts';
 
 const COOKIE = 'bm_app', DAYS = 90, TRIES = 10, WINDOW = 15 * 60_000;
 const digest = (s: string) => createHash('sha256').update(s.trim().toLowerCase()).digest();
@@ -71,6 +73,14 @@ export function registerAppGate(app: FastifyInstance, headers: Record<string, st
     // Bestehende Konten: Links aus E-Mails funktionieren weiter, nur ohne die App
     const mail = /^\/app\/(email-confirm|reset)\/?$/i.exec(path)?.[1].toLowerCase();
     if (mail && q.get('token')) return reply.redirect(`${site}/${mail === 'reset' ? 'passwort-zuruecksetzen' : 'e-mail-bestaetigen'}/?token=${encodeURIComponent(q.get('token')!)}`);
+    // QR-Code eines Ladens: zum Geschäft statt auf „Die App startet bald“, auch auf dem Handy des Inhabers
+    const shop = /^\/app\/shops\/([\w-]+)\/?$/i.exec(path)?.[1], landing = shop ? shopLanding(req, shop) : null;
+    if (landing) {
+      reply.header('cache-control', 'no-store').header('x-robots-tag', 'noindex'); // nach dem Start führt derselbe Code in die App
+      if ('url' in landing) return reply.redirect(landing.url);
+      for (const [k, v] of Object.entries({ ...headers, ...landing.headers })) reply.header(k, v);
+      return reply.status(landing.status).type('text/html; charset=utf-8').send(landing.html);
+    }
     if (shopDoor()) {
       if (FILE.test(path)) return;
       if (/^\/app\/?$/i.test(path)) { if (door === '2') return reply.header('cache-control', 'no-store').redirect(root + 'shop'); }
