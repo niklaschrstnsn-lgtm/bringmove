@@ -21,7 +21,7 @@ export const complete = (d: Doc): Doc => ({ ...d, headline: d.headline ?? '', cl
 export const SOCIAL = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', youtube: 'YouTube', whatsapp: 'WhatsApp' } as const;
 export type SocialId = keyof typeof SOCIAL;
 /** public = echte Seite, app = dieselbe Seite in der App, preview = Vorschau-Link, edit = im Editor mit Hinweisen auf leere Abschnitte */
-export type Ctx = { mode: 'public' | 'app' | 'preview' | 'edit'; url: string; site: string; img: (id: string | null) => string | null; logo: string; /** Symbolbild der Branche, solange das Geschäft kein eigenes Titelbild hat */ stock?: (branch: string) => string; index: boolean; test: boolean; at: number; cityUrl?: string | null; /** „Folgen“ führt in die App */ follow?: string | null };
+export type Ctx = { mode: 'public' | 'app' | 'preview' | 'edit'; url: string; site: string; img: (id: string | null) => string | null; logo: string; /** Symbolbild der Branche, solange das Geschäft kein eigenes Titelbild hat */ stock?: (branch: string) => string; index: boolean; test: boolean; at: number; cityUrl?: string | null; /** „Folgen“ führt in die App */ follow?: string | null; /** Klicks auf Knöpfe zählen (nur veröffentlichte Webseiten) */ count?: boolean; /** Schild über der Überschrift, sonst der Name der Branche */ kind?: string };
 
 export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const jsonLd = (o: unknown) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
@@ -94,9 +94,10 @@ section.offers{padding:0}.offers h2.off{position:absolute;left:-9999px}
 .shops h2{font-size:22px;margin:14px 0 4px}.shops p{font-size:16px;color:var(--muted);line-height:1.5}
 .shops img,.shops .none{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:var(--r)}.shops img.asis{object-fit:contain;border:1px solid var(--line);padding:18px}.shops .none{background:var(--soft)}
 .more{margin-bottom:40px;border-top:1px solid var(--line);padding-top:26px}.more h2{font-size:20px}.more ul{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:10px}
+@media (max-width:359px){.bar .btn svg{display:none}.bar .home .h{font-size:18px}}
 @media (max-width:900px){.bar nav{display:none}.hero.split .w{grid-template-columns:1fr;gap:32px}.tiles,.tiles.n3,.tiles.n5,.tiles.n6,.tiles.n9{grid-template-columns:repeat(2,minmax(0,1fr))}.about.pic .w{grid-template-columns:1fr}.shops{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){.bar .w{min-height:64px;gap:12px}.bar .home{font-size:19px}.bar .home img{height:44px;max-width:150px}.bar .btn{padding:8px 14px;font-size:15px}
-.hero .w{min-height:0;padding-top:36px;padding-bottom:36px}.hero:not(.split) .cover{height:84vw;bottom:auto}.hero:not(.split) .cover+.w{padding-top:58vw}.hero .cover+.w::before{inset:0 -20px;background:linear-gradient(180deg,${base}00 34vw,${base}bf 58vw,${base} 78vw)}.hero.split .cover{height:62vw}.hero:not(.split) .sign{top:12px;bottom:auto}.hero .deco{width:150px;top:14px;right:-34px;transform:none;opacity:.25}.acts .btn{width:100%}
+.hero .w{min-height:0;padding-top:36px;padding-bottom:36px}.hero:not(.split) .cover{height:84vw;bottom:auto}.hero .cover[src*="branche"]{object-position:100% 50%}.hero:not(.split) .cover+.w{padding-top:58vw}.hero .cover+.w::before{inset:0 -20px;background:linear-gradient(180deg,${base}00 34vw,${base}bf 58vw,${base} 78vw)}.hero.split .cover{height:62vw}.hero:not(.split) .sign{top:12px;bottom:auto}.hero .deco{width:150px;top:14px;right:-34px;transform:none;opacity:.25}.acts .btn{width:100%}
 .perks ul{display:grid;grid-template-columns:1fr 1fr}.perks li{max-width:none}.tiles{gap:26px 14px}.tiles h3{font-size:17px}.tiles p{font-size:15px}.gal,.gal.two{grid-template-columns:1fr 1fr;gap:8px}.gal li:first-child:nth-last-child(odd){grid-column:1/-1}
 .ban img{width:100%;height:52vw;position:static}.ban img+.w::before{display:none}.ban .w{flex-direction:column;align-items:flex-start;padding-top:30px;padding-bottom:32px}.ban .mark{width:48px;height:48px}.ban .btn{width:100%;margin:0}.dark .w{flex-direction:column;align-items:flex-start}.shops{grid-template-columns:1fr}}
 `.trim(); };
@@ -187,7 +188,7 @@ export function renderSite(raw: Doc, c: Ctx, today: string) {
   for (let i = 0; i < shown.length;) { let j = i; while (j < shown.length && COMPACT.includes(shown[j].id)) j++;
     if (j > i) { main += `<div class="info"><div class="w">${shown.slice(i, j).map(s => `${open1(s)}${h2(s.title)}${s.html}</section>`).join('')}</div></div>`; i = j; } else main += wide(shown[i++]); }
 
-  const label = `${d.branch === 'other' ? 'Geschäft' : br.name}${d.contact.city ? ` in ${d.contact.city}` : ''}`, services = shown.find(s => s.id === 'services') ?? shown.find(s => s.id === 'highlights');
+  const label = `${c.kind ?? (d.branch === 'other' ? 'Geschäft' : br.name)}${d.contact.city ? ` in ${d.contact.city}` : ''}`, services = shown.find(s => s.id === 'services') ?? shown.find(s => s.id === 'highlights');
   const head1 = `<div class="in"><p class="pill">${esc(label)}</p><h1>${esc(d.headline || d.name || 'Name deines Geschäfts')}</h1>${d.tagline ? `<p class="tag">${esc(d.tagline)}</p>` : ''}${open ? `<p class="now">${icon('clock')}<b>${esc(open.label)}</b></p>` : ''}<div class="acts">${button(' on')}${services ? `<a class="btn line" href="#${services.id}">${esc(services.title)}</a>` : ''}${c.follow ? `<a class="btn line round" href="${esc(c.follow)}" rel="nofollow">${icon('heart')}Folgen</a>` : ''}</div></div>`;
   // Google, Vorschaubild und Übersichten bekommen nie das Symbolbild, nur eigene Fotos
   const own = d.layout === 'ruhig' ? '' : pic(d.cover, d.layout === 'bild' ? '' : d.name, 'cover', false), stock = own || d.layout === 'ruhig' || !c.stock ? '' : `<img class="cover" src="${esc(c.stock(d.branch))}" alt="" width="1280" height="720" fetchpriority="high">`, cover = own || stock, sign = stock && '<p class="sign">Symbolbild, mit KI erstellt</p>', deco = cover || d.layout === 'ruhig' ? '' : icon(br.icon, 'deco');
@@ -204,7 +205,7 @@ export function renderSite(raw: Doc, c: Ctx, today: string) {
   const flag = c.test ? 'Testseite: Dieses Geschäft ist frei erfunden. Name, Adresse, Kontaktdaten und Angebote sind Beispiele.' : c.mode === 'preview' ? 'Vorschau: Diese Seite ist noch nicht veröffentlicht. Nur wer den Link kennt, sieht sie.' : '';
   const image = c.img(d.cover) ?? c.img(d.logo), index = c.index && !c.test && c.mode === 'public';
   const out = shell({ title: pageTitle(d), description: pageDescription(d), url: c.url, image, index, palette: d.palette, font: d.font, ld: index ? [ld(d, c)] : [], script: !edit, foot },
-    `${flag ? `<div class="flag"><p class="w">${flag}</p></div>` : ''}${head}<main id="inhalt"${c.mode === 'public' ? ` data-tipp="${esc(new URL(c.url).pathname)}/tipp/"` : ''}>${hero}${perks}${main}${closing}${imprint}</main>`,
+    `${flag ? `<div class="flag"><p class="w">${flag}</p></div>` : ''}${head}<main id="inhalt"${c.mode === 'public' && c.count !== false ? ` data-tipp="${esc(new URL(c.url).pathname)}/tipp/"` : ''}>${hero}${perks}${main}${closing}${imprint}</main>`,
     c, c.cityUrl ? `<a href="${esc(c.cityUrl)}">Geschäfte in ${esc(d.contact.city)}</a>` : '');
   if (c.mode !== 'app') return out;
   // In der App steckt die Seite in einem Rahmen ohne Skripte: Sprünge bleiben darin, alles andere öffnet sich außerhalb
@@ -239,17 +240,6 @@ export function renderOverview(o: Overview, c: Pick<Ctx, 'site' | 'logo'>) {
   return shell({ find: true, title: o.title, description: o.description, url: o.url, image: o.cards.find(x => x.image)?.image ?? null, index: o.index, palette: 'blau', font: 'klar', ld: o.index ? data : [] },
     `${bar(c, `<a class="add" href="${esc(c.site)}/geschaeft-eintragen/">Geschäft eintragen</a>`)}<main class="w over" id="inhalt">${o.crumbs.length ? `<nav class="crumb" aria-label="Pfad">${o.crumbs.map(x => `<a href="${esc(x.url)}">${esc(x.name)}</a> › `).join('')}${esc(o.h1)}</nav>` : ''}<section><h1>${esc(o.h1)}</h1><p class="lead">${esc(o.lead)}</p>${form}${kinds}${f.hits ? `<p class="hits">${esc(f.hits)}${f.reset ? ` <a href="${esc(all)}">Alle anzeigen</a>` : ''}</p>` : ''}${list}</section>
 ${o.more.filter(m => m.links.length).map(m => `<div class="more">${h2(m.title)}<ul>${m.links.map(l => `<li><a href="${esc(l.url)}">${esc(l.name)}</a></li>`).join('')}</ul></div>`).join('')}${join}</main>`, c, '');
-}
-/** Einfache Seite eines Laden-Profils ohne eigene Webseite: Ziel des QR-Codes, solange die App für Kunden noch zu ist (shopLanding in local.ts) */
-export type Profile = { name: string; category: string; about: string | null; hours: Hours; open: { label: string } | null; url: string;
-  info: { name: string; legalForm: string; street: string; zip: string; city: string; email: string; phone: string; representative: string | null; registerCourt: string | null; registerNo: string | null; vatId: string | null } };
-export function renderProfile(p: Profile, c: Pick<Ctx, 'site' | 'logo'>) {
-  const i = p.info, place = `${i.street}, ${i.zip} ${i.city}`, register = [i.registerCourt, i.registerNo].filter(Boolean).join(', ');
-  const times = DAYS.some(d => p.hours[d]?.length) ? `<section><h2>Öffnungszeiten</h2><table class="times"><tbody>${DAYS.map(d => `<tr><th scope="row">${DAY_LABEL[d]}</th><td>${(p.hours[d] ?? []).map(r => esc(`${r[0]} – ${r[1]}`)).join('<br>') || 'geschlossen'}</td></tr>`).join('')}</tbody></table></section>` : '';
-  return shell({ title: `${p.name} in ${i.city} | BringMove`, description: `${p.name}, ${place}`, url: p.url, image: null, index: false, palette: 'blau', font: 'klar', ld: [] },
-    `${bar(c)}<main id="inhalt"><div class="hero plain"><div class="w"><div class="in"><p class="pill">${esc(`${p.category} in ${i.city}`)}</p><h1>${esc(p.name)}</h1>${p.about ? `<p class="tag">${esc(p.about)}</p>` : ''}${p.open ? `<p class="now">${icon('clock')}<b>${esc(p.open.label)}</b></p>` : ''}<div class="acts"><a class="btn on" href="${esc(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place)}`)}" rel="nofollow noopener">Route planen${icon('arrow-right')}</a></div></div></div></div>`
-    + `<div class="info"><div class="w">${times}<section><h2>Adresse</h2><ul class="find"><li>${icon('map-pin')}<div>${esc(i.street)}<br>${esc(`${i.zip} ${i.city}`)}</div></li></ul></section></div></div>`
-    + `<section class="legal" id="impressum"><div class="w"><h2>Impressum</h2><p>${esc(`${i.name}${i.legalForm && !i.name.includes(i.legalForm) ? ` (${i.legalForm})` : ''}`)}<br>${esc(place)}${i.representative ? `<br>Vertreten durch: ${esc(i.representative)}` : ''}<br>Telefon: ${esc(i.phone)}<br>E-Mail: ${esc(i.email)}${register ? `<br>Register: ${esc(register)}` : ''}${i.vatId ? `<br>USt-IdNr.: ${esc(i.vatId)}` : ''}</p></div></section></main>`, c, '');
 }
 /** Schlichte Hinweisseite (pausiert, gibt es nicht) */
 export const renderNote = (title: string, text: string, c: Pick<Ctx, 'site' | 'logo'>, url: string) => shell({ title: `${title} | BringMove`, description: text, url, image: null, index: false, palette: 'blau', font: 'klar', ld: [] },
