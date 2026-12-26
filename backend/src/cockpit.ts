@@ -8,6 +8,7 @@ import { config } from './config.ts';
 import { requireStaff, permissionsOf } from './staff.ts';
 import { serviceAreas } from './serviceareas.ts';
 import { orderMoney, refundStats } from './refunds.ts';
+import { driversOnline, openChecks } from './checks.ts';
 
 /** Mitternacht in Berlin (heute) als Zeitstempel */
 export function berlinMidnight(ts = now()) {
@@ -68,11 +69,12 @@ function feed(limit = 25): Ev[] {
 }
 
 export function cockpit(perms: string[], userId: string | null = null) {
-  const t = now(), today = berlinMidnight(t);
+  const t = now(), today = berlinMidnight(t), checks = openChecks();
   const todo = [
-    { label: 'Kuriere warten auf Prüfung', n: n(`SELECT COUNT(*) n FROM drivers WHERE verification = 'pending'`), href: '#/verify', perm: 'drivers.read' },
-    { label: 'Selfies in Prüfung', n: n(`SELECT COUNT(*) n FROM drivers WHERE selfie_status = 'checking'`), href: '#/verify', perm: 'drivers.read' },
-    { label: 'Identitäten zu prüfen', n: n(`SELECT COUNT(*) n FROM users WHERE identity_status = 'pending' AND deleted_at IS NULL`), href: '#/verify', perm: 'drivers.read' },
+    { label: 'Kuriere warten auf Prüfung', n: checks.drivers, href: '#/verify', perm: 'drivers.read' },
+    { label: 'Selfies in Prüfung', n: checks.selfies, href: '#/verify', perm: 'drivers.read' },
+    { label: 'Identitäten zu prüfen', n: checks.identities, href: '#/verify', perm: 'drivers.read' },
+    { label: 'Gewerbenachweise zu prüfen', n: checks.trade, href: '#/verify', perm: 'drivers.read' },
     { label: 'Neue Support-Fälle', n: n('SELECT COUNT(*) n FROM cases WHERE step = 0'), href: '#/tickets', perm: 'tickets.read' },
     { label: 'Kunde hat geantwortet', n: n('SELECT COUNT(*) n FROM cases WHERE step = 3'), href: '#/tickets', perm: 'tickets.read' },
     { label: 'Inserate in Prüfung', n: n(`SELECT COUNT(*) n FROM items WHERE status = 'review' AND deleted_at IS NULL`), href: '#/market/review', perm: 'market.read' },
@@ -101,7 +103,7 @@ export function cockpit(perms: string[], userId: string | null = null) {
     today: period(today),
     week: period(t - 7 * 86400_000),
     live: {
-      driversOnline: n('SELECT COUNT(*) n FROM drivers WHERE online = 1'),
+      driversOnline: driversOnline(),
       openRequests: n(`SELECT COUNT(*) n FROM orders WHERE status = 'open'`),
       activeRides: n(`SELECT COUNT(*) n FROM orders WHERE status IN ('at_pickup','in_transit','at_dropoff')`),
       ridesToday: n(`SELECT COUNT(*) n FROM orders WHERE status IN ('confirmed','at_pickup','in_transit','at_dropoff') AND win_date = ?`, berlinDate(t)),

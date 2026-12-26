@@ -72,3 +72,20 @@ test('Verlauf fürs Cockpit: echte Zahlen je Tag, nur mit Statistik-Recht', asyn
   assert.equal((await call('GET', '/staff/activity', owner)).body.community.latest, null);
   run('UPDATE communities SET hidden_at = NULL WHERE id = ?', g.id);
 });
+
+test('Prüfungen: Zahl und Liste stimmen überein, gelöschte Konten zählen nicht', async () => {
+  const owner = await staff('chefin@test.de'), uid = testAccountId(2);
+  const state = async () => {
+    const o = (await call('GET', '/staff/overview', owner)).body, v = (await call('GET', '/staff/verifications', owner)).body, c = (await call('GET', '/staff/cockpit', owner)).body;
+    return { menu: o.drivers.pending + o.selfies.pending + o.identity.pending + o.trade.pending, list: v.drivers.filter((d: any) => d.verification === 'pending').length + v.selfies.length + v.identities.length + v.private.requests.length,
+      todo: c.todo.filter((x: any) => x.href === '#/verify').reduce((n: number, x: any) => n + x.n, 0), online: c.live.driversOnline as number };
+  };
+  run(`UPDATE drivers SET verification = 'pending', selfie_status = 'checking', online = 1 WHERE user_id = ?`, uid);
+  run(`UPDATE users SET identity_status = 'pending' WHERE id = ?`, uid);
+  run(`INSERT INTO trade_requests (id, user_id, status, created_at) VALUES ('tr_test', ?, 'pending', 1)`, uid);
+  const before = await state();
+  assert.equal(before.menu, before.list); assert.equal(before.todo, before.list); assert.ok(before.list >= 4);
+  run('UPDATE users SET deleted_at = 1 WHERE id = ?', uid); // die Zeile in drivers bleibt bei der Kontolöschung stehen
+  const after = await state();
+  assert.equal(after.list, before.list - 4); assert.equal(after.menu, after.list); assert.equal(after.todo, after.list); assert.equal(after.online, before.online - 1);
+});
