@@ -57,6 +57,7 @@ nav.side .who .small { color: var(--muted); }
 nav.side .who button { margin-top: 10px; width: 100%; background: var(--fill); }
 main { padding: 20px 28px 32px; min-width: 0; max-width: 1500px; }
 .badge-n { flex: none; min-width: 20px; padding: 0 6px; border-radius: 99px; background: var(--alarm); color: #fff; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; }
+h2 .badge-n { margin-left: 8px; }
 /* nur Handy (Regeln am Ende der Datei) */
 .grp, .tab-bar, .top-bar, .head-logo { display: none; }
 
