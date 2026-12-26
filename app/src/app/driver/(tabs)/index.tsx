@@ -1,20 +1,20 @@
-/* Kurier-Startseite (Entwurf des Eigentümers 21.12.2026): Kopf mit Bild, Online-Schalter, neue Aufträge, Sicherheit, Übersicht –
- * dazu Prüfstatus, Direktbuchungen, geplante und aktive Fahrt, Verdienst, Festpreis-Angebote */
+/* Kurier-Startseite (Entwurf des Eigentümers 21.12.2026): Kopf mit Bild, Online-Schalter, vier Kacheln, was ansteht, passende
+ * Aufträge und Zahlen (seit 26.12.2026 auf allen drei Startseiten gleich angeordnet, HomeParts.tsx) */
 import { useOtherJobs } from '@/components/MarketState';
 import { type ReactNode } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { Button, Card, Chip, HeaderMain, Icon, IconFill, Info, LinkBtn, Screen, SectionHeader, Soft, T, Task, Thumb, Toggle } from '@/components/ui';
-import type { IconName } from '@/components/Icon';
-import { HomeHero, HomeSheet, PromoCard, TrustCard, homeCard } from '@/components/HomeHero';
-import { C, F, pen, line, paint } from '@/lib/theme';
+import { HomeHero, HomeSheet, homeCard } from '@/components/HomeHero';
+import { HomeHead, HomeNow, HomeNumbers, HomeTiles } from '@/components/HomeParts';
+import { C, F, pen, paint } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
 import { useAction, useNow } from '@/lib/hooks';
 import { LiveShareCard } from '@/components/LiveShare';
 import { get, post, type Earnings, type Listing, type Order } from '@/lib/api';
-import { CountUp, FadeIn } from '@/components/anim';
+import { CountUp } from '@/components/anim';
 import { IdentityNotice } from '@/components/IdentityNotice';
 import { PlateNotice } from '@/components/PlateNotice';
 import { LimitNotice } from '@/components/PrivateLimit';
@@ -59,26 +59,25 @@ export function OfferRow({ f }: { f: any }) {
   return <Card onPress={() => router.push(`/driver/job/${f.order.id}`)} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 10 }}><Thumb uri={f.order.image} size={72} />
     <View style={{ flex: 1 }}><T w="bold" size={15} color={C.navy}>{f.order.title}</T><T w="bold" size={16} color={C.navy}>{money(f.price)}</T></View>{chip}</Card>;
 }
-export function Overview({ count }: { count: number }) {
-  const e = useQuery({ queryKey: ['earnings', 0], queryFn: () => get<Earnings>('/driver/earnings'), refetchInterval: 20000 });
-  const w = e.data?.week; const up = w && w.lastWeek > 0 ? w.total >= w.lastWeek : null;
-  return (
-    <Card onPress={() => router.push('/driver/earnings')} style={{ padding: 16, gap: 10 }}>
-      <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-        <Svg width={24} height={24} viewBox="0 0 24 24"><Path d="M4 20V14M9.3 20V9M14.6 20v-8M20 20V4" stroke={C.blue} strokeWidth={3} strokeLinecap="round" /></Svg>
-        <T w="semibold" size={16} color={C.navy} style={{ flex: 1 }}>Deine Einnahmen (diese Woche)</T><Icon name="right" size={20} />
-      </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 36 }}>
-        {e.data ? <CountUp value={w!.total} format={money} style={{ fontFamily: F.bold, fontSize: 24, color: C.navy }} /> : <T w="bold" size={24} color={C.navy}>…</T>}
-        {up != null && <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: up ? C.greenBg : C.orangeBg, alignItems: 'center', justifyContent: 'center' }}><Icon name={up ? 'up' : 'down'} size={16} color={up ? C.green : C.orange} strokeWidth={3} /></View>}
-      </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingLeft: 36 }}>
-        <T size={13} color={C.muted}>Abgeschlossene Lieferfahrten: {count}</T>
-        {e.data && (!e.data.direct || e.data.platform) && <T w="semibold" size={13} color={C.blue}>{money(e.data.available)} verfügbar</T>}
-      </View>
-    </Card>
-  );
+/** Auftrag als kurze Zeile auf der Startseite, alle Einzelheiten stehen auf der Auftragsseite */
+function JobLine({ o, first }: { o: Order; first: boolean }) {
+  const now = useNow(), isNew = now - o.createdAt < 20 * 60_000 && !o.myOffer, h = o.priceHint, km = o.priceHint?.km;
+  const price = o.myOffer?.status === 'pending' || !h ? null : h.costGuide != null ? `ca. ${money(h.costGuide)}` : `${h.min}–${h.max} €`;
+  const extra = [o.express ? (o.express.offersOpen ? `Sofort · ${o.express.offerLabel}` : o.express.label) : null, carryShort(o.carry) || null, o.weight === 'heavy' ? 'Schwer' : null, o.assembly ? 'Montage' : null, o.items ? `${o.items.pieces} Teile` : null].filter(Boolean).join(' · ');
+  return <Pressable onPress={() => router.push(`/driver/job/${o.id}`)} accessibilityRole="button" accessibilityLabel={`${o.title}, ${o.pickup.district} nach ${o.drop.district}, ${o.window.label}${price ? `, ${price}` : ''}`}
+    style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderTopWidth: first ? 0 : 1, borderTopColor: C.line, backgroundColor: pressed ? C.soft2 : 'transparent' })}>
+    <Thumb uri={o.image} size={62} radius={12} />
+    <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><T w="bold" size={16} color={C.navy} numberOfLines={1} style={{ flexShrink: 1 }}>{o.title}</T>{isNew && <T w="semibold" size={13} color={C.orange}>Neu</T>}</View>
+      <T size={13.5} color={C.muted}>{`${o.pickup.district.replace('Darmstadt-', '')} → ${o.drop.district.replace('Darmstadt-', '')}${km != null ? ` · ${String(km).replace('.', ',')} km` : ''}`}</T>
+      <T size={13.5} color={C.muted}>{o.window.label.replace(' Uhr', '')}</T>
+      {!!extra && <T w="semibold" size={13} color={C.orange}>{extra}</T>}
+      {o.myOffer?.status === 'pending' && <T w="semibold" size={13.5} color={C.green}>{`Dein Angebot: ${money(o.myOffer.price)}`}</T>}
+    </View>
+    {!!price && <View style={{ alignItems: 'flex-end' }}><T size={12} color={C.muted}>Richtpreis</T><T w="bold" size={14.5} color={C.navy}>{price}</T></View>}
+  </Pressable>;
 }
+
 function BoxSearch() {
   return <Svg width={150} height={96} viewBox="0 0 150 96"><Path d="M20 40 50 26l30 14v30L50 84 20 70z" fill={pen('#5B8CFF')} /><Path d="M20 40l30 14 30-14" fill="none" stroke="#fff" strokeWidth={2} />
     <Path d="M52 22 76 11l24 11v24L76 57 52 46z" fill={pen('#8FB0FF')} /><Path d="M52 22l24 11 24-11M76 33v24" fill="none" stroke="#fff" strokeWidth={2} />
@@ -86,33 +85,12 @@ function BoxSearch() {
 }
 export { BoxSearch };
 
-/** Einstieg „Biete dich zum Festpreis an“ bzw. Übersicht der eigenen Angebote */
-function ListingPromo({ listings }: { listings: Listing[] }) {
-  const active = listings.filter(l => l.active).length;
-  if (!listings.length) return (
-    <Card padded style={{ gap: 10, borderColor: line('#D6E2FB'), backgroundColor: C.soft }}>
-      <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-        <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' }}><Icon name="truck" size={24} color={C.blue} /></View>
-        <View style={{ flex: 1 }}><T w="bold" size={17} color={C.navy}>Biete dich zum Festpreis an</T><T size={14}>Mit dem Auto, dem Rad oder zu Fuß: Kunden sehen dein Foto und deinen Preis und buchen dich direkt.</T></View>
-      </View>
-      <Button label="Angebot erstellen" onPress={() => router.push('/driver/listing')} />
-    </Card>
-  );
-  return (
-    <Card onPress={() => router.push('/driver/listings')} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14 }}>
-      <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="truck" size={24} color={C.blue} /></View>
-      <View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Meine Festpreis-Angebote</T><T size={13.5} color={C.muted}>{listings.some(l => l.pausedReason) ? 'Bitte ein Angebot prüfen – es ist pausiert' : active ? `${active} aktiv – Kunden können dich direkt buchen` : 'Alle pausiert – für Kunden unsichtbar'}</T></View>
-      <Icon name="right" size={20} />
-    </Card>
-  );
-}
-
 /** Startseite des Kuriers: Kopf mit Bild, Inhalt schiebt sich darüber */
-function Home({ children }: { children: ReactNode }) {
+function Home({ title = 'Bereit für deine nächste Lieferfahrt?', children }: { title?: string; children: ReactNode }) {
   const { me } = useSession();
   return (
     <Screen bleed padded={false} gap={0} onRefresh={refreshAll}>
-      <HomeHero title={`Hallo ${me?.firstName ?? ''}!`} sub="Bereit für deine nächsten Transportaufträge?" role="driver" />
+      <HomeHero greeting={`Hallo ${me?.firstName ?? ''}!`} title={title} role="driver" />
       <HomeSheet gap={16}>{children}</HomeSheet>
     </Screen>
   );
@@ -130,25 +108,14 @@ function OnlineCard({ online, onChange, locked, notifyOffline }: { online: boole
   );
 }
 
-/** „Deine Übersicht“: nur echte Zahlen, ohne Bewertung steht dort „–“ */
-function Stats({ active, done, rating }: { active: number; done: number; rating: number | null }) {
-  const cell = (icon: IconName, label: string, value: string, line: boolean) => (
-    <View key={label} accessible accessibilityLabel={`${label}: ${value}`} style={{ flex: 1, alignItems: 'center', gap: 5, paddingHorizontal: 4, borderLeftWidth: line ? 1 : 0, borderLeftColor: C.line }}>
-      <Icon name={icon} size={23} color={C.blue} />
-      <View style={{ minHeight: 34, justifyContent: 'center' }}><T w="medium" size={13} color={C.navySoft} center style={{ lineHeight: 17 }}>{label}</T></View>
-      <T w="extrabold" size={21} color={C.navy}>{value}</T>
-    </View>
-  );
-  return (
-    <View style={{ gap: 12 }}>
-      <T w="semibold" size={20} color={C.navy}>Deine Übersicht</T>
-      <View style={{ ...homeCard, flexDirection: 'row', paddingVertical: 14 }}>
-        {cell('doc', 'Aktive Aufträge', String(active), false)}
-        {cell('check', 'Abgeschlossene Aufträge', String(done), true)}
-        {cell('star', 'Ø Bewertung', rating == null ? '–' : rating.toFixed(1).replace('.', ','), true)}
-      </View>
-    </View>
-  );
+/** Nur echte Zahlen, ohne Bewertung steht dort „–“ */
+function Numbers({ done, rating }: { done: number; rating: number | null }) {
+  const e = useQuery({ queryKey: ['earnings', 0], queryFn: () => get<Earnings>('/driver/earnings'), refetchInterval: 20000 }), week = e.data?.week.total, stars = rating == null ? '–' : rating.toFixed(1).replace('.', ',');
+  return <View><HomeHead title="Deine Zahlen" /><HomeNumbers items={[
+    { label: 'Lieferfahrten', text: String(done), value: String(done) },
+    { label: 'Einnahmen diese Woche', text: week == null ? '…' : money(week), value: week == null ? '…' : <CountUp value={week} format={money} style={{ fontFamily: F.bold, fontSize: 20, color: C.navy }} /> },
+    { label: 'Ø Bewertung', text: stars, value: stars },
+  ]} /></View>;
 }
 
 export default function DriverHome() {
@@ -166,11 +133,19 @@ export default function DriverHome() {
   const direct = useQuery({ queryKey: ['market', 'direct'], queryFn: () => get<Order[]>('/driver/market'), enabled: !!ok, refetchInterval: 8000, select: list => list.filter(o => o.direct?.waiting) });
   // Festpreis-Angebote: gut sichtbar auf der Startseite (nicht nur im Profil)
   const myListings = useQuery({ queryKey: ['my-listings'], queryFn: () => get<Listing[]>('/driver/listings'), enabled: !!ok && !me?.employer });
-  const listingCard = !!ok && myListings.data && <ListingPromo listings={myListings.data} />;
+  const own = myListings.data?.length ?? 0;
+  // Ein pausiertes Angebot braucht eine Antwort des Kuriers und steht deshalb zusätzlich als Karte da
+  const paused = !!myListings.data?.some(l => l.pausedReason) && <HomeNow warm icon="tag" kicker="Bitte prüfen" title="Ein Festpreis-Angebot ist pausiert" action="Ansehen" onPress={() => router.push('/driver/listings')} />;
   const directList = !!direct.data?.length && <><SectionHeader title="Direktbuchungen – bitte bestätigen" />{direct.data.map(o => <JobCard key={o.id} o={o} />)}</>;
   const later = [...(planned && nextRide ? [nextRide] : []), ...(ride.data?.upcoming ?? [])];
   const plannedList = !!later.length && <><SectionHeader title={later.length === 1 ? 'Geplante Lieferfahrt' : `Geplante Lieferfahrten (${later.length})`} />{later.map(o => <PlannedRide key={o.id} o={o} />)}</>;
-  const stats = <Stats active={(current ? 1 : 0) + later.length} done={d?.completedRides ?? 0} rating={d?.rating ?? null} />;
+  const stats = <Numbers done={d?.completedRides ?? 0} rating={d?.rating ?? null} />;
+  const tiles = <HomeTiles items={[
+    { icon: 'box', label: 'Alle Aufträge', onPress: () => router.navigate('/driver/orders') },
+    { icon: 'wheel', label: 'Liefer\u00adfahrten', name: 'Lieferfahrten', count: (current ? 1 : 0) + later.length, onPress: () => router.navigate('/driver/ride') },
+    { icon: 'chart', label: 'Einnahmen', onPress: () => router.push('/driver/earnings') },
+    own ? { icon: 'tag', label: 'Festpreis-Angebote', name: 'Meine Festpreis-Angebote', onPress: () => router.push('/driver/listings') } : { icon: 'tag', label: 'Festpreis-Angebot', name: 'Festpreis-Angebot erstellen', onPress: () => router.push('/driver/listing') },
+  ]} />;
   const others = useOtherJobs(false, !!ok && !current && !me?.employer);
   const { run } = useAction();
   const header = <HeaderMain role="driver" />;
@@ -192,7 +167,7 @@ export default function DriverHome() {
     </Screen>
   );
   if (!d) return <Screen header={header}><View /></Screen>;
-  if (d.verification === 'incomplete') return <Home>{locked('Online gehen ist nach erfolgreicher Prüfung möglich.')}<Task icon="id" title="Unterlagen einreichen" text={me?.accountType === 'company' ? 'Reiche Firmendaten, Gewerbenachweis, Ausweis des Ansprechpartners und Fahrzeugdaten ein, um dein Unternehmen prüfen zu lassen.' : 'Lade Ausweis und Live-Selfie hoch und gib bei Auto dein Fahrzeug an. Danach prüft unser Team deine Angaben.'}><Button label="Jetzt starten" onPress={() => router.push('/driver/onboarding')} style={{ marginTop: 8 }} /></Task><TrustCard title="Sicher & zuverlässig" /></Home>;
+  if (d.verification === 'incomplete') return <Home>{locked('Online gehen ist nach erfolgreicher Prüfung möglich.')}<Task icon="id" title="Unterlagen einreichen" text={me?.accountType === 'company' ? 'Reiche Firmendaten, Gewerbenachweis, Ausweis des Ansprechpartners und Fahrzeugdaten ein, um dein Unternehmen prüfen zu lassen.' : 'Lade Ausweis und Live-Selfie hoch und gib bei Auto dein Fahrzeug an. Danach prüft unser Team deine Angaben.'}><Button label="Jetzt starten" onPress={() => router.push('/driver/onboarding')} style={{ marginTop: 8 }} /></Task></Home>;
   if (d.verification === 'rejected') return (
     <Screen header={header}><View style={{ alignItems: 'center', gap: 18, paddingTop: 16 }}><IconFill name="info" size={104} color={C.slate} /><T w="bold" size={25} color={C.navy} center>Deine Kurierprüfung{'\n'}wurde nicht bestätigt</T>
       <Soft style={{ alignSelf: 'stretch' }}><T center size={16}>Grund: {d.rejectReason}</T></Soft><T center size={17}>Du kannst deine Unterlagen{'\n'}einmal erneut einreichen.</T>
@@ -211,7 +186,7 @@ export default function DriverHome() {
         <T>{`Wir prüfen gerade deinen Ausweis${d.checks.vehicle ? ',' : ' und'} dein Selfie${d.checks.vehicle ? ' und deine Fahrzeugdaten' : ''}.`} Das dauert meist <T w="bold">1–2 Werktage</T>.</T>
         <View style={{ height: 1, backgroundColor: C.line }} />
         {[['pending', 'Ausweis eingereicht'], ['pending', 'Live-Selfie eingereicht'], ...(d.checks.vehicle ? [['pending', 'Fahrzeugdaten eingereicht']] : []), ...(d.trade ? [d.trade.proofUploaded ? ['ok', 'Gewerbeanmeldung hochgeladen'] : d.trade.status === 'none' ? ['ok', 'Privat ohne Gewerbe, bis 250 € im Jahr'] : ['pending', 'Gewerbeanmeldung fehlt noch']] : [])].map(([i, t]) => <View key={t} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><IconFill name={i as any} size={24} color={i === 'ok' ? C.green : C.slate} /><T size={16}>{t}</T></View>)}
-      </Card>{me && <TradeUploadCard me={me} />}<TrustCard title="Sicher & zuverlässig" /></Home>
+      </Card>{me && <TradeUploadCard me={me} />}</Home>
   );
   if (d.checks.selfie !== 'ok') return (
     <Screen header={header}>
@@ -232,9 +207,10 @@ export default function DriverHome() {
     const a = toDrop ? r.drop : r.pickup;
     const lbl = { confirmed: `Heute abholen · ${r.window.slot} Uhr`, at_pickup: 'Am Abholort', in_transit: 'Auf dem Weg zum Lieferort', at_dropoff: 'Am Lieferort' }[r.status as string] ?? '';
     return (
-      <Home>{!me?.employer && <OnlineCard online={d.online} onChange={setOnline} notifyOffline={d.workArea?.notifyOffline} />}{pushPrompt}
+      <Home title={toDrop ? 'Gute Fahrt!' : 'Deine Lieferfahrt steht an'}>{!me?.employer && <OnlineCard online={d.online} onChange={setOnline} notifyOffline={d.workArea?.notifyOffline} />}{pushPrompt}
         {r.status === 'at_pickup' && <Task title="Abholung bestätigen" text="Du bist am Abholort. Lass dir den Code des Verkäufers geben und mache die Pflichtfotos."><Button label="Abholung starten" onPress={() => router.push(`/driver/pickup/${r.id}`)} style={{ marginTop: 8 }} /><LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: r.id } })} /></Task>}
         {r.status === 'at_dropoff' && <Task title="Übergabe bestätigen" text="Du bist am Lieferort. Lass dir den 4-stelligen Übergabe-Code geben und mache die Pflichtfotos."><Button label="Übergabe starten" onPress={() => router.push(`/driver/drop/${r.id}`)} style={{ marginTop: 8 }} /><LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: r.id } })} /></Task>}
+        {!me?.employer && tiles}
         {directList}
         {r.delay?.status === 'pending' && <Info>{`Neue Ankunftszeit ${r.delay.time} Uhr gesendet – wartet auf Bestätigung des Kunden.`}</Info>}
         <LiveShareCard o={r} onlyActive />
@@ -267,19 +243,17 @@ export default function DriverHome() {
   const jobs = (market.data ?? []).filter(o => !o.direct?.waiting);
   const none = !!market.data && !jobs.length;
   return (
-    <Home>
+    <Home title={jobs.length ? (jobs.length === 1 ? '1 Auftrag passt zu dir' : `${jobs.length} Aufträge passen zu dir`) : undefined}>
       <OnlineCard online={d.online} onChange={setOnline} notifyOffline={d.workArea?.notifyOffline} />
-      {pushPrompt}{directList}{plannedList}
-      <PromoCard title={none ? 'Aktuell keine neuen Anfragen' : 'Neue Aufträge in deiner Nähe'}
-        text={!d.online ? 'Ansehen kannst du Aufträge auch offline. Um Angebote abzugeben, schalte oben auf „Online“.' : none ? 'Wir benachrichtigen dich, sobald neue Aufträge in deiner Nähe eingehen.' : 'Sei schnell und sichere dir einen Transportauftrag.'}>
-        {none && !!others.data?.length && <T size={14} color={C.navySoft}>{others.data.length === 1 ? 'Ein weiterer Auftrag passt gerade nicht zu deinem Profil. Ansehen kannst du ihn.' : `${others.data.length} weitere Aufträge passen gerade nicht zu deinem Profil. Ansehen kannst du sie.`}</T>}
-        <Button label="Aufträge ansehen" icon="box" onPress={() => router.push('/driver/orders')} />
-      </PromoCard>
-      {jobs.slice(0, 3).map((o, i) => <FadeIn key={o.id} delay={i * 80}><JobCard o={o} /></FadeIn>)}
-      <TrustCard title="Sicher & zuverlässig" />
+      {pushPrompt}{directList}{tiles}{paused}
+      {later.map(o => <HomeNow key={o.id} icon="cal" kicker={o.assignedTo ? `Geplant, fährt: ${o.assignedTo.name}` : 'Als Nächstes'} title={o.title} text={`${o.window.label} · ${o.pickup.district}`} action="Öffnen" name={`Geplante Lieferfahrt ${o.title}`} onPress={() => router.push(`/driver/job/${o.id}`)} />)}
+      <View>
+        <HomeHead title={none ? 'Aktuell keine neuen Anfragen' : 'Passt zu dir'} action="Alle ansehen" name="Aufträge ansehen" onAction={() => router.push('/driver/orders')} />
+        {(!d.online || none) && <T size={14.5} color={C.muted}>{!d.online ? 'Ansehen kannst du Aufträge auch offline. Um Angebote abzugeben, schalte oben auf „Online“.' : 'Wir benachrichtigen dich, sobald neue Aufträge in deiner Nähe eingehen.'}</T>}
+        {none && !!others.data?.length && <T size={14} color={C.navySoft} style={{ marginTop: 6 }}>{others.data.length === 1 ? 'Ein weiterer Auftrag passt gerade nicht zu deinem Profil. Ansehen kannst du ihn.' : `${others.data.length} weitere Aufträge passen gerade nicht zu deinem Profil. Ansehen kannst du sie.`}</T>}
+        {!!jobs.length && <View style={{ ...homeCard, overflow: 'hidden', marginTop: d.online ? 0 : 10 }}>{jobs.slice(0, 3).map((o, i) => <JobLine key={o.id} o={o} first={!i} />)}</View>}
+      </View>
       {stats}
-      <Overview count={d.completedRides} />
-      {listingCard}
     </Home>
   );
 }

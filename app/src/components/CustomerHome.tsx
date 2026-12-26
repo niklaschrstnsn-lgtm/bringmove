@@ -1,21 +1,20 @@
 /*
  * Übersicht für angemeldete Kunden – hier landet man beim Öffnen der App (Punkt „Start“).
  * Vorlage des Eigentümers (23.12.2026): Kopfzeile mit Menü, Logo und Glocke, schmales Darmstadt-Foto, weiße Fläche mit
- * nächster Aufgabe, laufenden Aufträgen, Suchfeld und den vier Arten aus dem Formular (öffnen dieselbe Anfrage), dann Sicherheit,
- * Kurier-Angebote, nutzbare Bereiche und Start-Region als ruhige Listen (App-Test 25.12.2026).
+ * Suchfeld. Seit 26.12.2026 (Vorschlag A) auf allen drei Startseiten gleich: nächste Aufgabe, vier Kacheln (öffnen dieselbe Anfrage),
+ * laufende Aufträge, Neues in der Nähe, „Entdecken“. Sicherheit, Start-Region und „Selbst Kurier werden“ stehen im Menü.
  */
 import { useState } from 'react';
 import { Platform, Pressable, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
-import { Button, Card, Icon, IconFill, Screen, Sheet, T, Task } from './ui';
-import { Glyph, type IconName } from './Icon';
+import { Button, Card, Icon, IconFill, LinkBtn, Screen, Sheet, T, Task } from './ui';
+import { type IconName } from './Icon';
 import { DraftCard } from './DraftCard';
 import { SavedDrafts } from './SavedDrafts';
 import { PickupCodeReminder, useCodeToSend } from './PickupCode';
-import { RunningOrders } from './Start';
-import { HomeHero, HomeSheet, TrustCard, homeCard } from './HomeHero';
-import { ListingCard } from './ListingCard';
+import { runningInfo } from './Start';
+import { HomeHero, HomeSheet, homeCard } from './HomeHero';
+import { HomeHead, HomeNow, HomeRows, HomeTiles } from './HomeParts';
 import { splitAd } from '@/lib/adfill';
 import { useGroupsLive } from '@/lib/groups';
 import { C, F, line } from '@/lib/theme';
@@ -27,42 +26,7 @@ import { NearbySection } from '@/components/Nearby';
 import { AdSlot } from '@/components/AdSlot';
 import { useNow, useOrders } from '@/lib/hooks';
 import { firstName } from '@/lib/format';
-import { get, type Listing, type Order } from '@/lib/api';
-
-/** Einstieg Marktplatz (Kaufen & Verkaufen) */
-export function MarketEntry() {
-  const { me } = useSession();
-  return (
-    <Card onPress={() => router.navigate(marketPath(me) as any)} accessibilityLabel="Marktplatz" style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14 }}>
-      <Icon name="tag" size={22} color={C.blue} />
-      <View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Marktplatz</T><T size={13.5} color={C.muted}>Gebrauchtes kaufen und verkaufen – auf Wunsch mit Lieferung</T></View>
-      <Icon name="right" size={20} />
-    </Card>
-  );
-}
-
-/** Kurier-Angebote durchstöbern: Vorschau der ersten Angebote, sonst nur der Einstieg */
-export function ListingsPreview() {
-  const q = useQuery({ queryKey: ['listings', ''], queryFn: () => get<Listing[]>('/listings') });
-  const list = q.data ?? [];
-  const entry = (
-    <Card onPress={() => router.push('/listings')} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14 }}>
-      <Icon name="truck" size={22} color={C.blue} />
-      <View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Kurier-Angebote durchstöbern</T><T size={13.5} color={C.muted}>{`${list.length ? `${list.length} Angebot${list.length === 1 ? '' : 'e'} – ` : ''}Preise von Kurieren direkt buchen oder anschreiben`}</T></View>
-      <Icon name="right" size={20} />
-    </Card>
-  );
-  if (!list.length) return entry;
-  return (
-    <View style={{ gap: 10 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <T w="bold" size={17} color={C.navy}>Kurier-Angebote durchstöbern</T>
-        {list.length > 2 && <T w="semibold" size={14} color={C.blue} onPress={() => router.push('/listings')}>Alle {list.length} anzeigen</T>}
-      </View>
-      {list.slice(0, 2).map(l => <ListingCard key={l.id} l={l} onPress={() => router.push(`/listings/${l.id}`)} />)}
-    </View>
-  );
-}
+import { type Order } from '@/lib/api';
 
 /** Die eine Aufgabe, die der Kunde gerade erledigen sollte (falls vorhanden) */
 export function NextTask({ active, unrated }: { active: Order[]; unrated?: Order }) {
@@ -124,54 +88,31 @@ function RequestSearch({ onBook }: { onBook: (title: string) => void }) { // nim
 const KINDS: { art: string; label: string; icon: IconName }[] = [
   { art: 'einzeln', label: 'Einzelner Gegenstand', icon: 'box' },
   { art: 'moebel', label: 'Möbel', icon: 'sofa' },
-  { art: 'mehrere', label: 'Mehrere Gegenstände', icon: 'boxes' },
+  { art: 'mehrere', label: 'Mehrere Sachen', icon: 'boxes' },
   { art: 'waren', label: 'Waren abholen', icon: 'store' },
 ];
-function RequestList({ onOpen }: { onOpen: (art?: string) => void }) {
-  return <View style={{ gap: 12 }}>
-    <Pressable onPress={() => onOpen()} accessibilityRole="button" accessibilityLabel="Transport anfragen" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.7 : 1 })}>
-      <View style={{ flex: 1 }}><T w="semibold" size={20} color={C.navy}>Transport anfragen</T><T size={14.5} color={C.muted}>Was möchtest du transportieren?</T></View><Icon name="right" size={22} color={C.blue} />
-    </Pressable>
-    {[KINDS.slice(0, 2), KINDS.slice(2)].map((row, i) => <View key={i} style={{ flexDirection: 'row', gap: 12 }}>{row.map(k => (
-      <Pressable key={k.art} onPress={() => onOpen(k.art)} accessibilityRole="button" accessibilityLabel={k.label}
-        style={({ pressed }) => ({ ...homeCard, flex: 1, minHeight: 112, alignItems: 'center', justifyContent: 'center', gap: 9, paddingVertical: 12, paddingHorizontal: 6, backgroundColor: pressed ? C.soft2 : C.card })}>
-        <Glyph name={k.icon} size={36} color={C.blue} /><T w="medium" size={15.5} color={C.navy} center style={{ lineHeight: 19 }}>{k.label}</T>
-      </Pressable>))}</View>)}
+
+/** Laufende Aufträge als ruhige Karten: Stand, Gegenstand, nächster Schritt */
+function Running({ orders }: { orders: Order[] }) {
+  if (!orders.length) return null;
+  return <View style={{ gap: 10 }}>
+    {orders.slice(0, 3).map(o => { const r = runningInfo(o); return <HomeNow key={o.id} icon={o.status === 'open' ? 'search' : 'truck'} kicker={r.label} title={o.title} text={r.info} action="Ansehen" onPress={() => router.push(r.to as any)} />; })}
+    {orders.length > 3 && <LinkBtn label={`Alle ${orders.length} laufenden Aufträge`} size={15} onPress={() => router.push('/customer/orders')} />}
   </View>;
 }
 
 /** Weitere Bereiche: nur, was man schon nutzen kann (App-Test 25.12.2026: kein „Bald“ mehr vor dem Start) */
-function Tile({ icon, label, onPress, first }: { icon: IconName; label: string; onPress: () => void; first?: boolean }) {
-  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 58, paddingHorizontal: 16, borderTopWidth: first ? 0 : 1, borderTopColor: C.line }, pressed && { backgroundColor: C.soft2 }]}>
-    <Icon name={icon} size={20} color={C.blue} /><T w="medium" size={15} color={C.navy} style={{ flex: 1 }}>{label}</T><Icon name="right" size={18} color={C.navySoft} /></Pressable>;
-}
-
-function Tiles() {
+function Discover() {
   const { me } = useSession();
   const market = useMarketLive(), shops = shopsLive() || sitesLive(), groups = useGroupsLive() && !!me;
-  if (!market && !shops && !groups) return null;
-  const bar = groups; // „Aufträge“ steht dann nicht in der Leiste (TabBar)
-  return (
-    <View style={{ gap: 8 }}>
-      <T w="semibold" size={20} color={C.navy}>Mehr bei BringMove</T>
-      <View style={{ ...homeCard, overflow: 'hidden' }}>
-        {bar && <Tile first icon="box" label="Meine Aufträge" onPress={() => router.navigate('/customer/orders' as any)} />}
-        {market && <Tile first={!bar} icon="store" label="Marktplatz" onPress={() => router.navigate(marketPath(me) as any)} />}
-        {shops && <Tile first={!market && !bar} icon="tag" label="Läden in deiner Nähe" onPress={() => router.push('/shops' as any)} />}
-        {groups && <Tile first={!market && !shops && !bar} icon="team" label="Gruppen aus deinem Ort" onPress={() => router.navigate((bar ? '/customer/community' : '/groups') as any)} />}
-      </View>
-    </View>
-  );
-}
-
-/** Start-Region: Pilot in Darmstadt, Warteliste bundesweit */
-function Region() {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
-      <Icon name="pin" size={20} color={C.blue} />
-      <View style={{ flex: 1 }}><T size={13} color={C.muted}>Start-Region</T><T w="semibold" size={15} color={C.navy}>Darmstadt</T><T size={13} color={C.muted}>Hier starten wir zuerst. Weitere Städte folgen.</T></View>
-    </View>
-  );
+  const go = (to: string) => () => router.navigate(to as any);
+  return <View><HomeHead title="Entdecken" /><HomeRows rows={[
+    ...(groups ? [{ icon: 'box' as const, label: 'Meine Aufträge', onPress: go('/customer/orders') }] : []), // „Aufträge“ steht dann nicht in der Leiste (TabBar)
+    ...(market ? [{ icon: 'store' as const, label: 'Marktplatz', onPress: go(marketPath(me)) }] : []),
+    ...(shops ? [{ icon: 'tag' as const, label: 'Läden in deiner Nähe', onPress: go('/shops') }] : []),
+    ...(groups ? [{ icon: 'team' as const, label: 'Gruppen aus deinem Ort', onPress: go('/customer/community') }] : []),
+    { icon: 'truck' as const, label: 'Kurier-Angebote durchstöbern', onPress: () => router.push('/listings') },
+  ]} /></View>;
 }
 
 export function CustomerHome() {
@@ -179,10 +120,9 @@ export function CustomerHome() {
   const active = useOrders('active', true);
   const past = useOrders('past', true);
   const now = useNow(60_000);
-  // kurier=1: im Kurierbereich angemeldet, die E-Mail gehört aber zu einem Kundenkonto (login.tsx, register.tsx)
+  // kurier=neu: aus dem Menü. kurier=1: im Kurierbereich angemeldet, die E-Mail gehört aber zu einem Kundenkonto (login.tsx, register.tsx)
   const { kurier } = useLocalSearchParams<{ kurier?: string }>();
-  const [driverInfo, setDriverInfo] = useState(kurier === '1');
-  const closeInfo = () => { setDriverInfo(false); if (kurier) router.setParams({ kurier: undefined }); };
+  const driverInfo = !!kurier, own = kurier === '1', closeInfo = () => router.setParams({ kurier: undefined });
   if (!me) return null;
   const open = (params?: { title?: string; art?: string; ad?: string }) => {
     const pathname = me.registration.done < me.registration.steps ? '/customer/verify' as const : '/customer/request' as const;
@@ -194,7 +134,7 @@ export function CustomerHome() {
 
   return (
     <Screen bleed padded={false} gap={0} onRefresh={refreshAll}>
-      <HomeHero greeting={`Hallo ${me.firstName}!`} title={'Transport einfach.\nSicher. Schnell.'} sub="In Darmstadt und Umgebung" role="customer" />
+      <HomeHero greeting={`Hallo ${me.firstName}!`} title="Was soll transportiert werden?" role="customer" />
       <HomeSheet>
         <RequestSearch onBook={book} />
         <DraftCard />
@@ -208,24 +148,16 @@ export function CustomerHome() {
         )}
 
         <NextTask active={running} unrated={unrated} />
-        {!!running.length && <RunningOrders orders={running} />}
+        <HomeTiles items={KINDS.map(k => ({ icon: k.icon, label: k.label, onPress: () => open({ art: k.art }) }))} />
+        <Running orders={running} />
         <SavedDrafts />
-
-        <RequestList onOpen={art => open(art ? { art } : undefined)} />
         <AdSlot place="home" />
         <NearbySection />
-        <TrustCard title="Deine Daten sind sicher" />
-        <ListingsPreview />
-        <Tiles />
-        <Region />
-
-        <Pressable onPress={() => setDriverInfo(true)} accessibilityRole="link" style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingVertical: 6 }}>
-          <Icon name="car" size={18} color={C.blue} /><T w="semibold" size={14} color={C.blue}>Selbst Kurier werden?</T>
-        </Pressable>
+        <Discover />
       </HomeSheet>
-      <Sheet visible={driverInfo} onClose={closeInfo} title={kurier ? 'Das ist dein Kundenkonto' : 'Als Kurier loslegen'}
-        actions={<><Button label="Kurierkonto anlegen" onPress={async () => { setDriverInfo(false); await logout(); await refreshAll(); router.push({ pathname: '/register', params: { role: 'driver' } }); }} /><Button label={kurier ? 'Als Kunde weiter' : 'Abbrechen'} kind="link" onPress={closeInfo} /></>}>
-        {!!kurier && <T>Zu dieser E-Mail-Adresse gibt es schon ein Kundenkonto, deshalb bist du jetzt als Kunde angemeldet. Für dein Kurierkonto brauchst du eine andere E-Mail-Adresse.</T>}
+      <Sheet visible={driverInfo} onClose={closeInfo} title={own ? 'Das ist dein Kundenkonto' : 'Als Kurier loslegen'}
+        actions={<><Button label="Kurierkonto anlegen" onPress={async () => { closeInfo(); await logout(); await refreshAll(); router.push({ pathname: '/register', params: { role: 'driver' } }); }} /><Button label={own ? 'Als Kunde weiter' : 'Abbrechen'} kind="link" onPress={closeInfo} /></>}>
+        {own && <T>Zu dieser E-Mail-Adresse gibt es schon ein Kundenkonto, deshalb bist du jetzt als Kunde angemeldet. Für dein Kurierkonto brauchst du eine andere E-Mail-Adresse.</T>}
         <T>Kuriere nutzen bei BringMove ein eigenes Konto mit Ausweis-, Selfie- und Fahrzeugprüfung. Du wirst dafür als {firstName(me.firstName)} abgemeldet und kannst dich jederzeit wieder als Kunde anmelden.</T>
       </Sheet>
     </Screen>
