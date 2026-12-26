@@ -120,10 +120,12 @@ test('QR-Code eines Ladens: führt zum Geschäft statt auf „startet bald“, d
     let p = await get(qr); assert.equal(p.statusCode, 404); assert.match(p.body, /gerade nicht zu sehen/); assert.doesNotMatch(p.body, /startet bald|Blumen|id="root"/);
     const cols = { user_id: uid, status: 'approved', company_name: 'Blumen QR', legal_form: 'Einzelunternehmen', street: 'Musterweg 1', zip: '64283', city: 'Darmstadt', email: 'qr-laden@test.de', phone: '06151 1234567', representative: 'Berta Test', small_business: 1, withdrawal: 'x', created_at: now() };
     run(`INSERT INTO business_sellers (${Object.keys(cols).join(', ')}) VALUES (${Object.keys(cols).map(() => '?').join(', ')})`, ...Object.values(cols));
-    // Freigegeben, ohne eigene Webseite: einfache Seite mit Adresse, Öffnungszeiten und Impressum, auch mit dem Merker für Geschäfte
+    for (const [i, title, on] of [['sp_1', 'Rosenstrauß', 1], ['sp_2', 'Pausierter Artikel', 1], ['sp_3', 'Ausverkaufter Artikel', 0]]) run("INSERT INTO shop_products (id, shop_id, title, price_cents, available, paused, created_at, updated_at) VALUES (?, 'sh_qr1', ?, 2490, ?, ?, ?, ?)", i, title, on, i === 'sp_2' ? 1 : 0, now(), now());
+    // Freigegeben, ohne eigene Webseite: Seite im Design der Geschäftsseiten mit Adresse, Öffnungszeiten und Impressum, auch mit dem Merker für Geschäfte
     for (const cookie of [undefined, 'bm_laden=2']) {
       p = await get(qr, cookie); assert.equal(p.statusCode, 200); assert.match(p.body, /Blumen &lt;b&gt;QR&lt;\/b&gt;/); assert.match(p.body, /Musterweg 1/); assert.match(p.body, /09:00 – 18:00/); assert.match(p.body, /Impressum/);
       assert.doesNotMatch(p.body, /startet bald|id="root"|Privatname|qr@test\.de/); assert.match(String(p.headers['x-robots-tag']), /noindex/); assert.ok(p.headers['content-security-policy']);
+      assert.match(p.body, /branchen\/flowers\.webp/); assert.match(p.body, /Blumen &amp; Pflanzen in Darmstadt/); assert.match(p.body, /Rosenstrauß/); assert.match(p.body, /24,90 €/); assert.doesNotMatch(p.body, /Pausierter Artikel|Ausverkaufter|data-tipp="\//);
     }
     // Mit veröffentlichter Webseite: direkt dorthin; pausiert zählt nicht
     run("INSERT INTO local_sites (id, owner_id, slug, status, draft, live, preview_key, name, branch, city, city_slug, created_at, updated_at, published_at) VALUES ('ls_qr1', ?, 'blumen-qr-darmstadt', 'live', '{}', '{}', 'k_qr1', 'Blumen QR', 'flowers', 'Darmstadt', 'darmstadt', ?, ?, ?)", uid, now(), now(), now());
