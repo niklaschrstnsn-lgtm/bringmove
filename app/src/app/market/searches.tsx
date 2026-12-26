@@ -1,4 +1,5 @@
 /* Meine Suchaufträge: gespeicherte Marktplatz-Suchen mit Benachrichtigung bei neuen Treffern */
+import { withAccount } from '@/components/NeedAccount';
 import { useMarketLive } from '@/lib/market';
 import { MarketSoon } from '@/components/MarketSoon';
 import { Pressable, View } from 'react-native';
@@ -49,4 +50,5 @@ function Searches() {
 }
 
 /** Marktplatz vorerst aus: nur „Bald verfügbar“ */
-export default function SearchesGate() { return useMarketLive() ? <Searches /> : <MarketSoon />; }
+const SearchesPage = withAccount('Meine Suchaufträge', 'Mit einem Konto speichern wir deine Suchen und melden uns bei neuen Treffern.', Searches);
+export default function SearchesGate() { return useMarketLive() ? <SearchesPage /> : <MarketSoon />; }

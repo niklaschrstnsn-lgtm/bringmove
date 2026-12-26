@@ -1,4 +1,5 @@
 /* Beleg für gekaufte Werbung (Hochschieben, Hervorheben, Top-Anzeige). Keine Rechnung im steuerlichen Sinn. */
+import { withAccount } from '@/components/NeedAccount';
 import { Platform, Share, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -19,7 +20,7 @@ const asText = (r: PromotionReceipt) => [
   ...(r.refunded ? [`Erstattet: ${money(r.refunded)}${r.refundedAt ? ` am ${dmy(r.refundedAt)}` : ''}`] : []), '', r.note,
 ].join('\n');
 
-export default function PromotionReceiptScreen() {
+function PromotionReceiptScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useQuery({ queryKey: ['promo-receipt', id], queryFn: () => get<PromotionReceipt>(`/market/promotions/${id}/receipt`) });
   if (q.isError) return <Screen header={<HeaderSub title="Beleg" />}><Info tone="grey">{q.error instanceof Error ? q.error.message : 'Beleg nicht gefunden.'}</Info></Screen>;
@@ -48,3 +49,5 @@ export default function PromotionReceiptScreen() {
     </Screen>
   );
 }
+
+export default withAccount('Beleg', 'Belege sind nur in deinem Konto zu sehen.', PromotionReceiptScreen);

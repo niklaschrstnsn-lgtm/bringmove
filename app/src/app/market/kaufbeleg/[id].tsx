@@ -1,4 +1,5 @@
 /* Kaufbeleg im Marktplatz – für Käufer und Verkäufer. Keine Rechnung im steuerlichen Sinn. */
+import { withAccount } from '@/components/NeedAccount';
 import { Platform, Share, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -22,7 +23,7 @@ const asText = (r: PurchaseReceipt) => [
   ...(r.paidOut ? [`An dich ausgezahlt: ${money(r.paidOut.amount)} am ${dmy(r.paidOut.at)}`] : []), '', r.note,
 ].join('\n');
 
-export default function PurchaseReceiptScreen() {
+function PurchaseReceiptScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useQuery({ queryKey: ['purchase-receipt', id], queryFn: () => get<PurchaseReceipt>(`/market/purchases/${id}/receipt`) });
   if (q.isError) return <Screen header={<HeaderSub title="Kaufbeleg" />}><Info tone="grey">{q.error instanceof Error ? q.error.message : 'Beleg nicht gefunden.'}</Info></Screen>;
@@ -55,3 +56,5 @@ export default function PurchaseReceiptScreen() {
     </Screen>
   );
 }
+
+export default withAccount('Kaufbeleg', 'Belege sehen nur Käufer und Verkäufer.', PurchaseReceiptScreen);
