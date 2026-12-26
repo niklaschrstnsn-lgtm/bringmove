@@ -65,30 +65,30 @@ export function RadiusMap({ zip, km, height = 260, grow }: { zip: string; km: nu
         {tiles.map(t => <Image key={`${z}-${t.x}-${t.y}`} source={{ uri: `https://tile.openstreetmap.org/${z}/${t.x}/${t.y}.png` }} style={{ position: 'absolute', left: t.x * TS - left, top: t.y * TS - top, width: TS + 0.5, height: TS + 0.5, opacity: 0.9 }} />)}
         {!!width && <Svg width={width} height={height} style={{ position: 'absolute', left: 0, top: 0 }}>
           {/* Außerhalb abdunkeln, Kreis hell */}
-          <Path d={`M0 0 H${width} V${height} H0 Z M${width / 2 - r} ${height / 2} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0 Z`} fill={C.navy} fillOpacity={0.12} fillRule="evenodd" />
-          <Circle cx={width / 2} cy={height / 2} r={r} fill={C.blue} fillOpacity={0.08} stroke={C.blue} strokeWidth={2.5} />
-          {dots.map((d, n) => <Circle key={n} cx={d.x} cy={d.y} r={2.4} fill={d.inside ? C.blue : C.slate} fillOpacity={d.inside ? 0.55 : 0.35} />)}
-          {labels.map(p => <Circle key={'d' + p.name + p.lat} cx={p.x} cy={p.y} r={Math.min(6, 3 + Math.sqrt(p.size) / 2)} fill={p.km <= km ? C.blue : C.slate} fillOpacity={p.km <= km ? 0.85 : 0.55} stroke="#fff" strokeWidth={1.2} />)}
+          <Path d={`M0 0 H${width} V${height} H0 Z M${width / 2 - r} ${height / 2} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0 Z`} fill={C.deep} fillOpacity={0.12} fillRule="evenodd" />
+          <Circle cx={width / 2} cy={height / 2} r={r} fill={C.fill} fillOpacity={0.08} stroke={C.fill} strokeWidth={2.5} />
+          {dots.map((d, n) => <Circle key={n} cx={d.x} cy={d.y} r={2.4} fill={d.inside ? C.fill : C.deepSoft} fillOpacity={d.inside ? 0.55 : 0.35} />)}
+          {labels.map(p => <Circle key={'d' + p.name + p.lat} cx={p.x} cy={p.y} r={Math.min(6, 3 + Math.sqrt(p.size) / 2)} fill={p.km <= km ? C.fill : C.deepSoft} fillOpacity={p.km <= km ? 0.85 : 0.55} stroke="#fff" strokeWidth={1.2} />)}
           {labels.map(p => <G key={'l' + p.name + p.lat}>
             <SvgText x={p.x} y={p.y - 9} fontSize={12} fontFamily={F.semibold} textAnchor="middle" stroke="#fff" strokeWidth={3.5} strokeLinejoin="round" fill="#fff">{p.name}</SvgText>
-            <SvgText x={p.x} y={p.y - 9} fontSize={12} fontFamily={F.semibold} textAnchor="middle" fill={p.km <= km ? C.navy : C.muted}>{p.name}</SvgText>
+            <SvgText x={p.x} y={p.y - 9} fontSize={12} fontFamily={F.semibold} textAnchor="middle" fill={p.km <= km ? C.deep : '#535D78'}>{p.name}</SvgText>
           </G>)}
           {/* Maßstab: Radius */}
           <G x={cx} y={cy}>
-            <Path d={`M0 0 H${r}`} stroke={C.blue} strokeWidth={1.5} strokeDasharray="4 4" />
+            <Path d={`M0 0 H${r}`} stroke={C.fill} strokeWidth={1.5} strokeDasharray="4 4" />
             <SvgText x={r / 2} y={16} fontSize={12} fontFamily={F.bold} textAnchor="middle" stroke="#fff" strokeWidth={3.5} strokeLinejoin="round" fill="#fff">{kmLabel}</SvgText>
-            <SvgText x={r / 2} y={16} fontSize={12} fontFamily={F.bold} textAnchor="middle" fill={C.blue}>{kmLabel}</SvgText>
+            <SvgText x={r / 2} y={16} fontSize={12} fontFamily={F.bold} textAnchor="middle" fill={C.fill}>{kmLabel}</SvgText>
           </G>
           {/* Standort mit Namen */}
           <G x={cx} y={cy}>
-            <Circle r={14} fill={C.blue} opacity={0.2} />
-            <Circle r={8} fill={C.blue} stroke="#fff" strokeWidth={3} />
+            <Circle r={14} fill={C.fill} opacity={0.2} />
+            <Circle r={8} fill={C.fill} stroke="#fff" strokeWidth={3} />
             <SvgText y={-18} fontSize={13} fontFamily={F.bold} textAnchor="middle" stroke="#fff" strokeWidth={4} strokeLinejoin="round" fill="#fff">{c.name}</SvgText>
-            <SvgText y={-18} fontSize={13} fontFamily={F.bold} textAnchor="middle" fill={C.navy}>{c.name}</SvgText>
+            <SvgText y={-18} fontSize={13} fontFamily={F.bold} textAnchor="middle" fill={C.deep}>{c.name}</SvgText>
           </G>
         </Svg>}
         <Pressable onPress={() => Linking.openURL('https://www.openstreetmap.org/copyright')} style={{ position: 'absolute', right: 0, bottom: 0, backgroundColor: 'rgba(255,255,255,0.85)', paddingHorizontal: 6, paddingVertical: 2, borderTopLeftRadius: 6 }} accessibilityRole="link">
-          <T size={10} color={C.muted}>© OpenStreetMap-Mitwirkende · Orte: GeoNames</T>
+          <T size={10} color="#535D78">© OpenStreetMap-Mitwirkende · Orte: GeoNames</T>
         </Pressable>
       </View>
       <T size={13.5} color={C.muted}>{`${km} km um ${c.name} · ${inside === 1 ? '1 Ort' : `${inside} Orte`} im Umkreis (${m.zipsInside} PLZ)`}</T>

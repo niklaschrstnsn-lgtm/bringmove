@@ -21,7 +21,7 @@ export function TermsGate() {
   if (!me?.termsRequired) return null;
   const accept = () => run(() => post('/me/terms', { accept: true }), { title: 'Danke! Viel Spaß mit BringMove.' });
   return (
-    <View style={[StyleSheet.absoluteFill, { backgroundColor: '#fff', zIndex: 50 }]} accessibilityViewIsModal>
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: C.card, zIndex: 50 }]} accessibilityViewIsModal>
       <ScrollView contentContainerStyle={{ padding: 24, paddingTop: insets.top + 32, paddingBottom: insets.bottom + 24, gap: 18, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
         <Logo height={32} />
         <T w="bold" size={22} color={C.navy}>Unsere AGB</T>

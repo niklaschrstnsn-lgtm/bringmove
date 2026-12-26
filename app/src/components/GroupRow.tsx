@@ -12,7 +12,7 @@ export function GroupRow({ g }: { g: Group }) {
   const state = g.state === 'pending' ? 'Angefragt' : g.waiting ? (g.waiting === 1 ? '1 Anfrage' : `${g.waiting} Anfragen`) : g.state === 'active' ? 'Du bist dabei' : g.join === 'request' ? 'Auf Anfrage' : '';
   return <Pressable onPress={open(g)} accessibilityRole="button" accessibilityLabel={`Gruppe ${g.name}`} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: CO.edge, opacity: pressed ? 0.6 : 1 })}>
     <View><Image source={coverOf(g)} resizeMode="cover" style={{ width: 92, height: 86, borderRadius: 12, backgroundColor: C.soft2 }} accessibilityElementsHidden importantForAccessibility="no" />
-      <View style={{ position: 'absolute', right: -3, bottom: -2, width: 31, height: 31, borderRadius: 16, borderWidth: 2, borderColor: '#fff', backgroundColor: CO.blue, alignItems: 'center', justifyContent: 'center' }}><Glyph name="teamFill" size={13} color="#fff" /></View></View>
+      <View style={{ position: 'absolute', right: -3, bottom: -2, width: 31, height: 31, borderRadius: 16, borderWidth: 2, borderColor: C.card, backgroundColor: CO.fill, alignItems: 'center', justifyContent: 'center' }}><Glyph name="teamFill" size={13} color="#fff" /></View></View>
     <View style={{ flex: 1, gap: 2 }}><T w="semibold" size={16.5} color={C.navy} style={{ lineHeight: 21 }}>{g.name}</T><T size={14} color={C.muted}>{[memberText(g.members), state].filter(Boolean).join(' · ')}</T><T size={14} color={C.navySoft} numberOfLines={2} style={{ lineHeight: 19 }}>{g.about}</T></View>
     <Icon name="right" size={22} color={C.navy} strokeWidth={2.4} />
   </Pressable>;

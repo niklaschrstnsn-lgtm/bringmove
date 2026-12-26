@@ -11,7 +11,7 @@ import { Button, Check, ChoiceChips, Field, HeaderSub, Icon, IconFill, Info, Lab
 import { Glyph, type IconName } from '@/components/Icon';
 import { fillFrom, readAd, splitAd, type AdInfo } from '@/lib/adfill';
 import { QuickTiles, QUICK, autoTitle, FURNITURE_SIZE, More, FurnitureChips, Handling, handlingLine, PickupDetails, DropDetails, detailErrors, detailsLine, type Details } from '@/components/RequestDetails';
-import { C, R, easy } from '@/lib/theme';
+import { C, R, easy, paint, line } from '@/lib/theme';
 import { useSession, refreshAll, MAX_DRAFTS, type SavedDraft } from '@/lib/session';
 import { ApiError, type BusinessOwn, type Listing, type MarketItem, type Order, type Purchase } from '@/lib/api';
 import type { Shop } from '@/lib/shops';
@@ -319,8 +319,8 @@ function Wizard({ edit, step0, saved, from, listing, item, purchase, ad, title, 
   const Stepper = (
     <View style={{ flexDirection: 'row', marginTop: 4, marginBottom: 6 }}>
       {STEPS.map((l, k) => { const i = k + 1, on = i <= step; return <View key={l} style={{ flex: 1, alignItems: 'center', gap: 5 }}>
-        {i > 1 && <View style={{ position: 'absolute', top: 15, right: '50%', marginRight: 21, left: '-50%', marginLeft: 21, height: 1, backgroundColor: on ? C.blue : C.lineStrong }} />}
-        <View style={{ width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: on ? C.blue : C.lineStrong, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.blue : '#F0F2F7' }}>
+        {i > 1 && <View style={{ position: 'absolute', top: 15, right: '50%', marginRight: 21, left: '-50%', marginLeft: 21, height: 1, backgroundColor: on ? C.fill : C.lineStrong }} />}
+        <View style={{ width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: on ? C.blue : C.lineStrong, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.fill : paint('#F0F2F7') }}>
           {i < step ? <Icon name="check" size={14} color="#fff" strokeWidth={3} /> : <T w="semibold" size={13.5} color={on ? '#fff' : C.muted}>{i}</T>}
         </View><T w={i === step ? 'semibold' : 'regular'} size={width < 350 && easy.on ? 9.5 : slim ? 11 : 12.5} color={i === step ? C.blue : C.muted} accessible={false} numberOfLines={1}>{l}</T></View>; })}
     </View>
@@ -371,7 +371,7 @@ function Wizard({ edit, step0, saved, from, listing, item, purchase, ad, title, 
         <View style={{ flexDirection: 'row', gap: 10 }}>
           {r.photos.map((p, i) => <View key={i} style={{ flex: 1, aspectRatio: 1.1, borderRadius: 13, overflow: 'hidden' }}><Image source={{ uri: p.local ?? p.url }} style={{ width: '100%', height: '100%' }} />
             <Pressable accessibilityRole="button" accessibilityLabel={`Foto ${i + 1} entfernen`} onPress={() => set('photos')(r.photos.filter((_, k) => k !== i))} style={{ position: 'absolute', top: 6, right: 6, width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(11,31,91,.75)', alignItems: 'center', justifyContent: 'center' }}><Icon name="x" size={14} color="#fff" /></Pressable></View>)}
-          {r.photos.length < 3 && <Pressable accessibilityRole="button" onPress={addPhoto} style={{ flex: 1, aspectRatio: 1.1, borderRadius: 13, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#B8C3DC', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+          {r.photos.length < 3 && <Pressable accessibilityRole="button" onPress={addPhoto} style={{ flex: 1, aspectRatio: 1.1, borderRadius: 13, borderWidth: 1.5, borderStyle: 'dashed', borderColor: line('#B8C3DC'), alignItems: 'center', justifyContent: 'center', gap: 6 }}>
             <Icon name="camera" size={24} color={C.blue} /><T size={13.5} center>Fotos{'\n'}hinzufügen</T></Pressable>}
           {Array.from({ length: Math.max(0, 2 - r.photos.length) }).map((_, i) => <View key={'s' + i} style={{ flex: 1 }} />)}
         </View>
@@ -471,7 +471,7 @@ function Wizard({ edit, step0, saved, from, listing, item, purchase, ad, title, 
         {!!r.helpers && <Pressable onPress={() => setStep(3)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 12, paddingHorizontal: 14, borderRadius: R.card, backgroundColor: C.amberBg }}>
           <Glyph name="users" size={22} color={C.amber} /><View style={{ flex: 1 }}><T w="semibold" size={15} color={C.navy}>Tragehilfe gewünscht</T><T size={14.5} color={C.navySoft}>{carry}</T><T size={13.5} color={C.navySoft}>Kuriere sagen im Angebot, ob und wie weit sie tragen.</T></View><T w="medium" size={14} color={C.blue}>Bearbeiten</T></Pressable>}
         {listing && <PriceBreakdown total={listing.price} partner={listing.driver?.company ?? listing.driver?.name} methods={listing.driver?.payMethods} />}
-        {!listing && estimate.data && <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center', padding: 12, paddingHorizontal: 14, borderRadius: R.card, borderWidth: 1, borderColor: '#CFE0FA', backgroundColor: C.soft }}>
+        {!listing && estimate.data && <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center', padding: 12, paddingHorizontal: 14, borderRadius: R.card, borderWidth: 1, borderColor: line('#CFE0FA'), backgroundColor: C.soft }}>
           <Glyph name="truck" size={44} />
           <View style={{ flex: 1, gap: 1 }}><T w="semibold" size={15} color={C.navy}>{need === 'any' ? 'Passendes Fahrzeug' : NEED_LABEL[need]}</T>
             <T w="bold" size={15.5} color={C.navy}>{`Richtwert: ca. ${money(estimate.data.min / 100)} – ${money(estimate.data.max / 100)}`}</T>

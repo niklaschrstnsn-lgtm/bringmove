@@ -4,7 +4,7 @@ import { ActivityIndicator, Animated, Image, Modal, Pressable, ScrollView, Style
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, G, Path, Polyline, Rect } from 'react-native-svg';
 import { router, usePathname } from 'expo-router';
-import { C, CLASSIC, CLASSIC_R, F, R, easy, onTheme, shadow } from '@/lib/theme';
+import { C, CLASSIC, CLASSIC_R, F, R, easy, onTheme, shadow, paint, pen, line, ground } from '@/lib/theme';
 import { useLook } from '@/lib/look';
 import { sie } from '@/lib/sie';
 import { Glyph, Icon, IconFill, type IconName } from './Icon';
@@ -47,7 +47,7 @@ export function useErrorSpot(on: boolean, above: number) {
   }, [on, above, spots]);
   return view;
 }
-export function Screen({ header, children, footer, scroll = true, padded = true, onRefresh, refreshing = false, gap = 14, bg = C.page, bleed = false, errorTick = 0, wide = false }: {
+export function Screen({ header, children, footer, scroll = true, padded = true, onRefresh, refreshing = false, gap = 14, bg, bleed = false, errorTick = 0, wide = false }: {
   /** Am Computer die ganze Breite nutzen (nur Bereich für Geschäfte, lib/desk.ts) */ wide?: boolean;
   /** Bei jeder Erhöhung springt die Seite zum ersten Feld mit Fehlermeldung */ errorTick?: number;
   header?: ReactNode; children: ReactNode; footer?: ReactNode; scroll?: boolean; padded?: boolean; onRefresh?: () => void; refreshing?: boolean; gap?: number; bg?: string; /** Kopfbild bis ganz oben (Statusleiste), Seite kümmert sich selbst um den Abstand */ bleed?: boolean;
@@ -67,7 +67,7 @@ export function Screen({ header, children, footer, scroll = true, padded = true,
   // Am Computer: Inhalt mittig und höchstens MAX_W breit (wie eine App-Spalte), auf dem Handy volle Breite
   const content = { paddingHorizontal: padded ? 20 : 0, paddingTop: bleed ? 0 : 4, paddingBottom: 28 + (footer ? 0 : insets.bottom), gap, width: '100%' as const, maxWidth: max, alignSelf: 'center' as const };
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, ...(bg ? { backgroundColor: bg } : ground()) }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={{ paddingTop: bleed ? 0 : insets.top, backgroundColor: C.page }}><View style={{ width: '100%', maxWidth: max, alignSelf: 'center' }}>{header}</View></View>
       {scroll ? (
         <ScrollView ref={scroller} style={{ flex: 1 }} contentContainerStyle={content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
@@ -102,7 +102,7 @@ export function Bell(_: { count?: number }) {
   const n = (customer ? 0 : me?.unreadMessages ?? 0) + (me?.unreadNotifications ?? 0);
   return <Pressable onPress={() => router.push(customer ? '/inbox?tab=notifications' : '/inbox')} accessibilityRole="button" accessibilityLabel={(customer ? 'Benachrichtigungen öffnen' : 'Postfach') + (n ? `, ${n} neu` : '')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
     <Icon name={customer ? 'bell' : 'mail'} size={26} />
-    {n > 0 && <View style={{ position: 'absolute', top: 3, right: 0, minWidth: 19, height: 19, borderRadius: 10, backgroundColor: C.red, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><T w="bold" size={11} color="#fff" style={{ lineHeight: 13 }}>{n > 99 ? '99+' : n}</T></View>}
+    {n > 0 && <View style={{ position: 'absolute', top: 3, right: 0, minWidth: 19, height: 19, borderRadius: 10, backgroundColor: C.redFill, borderWidth: 2, borderColor: C.card, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><T w="bold" size={11} color="#fff" style={{ lineHeight: 13 }}>{n > 99 ? '99+' : n}</T></View>}
   </Pressable>;
 }
 export function HeaderSub({ title, sub, right, onBack, root }: { title: string; sub?: string; right?: ReactNode; onBack?: () => void; /** Hauptseite: am Computer ohne Zurück, das Menü steht oben */ root?: boolean }) {
@@ -136,11 +136,11 @@ export function Button({ label, onPress, kind = 'primary', disabled, why, loadin
   const { C, st, neo } = useKit();
   const off = disabled || kind === 'grey';
   // Neues Design (21.12.2026): Hauptknopf Blau mit weißer Schrift; zweiter Knopf hellblau wie in der Community
-  const bg = off ? (neo && kind !== 'grey' ? '#AFC0EE' : C.grey) : kind === 'primary' ? C.blue : kind === 'danger' ? C.red : kind === 'outline' ? (neo ? C.soft : '#fff') : 'transparent';
+  const bg = off ? (neo && kind !== 'grey' ? paint('#AFC0EE') : C.grey) : kind === 'primary' ? C.fill : kind === 'danger' ? C.redFill : kind === 'outline' ? (neo ? C.soft : C.card) : 'transparent';
   const fg = off ? '#fff' : kind === 'outline' ? (neo ? C.blue : C.navy) : kind === 'link' ? C.blue : '#fff';
   const button = (
     <Pressable disabled={off || loading || done} onPress={onPress} accessibilityRole="button" accessibilityLabel={done ? 'Erledigt' : undefined} accessibilityState={{ disabled: !!off }}
-      style={({ pressed }) => [st.btn, small && { minHeight: 42, paddingVertical: 8, ...(neo ? { borderRadius: 13 } : {}) }, { backgroundColor: pressed && kind === 'primary' ? C.blueDark : bg },
+      style={({ pressed }) => [st.btn, small && { minHeight: 42, paddingVertical: 8, ...(neo ? { borderRadius: 13 } : {}) }, { backgroundColor: pressed && kind === 'primary' ? C.fillDark : bg },
         kind === 'outline' && !off && (neo ? pressed && { opacity: 0.8 } : { borderWidth: 1, borderColor: C.lineStrong }), kind === 'link' && { minHeight: 40 }, style]}>
       {done ? <Pop on start><Icon name="check" size={24} color={fg} strokeWidth={3} /></Pop> : loading ? <ActivityIndicator color={fg} /> : <>{icon && <Icon name={icon} size={20} color={fg} />}<T w="semibold" size={small ? 15 : 16} color={fg} center>{label}</T>{arrow && <Icon name="arrow" size={20} color={fg} />}</>}
     </Pressable>
@@ -169,7 +169,7 @@ export function Card({ children, style, onPress, padded, accessibilityLabel }: {
 }
 export function Soft({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const { C, R, neo } = useKit(); // etwas heller als hellblaue Knöpfe, damit sie sich darauf abheben
-  return <View style={[{ backgroundColor: neo ? '#EFF4FE' : C.soft, borderRadius: R.card, padding: 16 }, style]}>{children}</View>;
+  return <View style={[{ backgroundColor: neo ? paint('#EFF4FE') : C.soft, borderRadius: R.card, padding: 16 }, style]}>{children}</View>;
 }
 export function Info({ children, tone = 'blue', onClose, plain, icon }: { children: ReactNode; tone?: 'blue' | 'grey'; onClose?: () => void; plain?: boolean; icon?: 'info' | 'alert' }) {
   const { C, st } = useKit();
@@ -186,20 +186,20 @@ export function Chip({ label, tone = 'green', dot, big, wide }: { label: string;
   const fg = { green: C.green, grey: C.greyText, orange: C.orange, blue: C.navy }[tone];
   return (
     <View style={[st.chip, { backgroundColor: bg }, big && { paddingHorizontal: 14, paddingVertical: 7 }, wide && { alignSelf: 'stretch', justifyContent: 'center' }]}>
-      {tone === 'green' && !dot ? <IconFill name="ok" size={big ? 20 : 15} color={C.green} /> : dot ? <View style={[st.dot, { backgroundColor: tone === 'blue' ? C.blue : fg }]} /> : null}
+      {tone === 'green' && !dot ? <IconFill name="ok" size={big ? 20 : 15} color={C.green} /> : dot ? <View style={[st.dot, { backgroundColor: tone === 'blue' ? C.fill : fg }]} /> : null}
       <T w="semibold" size={big ? 17 : 13} color={fg}>{label}</T>
     </View>
   );
 }
 export function Thumb({ uri, size = 72, h, radius = R.field }: { uri?: string | null; size?: number; h?: number; radius?: number }) {
-  if (!uri) return <View style={{ width: size, height: h ?? size, borderRadius: radius, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="box" size={Math.round(size * 0.42)} color="#7C9BE8" /></View>;
-  return <Image source={{ uri }} style={{ width: size, height: h ?? size, borderRadius: radius, backgroundColor: '#eef0f4' }} resizeMode="cover" />;
+  if (!uri) return <View style={{ width: size, height: h ?? size, borderRadius: radius, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="box" size={Math.round(size * 0.42)} color={pen('#7C9BE8')} /></View>;
+  return <Image source={{ uri }} style={{ width: size, height: h ?? size, borderRadius: radius, backgroundColor: paint('#eef0f4') }} resizeMode="cover" />;
 }
 export function Stars({ value, size = 16 }: { value: number; size?: number }) {
-  return <View style={st.row}>{[1, 2, 3, 4, 5].map(i => <IconFill key={i} name="star" size={size} color={value >= i - 0.25 ? C.star : value >= i - 0.75 ? '#F8C977' : C.starOff} />)}</View>;
+  return <View style={st.row}>{[1, 2, 3, 4, 5].map(i => <IconFill key={i} name="star" size={size} color={value >= i - 0.25 ? C.star : value >= i - 0.75 ? pen('#F8C977') : C.starOff} />)}</View>;
 }
 export function Avatar({ initials, size = 48, color = '#1B3C96', uri }: { initials: string; size?: number; color?: string; uri?: string | null }) {
-  if (uri) return <Image source={{ uri }} accessibilityLabel="Profilbild" style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#eef0f4' }} resizeMode="cover" />;
+  if (uri) return <Image source={{ uri }} accessibilityLabel="Profilbild" style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: paint('#eef0f4') }} resizeMode="cover" />;
   return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}><T w="bold" size={size * 0.36} color="#fff">{initials}</T></View>;
 }
 export function Task({ icon = 'task', kicker = 'Deine nächste Aufgabe', title, text, children, inline }: { icon?: IconName | 'alert'; kicker?: string | null; title: string; text?: ReactNode; children?: ReactNode; inline?: boolean }) {
@@ -221,7 +221,7 @@ export function NumSteps({ labels, done, small }: { labels: string[]; done: numb
       <View style={{ position: 'absolute', left: '16%', right: '16%', top: d / 2 - 1, height: 2, backgroundColor: C.stepLine }} />
       {labels.map((l, i) => (
         <View key={i} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
-          <View style={[{ width: d, height: d, borderRadius: d / 2, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.stepLine, backgroundColor: '#fff' }, i <= done && { backgroundColor: C.blue, borderColor: C.blue }]}>
+          <View style={[{ width: d, height: d, borderRadius: d / 2, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.stepLine, backgroundColor: C.card }, i <= done && { backgroundColor: C.fill, borderColor: C.blue }]}>
             <T w="bold" size={small ? 12 : 15} color={i <= done ? '#fff' : C.navy}>{i + 1}</T></View>
           {!!l && <T w="semibold" size={small ? 12.5 : 14} color={C.navy} center style={{ lineHeight: small ? 15 : 17 }}>{l}</T>}
         </View>
@@ -232,13 +232,13 @@ export function NumSteps({ labels, done, small }: { labels: string[]; done: numb
 export function StatusSteps({ labels, current }: { labels: string[]; current: number }) {
   return (
     <View style={{ flexDirection: 'row', marginHorizontal: easy.on ? -8 : 0 }}>
-      <View style={{ position: 'absolute', left: '12%', right: '12%', top: 17, height: 2, backgroundColor: '#CFDAF3' }} />
+      <View style={{ position: 'absolute', left: '12%', right: '12%', top: 17, height: 2, backgroundColor: paint('#CFDAF3') }} />
       {labels.map((l, i) => {
         const s = i < current ? 'done' : i === current ? 'cur' : 'todo';
         return (
           <View key={l} style={{ flex: 1, alignItems: 'center', gap: 8 }}>
-            <View style={[{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#CFDAF3', backgroundColor: '#fff' },
-              s !== 'todo' && { backgroundColor: C.blue, borderColor: s === 'cur' ? '#BCD0FB' : C.blue }]}>
+            <View style={[{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: line('#CFDAF3'), backgroundColor: C.card },
+              s !== 'todo' && { backgroundColor: C.fill, borderColor: s === 'cur' ? line('#BCD0FB') : C.blue }]}>
               {s === 'done' ? <Icon name="check" size={16} color="#fff" strokeWidth={3} /> : <T w="semibold" color={s === 'cur' ? '#fff' : C.muted}>{i + 1}</T>}
             </View>
             <T size={easy.on ? 12 : 13} w={s === 'cur' ? 'bold' : 'regular'} color={s === 'cur' ? C.navy : C.ink} center style={easy.on && { letterSpacing: -0.3 }}>{l}</T>
@@ -272,15 +272,15 @@ export const List = ({ children }: { children: ReactNode }) => {
 export function Lines({ children }: { children: ReactNode }) {
   const { C, R, neo } = useKit();
   const kids = (Array.isArray(children) ? children : [children]).flat().filter(Boolean);
-  return <View style={{ borderWidth: 1, borderColor: neo ? C.line : C.lineStrong, borderRadius: R.card, backgroundColor: '#fff', ...(neo ? softShadow : {}) }}>{kids.map((c, i) => <View key={i} style={i ? { borderTopWidth: 1, borderTopColor: C.line } : null}>{c}</View>)}</View>;
+  return <View style={{ borderWidth: 1, borderColor: neo ? C.line : C.lineStrong, borderRadius: R.card, backgroundColor: C.card, ...(neo ? softShadow : {}) }}>{kids.map((c, i) => <View key={i} style={i ? { borderTopWidth: 1, borderTopColor: C.line } : null}>{c}</View>)}</View>;
 }
 export function Toggle({ value, onChange, locked, label }: { value: boolean; onChange?: (v: boolean) => void; locked?: boolean; label?: string }) {
   const { C, st } = useKit();
   return <Pressable disabled={locked} onPress={() => onChange?.(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }} aria-checked={value} accessibilityLabel={say(label)}
-    style={[st.toggle, value && { backgroundColor: C.blue }, locked && { backgroundColor: '#BFC6D4' }]}><Knob on={value} style={st.knob} /></Pressable>;
+    style={[st.toggle, value && { backgroundColor: C.fill }, locked && { backgroundColor: paint('#BFC6D4') }]}><Knob on={value} style={st.knob} /></Pressable>;
 }
 export function Empty({ icon = 'box', title, text, children }: { icon?: IconName; title: string; text: string; children?: ReactNode }) {
-  return <View style={{ alignItems: 'center', gap: 8, paddingVertical: 28, paddingHorizontal: 12 }}><Icon name={icon} size={44} color="#3C4D80" /><T w="bold" size={18} color={C.navy} center>{title}</T><T color={C.muted} center>{text}</T>{children}</View>;
+  return <View style={{ alignItems: 'center', gap: 8, paddingVertical: 28, paddingHorizontal: 12 }}><Icon name={icon} size={44} color={pen('#3C4D80')} /><T w="bold" size={18} color={C.navy} center>{title}</T><T color={C.muted} center>{text}</T>{children}</View>;
 }
 export const Loading = () => <View style={{ padding: 40, alignItems: 'center' }}><ActivityIndicator color={C.blue} size="large" /></View>;
 export function ErrorText({ children }: { children?: string | null }) {
@@ -302,7 +302,7 @@ export function Field({ label, icon, value, onChangeText, error, suffix, keyboar
         {icon && <View style={{ width: 24, alignItems: 'center' }}><Icon name={icon} size={20} color={C.navySoft} /></View>}
         <View style={{ flex: 1 }}>
           {label ? <T size={13.5} color={C.muted}>{label}</T> : null}
-          <TextInput accessibilityLabel={say(label ?? placeholder)} value={value} onChangeText={onChangeText} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} placeholder={say(placeholder)} placeholderTextColor="#9AA3BA"
+          <TextInput accessibilityLabel={say(label ?? placeholder)} value={value} onChangeText={onChangeText} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} placeholder={say(placeholder)} placeholderTextColor={pen('#9AA3BA')}
             keyboardType={keyboardType} multiline={multiline} secureTextEntry={secure && !show} autoCapitalize={autoCapitalize ?? 'sentences'} autoCorrect={false}
             style={[{ fontFamily: multiline ? F.regular : F.medium, fontSize: fs(16), color: C.ink, paddingVertical: 2, paddingHorizontal: 0, minHeight: multiline ? 66 : undefined, textAlignVertical: multiline ? 'top' : 'center' }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
         </View>
@@ -335,11 +335,11 @@ export function Select<V extends string>({ label, icon, value, options, onChange
 }
 export function Radio({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   const { C, st } = useKit();
-  return <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={say(label)} style={[st.row, { gap: 14, paddingVertical: 10 }]}><View style={[st.radio, on && { borderColor: C.iconBlue, backgroundColor: C.iconBlue }]}>{on && <View style={st.radioIn} />}</View><T size={16} style={{ flex: 1 }}>{label}</T></Pressable>;
+  return <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={say(label)} style={[st.row, { gap: 14, paddingVertical: 10 }]}><View style={[st.radio, on && { borderColor: C.iconBlue, backgroundColor: C.fill }]}>{on && <View style={st.radioIn} />}</View><T size={16} style={{ flex: 1 }}>{label}</T></Pressable>;
 }
 export function Check({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   const { C, st } = useKit();
-  return <Pressable onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={say(label)} style={st.check}><View style={[st.checkbox, on && { backgroundColor: C.blue, borderColor: C.blue }]}>{on && <Icon name="check" size={16} color="#fff" strokeWidth={3} />}</View><T size={15} style={{ flex: 1 }}>{label}</T></Pressable>;
+  return <Pressable onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={say(label)} style={st.check}><View style={[st.checkbox, on && { backgroundColor: C.fill, borderColor: C.blue }]}>{on && <Icon name="check" size={16} color="#fff" strokeWidth={3} />}</View><T size={15} style={{ flex: 1 }}>{label}</T></Pressable>;
 }
 /** Seitentitel im Formular: ruhig, mit kurzer Unterzeile */
 export function StepTitle({ t, s }: { t: string; s?: string }) {
@@ -349,12 +349,12 @@ export function StepTitle({ t, s }: { t: string; s?: string }) {
 export const Label = ({ children, icon, note }: { children: ReactNode; icon?: IconName; note?: string }) => <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 }}>{icon && <Glyph name={icon} size={24} />}<T w="bold" size={16} color={C.navy} style={{ flex: 1 }}>{children}{note ? <T size={16} color={C.navySoft}>{` ${note}`}</T> : null}</T></View>;
 /** Auswahl als Liste: eine Karte, Zeilen durch Linien getrennt, Punkt rechts */
 export function RadioList<V extends string>({ options, value, onChange }: { options: { value: V; label: string; hint?: string; icon?: IconName; badge?: string; a11y?: string }[]; value: V; onChange: (v: V) => void }) {
-  return <View accessibilityRole="radiogroup" style={{ borderWidth: 1, borderColor: C.lineStrong, borderRadius: R.card, backgroundColor: '#fff' }}>{options.map((o, i) => { const on = o.value === value;
+  return <View accessibilityRole="radiogroup" style={{ borderWidth: 1, borderColor: C.lineStrong, borderRadius: R.card, backgroundColor: C.card }}>{options.map((o, i) => { const on = o.value === value;
     return <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={say(o.a11y ?? o.label)}
       style={[st.row, { gap: 12, paddingHorizontal: 14, paddingVertical: 11, minHeight: 56 }, i > 0 && { borderTopWidth: 1, borderTopColor: C.line }]}>
       {o.icon && <Glyph name={o.icon} size={28} />}
-      <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}><T w="semibold" size={15.5} color={C.navy}>{o.label}</T>{o.badge ? <View style={{ backgroundColor: '#D2F1DB', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 1 }}><T w="medium" size={12} color="#146C35">{o.badge}</T></View> : null}</View>{o.hint ? <T size={13.5} color={C.muted}>{o.hint}</T> : null}</View>
-      <View style={[st.radio, on && { borderColor: C.iconBlue, backgroundColor: C.iconBlue }]}>{on && <View style={st.radioIn} />}</View></Pressable>; })}</View>;
+      <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}><T w="semibold" size={15.5} color={C.navy}>{o.label}</T>{o.badge ? <View style={{ backgroundColor: paint('#D2F1DB'), borderRadius: 6, paddingHorizontal: 7, paddingVertical: 1 }}><T w="medium" size={12} color={pen('#146C35')}>{o.badge}</T></View> : null}</View>{o.hint ? <T size={13.5} color={C.muted}>{o.hint}</T> : null}</View>
+      <View style={[st.radio, on && { borderColor: C.iconBlue, backgroundColor: C.fill }]}>{on && <View style={st.radioIn} />}</View></Pressable>; })}</View>;
 }
 /** Auswahl als Kacheln, zwei je Reihe; Gewähltes mit blauem Rand und Haken */
 export function TileChoice<V extends string>({ options, value, onChange, small }: { options: { value: V; label: string; icon: IconName; a11y?: string }[]; value: V; onChange: (v: V) => void; small?: boolean }) {
@@ -362,20 +362,20 @@ export function TileChoice<V extends string>({ options, value, onChange, small }
   const stack = narrow && (!small || easy.on);
   return <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{options.map(o => { const on = o.value === value;
     return <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={say(o.a11y ?? o.label)}
-      style={[st.row, stack && { flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center' }, { gap: stack ? 4 : tight ? 6 : 10, flexGrow: 1, flexBasis: '46%', minHeight: small ? 50 : 72, paddingHorizontal: narrow ? 8 : easy.on ? 9 : tight ? 10 : 12, paddingVertical: 8, borderWidth: 1, borderColor: on ? C.blue : C.lineStrong, borderRadius: R.card, backgroundColor: on ? C.soft : '#fff' }]}>
+      style={[st.row, stack && { flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center' }, { gap: stack ? 4 : tight ? 6 : 10, flexGrow: 1, flexBasis: '46%', minHeight: small ? 50 : 72, paddingHorizontal: narrow ? 8 : easy.on ? 9 : tight ? 10 : 12, paddingVertical: 8, borderWidth: 1, borderColor: on ? C.blue : C.lineStrong, borderRadius: R.card, backgroundColor: on ? C.soft : C.card }]}>
       <View style={{ width: small ? 24 : stack ? undefined : tight ? 34 : 40, alignItems: 'center' }}><Glyph name={o.icon} size={small ? 22 : 30} /></View><T w="medium" size={tight || easy.on ? 13 : 14.5} color={C.navy} style={[!stack && { flex: 1 }, { lineHeight: 18 }]}>{o.label}</T>
       {on && <View style={{ position: 'absolute', top: 6, right: 6 }}><IconFill name="ok" size={small ? 16 : 20} /></View>}</Pressable>; })}</View>;
 }
 export function ChoiceChips<V extends string | number>({ options, value, onChange, disabled, pairs }: { /** immer zwei nebeneinander */ pairs?: boolean; options: { value: V; label: string }[]; value: V; onChange: (v: V) => void; disabled?: (v: V) => boolean }) {
   const { C, st, neo } = useKit();
   return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{options.map(o => { const on = o.value === value; const off = disabled?.(o.value);
-    return <Pressable key={String(o.value)} disabled={off} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: on, disabled: !!off }} accessibilityLabel={say(o.label)} style={[st.slot, pairs && { flexBasis: '45%' }, neo && { backgroundColor: PILL, borderColor: PILL, paddingHorizontal: 15, flexGrow: pairs ? 1 : 0 }, on && { backgroundColor: neo ? C.blue : C.soft, borderColor: C.blue }, off && { backgroundColor: '#F5F6F9', ...(neo ? { borderColor: '#F5F6F9' } : {}) }]}>
-      <T w="semibold" size={14} color={off ? '#B6BDCC' : on ? (neo ? '#fff' : C.blueDark) : C.navy} style={off ? { textDecorationLine: 'line-through' } : undefined}>{o.label}</T></Pressable>; })}</View>;
+    return <Pressable key={String(o.value)} disabled={off} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: on, disabled: !!off }} accessibilityLabel={say(o.label)} style={[st.slot, pairs && { flexBasis: '45%' }, neo && { backgroundColor: C.pill, borderColor: C.pill, paddingHorizontal: 15, flexGrow: pairs ? 1 : 0 }, on && { backgroundColor: neo ? C.fill : C.soft, borderColor: C.blue }, off && { backgroundColor: paint('#F5F6F9'), ...(neo ? { borderColor: line('#F5F6F9') } : {}) }]}>
+      <T w="semibold" size={14} color={off ? pen('#B6BDCC') : on ? (neo ? '#fff' : C.blueDark) : C.navy} style={off ? { textDecorationLine: 'line-through' } : undefined}>{o.label}</T></Pressable>; })}</View>;
 }
 export function Segmented<V extends string>({ options, value, onChange, big }: { options: { value: V; label: string; dot?: string; pulse?: boolean }[]; value: V; onChange: (v: V) => void; big?: boolean }) {
   const { C, st, neo } = useKit();
   if (neo) return <View style={st.pills}>{options.map(o => { const on = o.value === value;
-    return <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={o.label} style={[st.pill, on && { backgroundColor: C.blue }]}>
+    return <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={o.label} style={[st.pill, on && { backgroundColor: C.fill }]}>
       {o.dot && (o.pulse ? <PulseDot color={o.dot} /> : <View style={[st.dot, { backgroundColor: o.dot }]} />)}
       <T w={on ? 'semibold' : 'medium'} size={big ? 15.5 : options.length > 3 ? 13 : 14} color={on ? '#fff' : C.navy} center>{o.label}</T></Pressable>; })}</View>;
   return <View style={[st.seg, big && { backgroundColor: C.soft }]}>{options.map(o => { const on = o.value === value;
@@ -476,11 +476,11 @@ export function MapSvg({ progress = 0.6, car = true, seed = 7, height = 196, rad
   const c = pointAt(progress);
   return (
     <Svg width="100%" height={height} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice">
-      <Rect width={W} height={H} fill="#ECEEE9" />
-      <G fill="#D3E7CC"><Path d="M0 150 C40 140 70 170 60 240 L0 240Z" /><Path d="M300 0 L370 0 C360 40 330 60 300 50Z" /><Path d="M150 180 C190 170 220 190 210 230 C180 240 150 230 150 180Z" /><Path d="M40 20 L90 10 L100 50 L50 60Z" /></G>
+      <Rect width={W} height={H} fill={pen('#ECEEE9')} />
+      <G fill={pen('#D3E7CC')}><Path d="M0 150 C40 140 70 170 60 240 L0 240Z" /><Path d="M300 0 L370 0 C360 40 330 60 300 50Z" /><Path d="M150 180 C190 170 220 190 210 230 C180 240 150 230 150 180Z" /><Path d="M40 20 L90 10 L100 50 L50 60Z" /></G>
       <G stroke="#fff" strokeWidth={2.2} fill="none">{minor.map((d, i) => <Path key={i} d={d} />)}</G>
       <G stroke="#fff" strokeWidth={5} fill="none">{streets.map((d, i) => <Path key={i} d={d} />)}</G>
-      {radius ? <G><Circle cx={W / 2} cy={H / 2} r={78} fill="#2F6BFF" fillOpacity={0.16} stroke="#2F6BFF" strokeOpacity={0.25} /><Path d={`M${W / 2} ${H / 2 + 6}s14-12.5 14-24a14 14 0 0 0-28 0c0 11.5 14 24 14 24z`} fill={C.blue} /></G> : <>
+      {radius ? <G><Circle cx={W / 2} cy={H / 2} r={78} fill={pen('#2F6BFF')} fillOpacity={0.16} stroke={pen('#2F6BFF')} strokeOpacity={0.25} /><Path d={`M${W / 2} ${H / 2 + 6}s14-12.5 14-24a14 14 0 0 0-28 0c0 11.5 14 24 14 24z`} fill={C.blue} /></G> : <>
         <Polyline points={pts} fill="none" stroke={C.blue} strokeOpacity={0.28} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />
         <Polyline points={done} fill="none" stroke={C.blue} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />
         <G x={ROUTE[0][0] * W - 17} y={ROUTE[0][1] * H - 40}><Path d="M17 44s17-15 17-28A17 17 0 0 0 0 16c0 13 17 28 17 28z" fill={C.blue} /><Path d="M9 18 17 11l8 7v8h-5v-5h-6v5H9z" fill="#fff" /></G>
@@ -493,42 +493,41 @@ export function MapSvg({ progress = 0.6, car = true, seed = 7, height = 196, rad
 }
 
 /** Nicht gewählte Pille */
-export const PILL = '#E9ECF6';
 /** Schatten der Karten wie in der Community */
 export const softShadow = { ...shadow, shadowOpacity: 0.06 };
 const makeStyles = (C: typeof CLASSIC, R: typeof CLASSIC_R, neo: boolean) => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 10, minHeight: 62, backgroundColor: C.page },
   bar: { flexDirection: 'row', alignItems: 'center', minHeight: 58, paddingHorizontal: 8, backgroundColor: C.page },
-  avatar: { width: 38, height: 38, borderRadius: 19, backgroundColor: C.navySoft, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff', ...shadow },
-  bellDot: { position: 'absolute', top: 8, right: 9, width: 11, height: 11, borderRadius: 6, backgroundColor: C.blue, borderWidth: 2, borderColor: '#fff' },
-  pillBtn: { backgroundColor: C.blue, paddingHorizontal: 18, paddingVertical: 10, borderRadius: neo ? 13 : 10 },
-  footer: { paddingHorizontal: 20, paddingTop: 12, backgroundColor: C.page, gap: 6, borderTopWidth: 1, borderTopColor: easy.on ? C.line : '#EEF1F7' },
+  avatar: { width: 38, height: 38, borderRadius: 19, backgroundColor: C.deepSoft, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.card, ...shadow },
+  bellDot: { position: 'absolute', top: 8, right: 9, width: 11, height: 11, borderRadius: 6, backgroundColor: C.fill, borderWidth: 2, borderColor: C.card },
+  pillBtn: { backgroundColor: C.fill, paddingHorizontal: 18, paddingVertical: 10, borderRadius: neo ? 13 : 10 },
+  footer: { paddingHorizontal: 20, paddingTop: 12, backgroundColor: C.page, gap: 6, borderTopWidth: 1, borderTopColor: easy.on ? C.line : line('#EEF1F7') },
   btn: { minHeight: easy.on ? 58 : neo ? 52 : 50, borderRadius: R.pill, paddingHorizontal: 18, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
-  card: { backgroundColor: '#fff', borderRadius: R.card, borderWidth: 1, borderColor: C.line, ...(neo ? softShadow : {}) },
+  card: { backgroundColor: C.card, borderRadius: R.card, borderWidth: 1, borderColor: C.line, ...(neo ? softShadow : {}) },
   info: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 4 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: R.chip, alignSelf: 'flex-start' },
   dot: { width: 9, height: 9, borderRadius: 5 },
   task: { backgroundColor: C.orangeBg, borderRadius: R.card, padding: neo ? 16 : 14, paddingLeft: 16, ...(neo ? {} : { borderLeftWidth: 3, borderLeftColor: C.orange }), gap: 6 },
   listRow: { flexDirection: 'row', alignItems: 'center', gap: neo ? 14 : 12, paddingVertical: 13, paddingHorizontal: 16, ...(neo ? { minHeight: 56 } : {}) },
-  toggle: { width: 52, height: 32, borderRadius: 16, backgroundColor: '#D3D8E2', justifyContent: 'center' },
+  toggle: { width: 52, height: 32, borderRadius: 16, backgroundColor: paint('#D3D8E2'), justifyContent: 'center' },
   knob: { position: 'absolute', left: 3, width: 26, height: 26, borderRadius: 13, backgroundColor: '#fff', ...shadow },
-  field: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: C.lineStrong, borderRadius: R.field, paddingHorizontal: 12, paddingVertical: 7, minHeight: 56, backgroundColor: '#fff' },
-  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: '#8E98B0', alignItems: 'center', justifyContent: 'center' },
+  field: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: C.lineStrong, borderRadius: R.field, paddingHorizontal: 12, paddingVertical: 7, minHeight: 56, backgroundColor: C.card },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: line('#8E98B0'), alignItems: 'center', justifyContent: 'center' },
   radioIn: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#fff' },
   check: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, minHeight: 44 },
-  checkbox: { width: 22, height: 22, borderRadius: 5, borderWidth: 1.5, borderColor: '#8E98B0', alignItems: 'center', justifyContent: 'center' },
-  slot: { borderWidth: 1, borderColor: C.lineStrong, borderRadius: R.field, paddingVertical: 11, paddingHorizontal: 12, backgroundColor: '#fff', flexGrow: 1, alignItems: 'center' },
+  checkbox: { width: 22, height: 22, borderRadius: 5, borderWidth: 1.5, borderColor: line('#8E98B0'), alignItems: 'center', justifyContent: 'center' },
+  slot: { borderWidth: 1, borderColor: C.lineStrong, borderRadius: R.field, paddingVertical: 11, paddingHorizontal: 12, backgroundColor: C.card, flexGrow: 1, alignItems: 'center' },
   seg: { flexDirection: 'row', backgroundColor: C.soft2, borderWidth: 1, borderColor: C.line, borderRadius: R.card, padding: 3, gap: 3 },
   pills: { flexDirection: 'row', gap: 8 },
-  pill: { flexGrow: 1, flexShrink: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 42, paddingVertical: 6, paddingHorizontal: 8, borderRadius: 14, backgroundColor: PILL },
+  pill: { flexGrow: 1, flexShrink: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 42, paddingVertical: 6, paddingHorizontal: 8, borderRadius: 14, backgroundColor: C.pill },
   segBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 7 },
-  segOn: { backgroundColor: '#fff', borderWidth: 1, borderColor: C.lineStrong },
-  codeBox: { flex: 1, height: 56, borderWidth: 1.5, borderColor: '#CDD5E5', borderRadius: R.field, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
+  segOn: { backgroundColor: C.card, borderWidth: 1, borderColor: C.lineStrong },
+  codeBox: { flex: 1, height: 56, borderWidth: 1.5, borderColor: line('#CDD5E5'), borderRadius: R.field, alignItems: 'center', justifyContent: 'center', backgroundColor: C.card },
   codeShow: { width: 44, flexShrink: 1, height: 56, borderRadius: R.field, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' },
   overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(17,20,28,0.42)' },
-  sheet: { backgroundColor: '#fff', borderTopLeftRadius: neo ? 24 : 16, borderTopRightRadius: neo ? 24 : 16, padding: 20, paddingTop: 10, gap: 12 },
-  grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: '#D6DBE6', alignSelf: 'center' },
+  sheet: { backgroundColor: C.sheet, borderTopLeftRadius: neo ? 24 : 16, borderTopRightRadius: neo ? 24 : 16, padding: 20, paddingTop: 10, gap: 12 },
+  grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: paint('#D6DBE6'), alignSelf: 'center' },
   toast: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.soft, borderRadius: R.card, borderWidth: 1, borderColor: C.line },
 });
 export let st = makeStyles(C, R, !easy.on);

@@ -9,7 +9,7 @@ import { Icon, type IconName } from '@/components/Icon';
 import { FORMS, SectionTitle, Tool, type FormProps } from '@/components/LocalForms';
 import { LocalPreview } from '@/components/LocalPreview';
 import { PublishSheet } from '@/components/LocalPublish';
-import { C } from '@/lib/theme';
+import { C, pen } from '@/lib/theme';
 import { get, put } from '@/lib/api';
 import { localLive, move, setLocal, type LocalDoc, type LocalMine, type Part, type SectionId } from '@/lib/local';
 
@@ -22,7 +22,7 @@ const Head = ({ title, text }: { title: string; text?: string }) => <View style=
 
 function PartRow({ icon, label, sub, onPress, children, first, done, warn }: { icon: IconName; label: string; sub?: string; onPress: () => void; children?: React.ReactNode; first?: boolean; done?: boolean; warn?: boolean }) {
   return <View style={{ flexDirection: 'row', alignItems: 'center', borderTopWidth: first ? 0 : 1, borderTopColor: C.line }}>
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label} bearbeiten`} style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, opacity: pressed ? 0.6 : 1 })}><Icon name={icon} size={20} color={C.blue} /><View style={{ flex: 1 }}><T w="medium" color={C.navy}>{label}</T>{sub ? <T size={13} color={warn ? '#9A4A10' : C.muted}>{sub}</T> : null}</View>{done && <Icon name="check" size={18} color={C.green} />}{!children && <Icon name="right" size={18} color={C.navySoft} />}</Pressable>{children}
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label} bearbeiten`} style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, opacity: pressed ? 0.6 : 1 })}><Icon name={icon} size={20} color={C.blue} /><View style={{ flex: 1 }}><T w="medium" color={C.navy}>{label}</T>{sub ? <T size={13} color={warn ? pen('#9A4A10') : C.muted}>{sub}</T> : null}</View>{done && <Icon name="check" size={18} color={C.green} />}{!children && <Icon name="right" size={18} color={C.navySoft} />}</Pressable>{children}
   </View>;
 }
 function Editor({ data, start }: { data: LocalMine; start: Part | null }) {
@@ -70,12 +70,12 @@ function Editor({ data, start }: { data: LocalMine; start: Part | null }) {
   </ScrollView>;
   const devices = <Segmented value={device} onChange={setDevice} options={[{ value: 'desktop', label: 'Computer' }, { value: 'phone', label: 'Handy' }]} />;
   const preview = <LocalPreview html={site.html} url={site.previewUrl} device={device} part={part} onPart={open} scrollKey={view} />;
-  return <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.white }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+  return <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.card }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <View style={{ paddingTop: insets.top, borderBottomWidth: 1, borderBottomColor: C.line }}>{wide ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18, height: 64, paddingHorizontal: 20 }}>
       <Pressable onPress={() => router.canGoBack() ? router.back() : router.replace('/local' as any)} accessibilityRole="button" accessibilityLabel="Zurück" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={24} /></Pressable>
       <View style={{ flex: 1 }}><T w="bold" size={17} color={C.navy}>{doc.name || 'Meine Webseite'}</T>{status}</View><View style={{ width: 230 }}>{devices}</View><View style={{ width: 200 }}>{button}</View>
     </View> : <HeaderSub title="Webseite bearbeiten" onBack={back} />}</View>
-    {site.test && <View style={{ backgroundColor: C.amberBg, paddingHorizontal: 20, paddingVertical: 8 }}><T size={14} color="#5C4100" center>Testseite zum Ausprobieren. Du kannst alles ändern, nichts davon ist echt.</T></View>}
+    {site.test && <View style={{ backgroundColor: C.amberBg, paddingHorizontal: 20, paddingVertical: 8 }}><T size={14} color={pen('#5C4100')} center>Testseite zum Ausprobieren. Du kannst alles ändern, nichts davon ist echt.</T></View>}
     {wide ? <View style={{ flex: 1, flexDirection: 'row' }}><View style={{ width: 420, borderRightWidth: 1, borderRightColor: C.line }}>{panel}</View><View style={{ flex: 1, backgroundColor: C.greyBg, padding: 20, paddingBottom: 0 }}>{preview}</View></View>
       : <><View style={{ paddingHorizontal: 20, paddingTop: 10, gap: 6 }}><Segmented value={view} onChange={v => { void flush(); setView(v); }} options={[{ value: 'edit', label: 'Bearbeiten' }, { value: 'page', label: 'Vorschau' }]} /></View>
         <View style={{ flex: 1, display: view === 'edit' ? 'flex' : 'none' }}>{panel}</View>{view === 'page' && <View style={{ flex: 1, paddingTop: 10, backgroundColor: C.greyBg }}>{preview}</View>}

@@ -5,7 +5,7 @@ import { Animated, Easing, Image, Platform, Pressable, View } from 'react-native
 import Svg, { Path } from 'react-native-svg';
 import { FadeIn, useReducedMotion } from './anim';
 import { Avatar, Icon, T } from './ui';
-import { C, R } from '@/lib/theme';
+import { C, R, isDark } from '@/lib/theme';
 import { useOffers } from '@/lib/hooks';
 
 const native = Platform.OS !== 'web';
@@ -38,12 +38,12 @@ export function LogoDraw({ width = 280, loop = false, ms = 1700 }: { width?: num
   const spot = (axis: 0 | 1) => draw.interpolate({ inputRange: SHARE, outputRange: LINE.map(q => q[axis] * k - 24) });
   return (
     <View aria-hidden pointerEvents="none" style={{ width, height: 354 * k, alignSelf: 'center' }}>
-      <Image source={require('@/../assets/images/brand/logo-band.png')} style={{ position: 'absolute', width, height: 354 * k }} />
+      <Image source={isDark() ? require('@/../assets/images/brand/logo-band-dunkel.png') : require('@/../assets/images/brand/logo-band.png')} style={{ position: 'absolute', width, height: 354 * k }} />
       <Svg width={width} height={354 * k} viewBox="0 0 530 354" style={{ position: 'absolute', overflow: 'visible' }}>
         <AnimatedPath d={COVER} fill="none" stroke={C.soft} strokeWidth={68} strokeLinejoin="miter" strokeDasharray={`${LEN} ${LEN}`} strokeDashoffset={draw.interpolate({ inputRange: [0, 1], outputRange: [0, LEN] }) as any} />
       </Svg>
       <Animated.Image source={require('@/../assets/images/brand/logo-pin.png')} style={{ position: 'absolute', left: 339 * k, top: 89 * k, width: 97 * k, height: 134 * k, opacity: pin.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' }), transform: [{ translateY: pin.interpolate({ inputRange: [0, 1], outputRange: [-46, 0] }) }] }} />
-      <Animated.View style={{ position: 'absolute', left: spot(0), top: spot(1), width: 48, height: 48, borderRadius: 24, backgroundColor: '#fff', borderWidth: 3, borderColor: C.blue, alignItems: 'center', justifyContent: 'center', opacity: pin.interpolate({ inputRange: [0, 0.35], outputRange: [1, 0], extrapolate: 'clamp' }) }}><Icon name="box" size={26} color={C.accent} /></Animated.View>
+      <Animated.View style={{ position: 'absolute', left: spot(0), top: spot(1), width: 48, height: 48, borderRadius: 24, backgroundColor: C.card, borderWidth: 3, borderColor: C.blue, alignItems: 'center', justifyContent: 'center', opacity: pin.interpolate({ inputRange: [0, 0.35], outputRange: [1, 0], extrapolate: 'clamp' }) }}><Icon name="box" size={26} color={C.accent} /></Animated.View>
     </View>
   );
 }
@@ -56,7 +56,7 @@ export function WaitBar({ label }: { label: string }) {
     v.setValue(0); const a = Animated.loop(Animated.timing(v, { toValue: 1, duration: 1700, easing: Easing.inOut(Easing.quad), useNativeDriver: native })); a.start(); return () => a.stop();
   }, [v, reduced]);
   return <View accessibilityRole="progressbar" accessibilityLabel={label} onLayout={e => setW(e.nativeEvent.layout.width)} style={{ height: 6, marginVertical: 4, borderRadius: 3, backgroundColor: C.soft, overflow: 'hidden' }}>
-    {!!w && <Animated.View style={{ width: part, height: 6, borderRadius: 3, backgroundColor: C.blue, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [-part, w] }) }] }} />}
+    {!!w && <Animated.View style={{ width: part, height: 6, borderRadius: 3, backgroundColor: C.fill, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [-part, w] }) }] }} />}
   </View>;
 }
 
@@ -90,7 +90,7 @@ export function SearchStrip({ count }: { count: number | undefined }) {
   if (!busy && !count) return null; // dafür steht schon der Hinweis „Keine passenden Anfragen“ da
   return <View style={{ gap: 9, padding: 14, borderRadius: R.card, backgroundColor: C.soft2 }}>
     <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}><Icon name={busy ? 'search' : 'check'} size={19} color={C.blue} /><T w="semibold" size={15} color={C.navy} style={{ flex: 1 }}>{busy ? 'Passende Aufträge werden gesucht' : count === 1 ? '1 passender Auftrag gefunden' : `${count} passende Aufträge gefunden`}</T></View>
-    {busy ? <WaitBar label="Aufträge werden gesucht" /> : <View style={{ height: 6, marginVertical: 4, borderRadius: 3, backgroundColor: C.blue }} />}
+    {busy ? <WaitBar label="Aufträge werden gesucht" /> : <View style={{ height: 6, marginVertical: 4, borderRadius: 3, backgroundColor: C.fill }} />}
   </View>;
 }
 
@@ -98,5 +98,5 @@ export function SearchStrip({ count }: { count: number | undefined }) {
 export function OfferFaces({ id }: { id: string }) {
   const list = useOffers(id).data ?? [];
   if (!list.length) return null;
-  return <FadeIn style={{ flexDirection: 'row' }}>{list.slice(0, 5).map((f, i) => <View key={f.id} style={{ marginLeft: i ? -10 : 0, borderRadius: 24, borderWidth: 2, borderColor: '#fff' }}><Avatar initials={f.driver.initials} uri={f.driver.avatarUrl} size={40} /></View>)}</FadeIn>;
+  return <FadeIn style={{ flexDirection: 'row' }}>{list.slice(0, 5).map((f, i) => <View key={f.id} style={{ marginLeft: i ? -10 : 0, borderRadius: 24, borderWidth: 2, borderColor: C.card }}><Avatar initials={f.driver.initials} uri={f.driver.avatarUrl} size={40} /></View>)}</FadeIn>;
 }

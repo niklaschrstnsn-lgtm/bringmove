@@ -8,8 +8,8 @@ import { useQuery } from '@tanstack/react-query';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { Button, Card, Chip, HeaderMain, Icon, IconFill, Info, LinkBtn, Screen, SectionHeader, Soft, T, Task, Thumb, Toggle } from '@/components/ui';
 import type { IconName } from '@/components/Icon';
-import { HOME_BG, HomeHero, HomeSheet, PromoCard, TrustCard, homeCard } from '@/components/HomeHero';
-import { C, F } from '@/lib/theme';
+import { HomeHero, HomeSheet, PromoCard, TrustCard, homeCard } from '@/components/HomeHero';
+import { C, F, pen, line, paint } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
 import { useAction, useNow } from '@/lib/hooks';
 import { LiveShareCard } from '@/components/LiveShare';
@@ -80,9 +80,9 @@ export function Overview({ count }: { count: number }) {
   );
 }
 function BoxSearch() {
-  return <Svg width={150} height={96} viewBox="0 0 150 96"><Path d="M20 40 50 26l30 14v30L50 84 20 70z" fill="#5B8CFF" /><Path d="M20 40l30 14 30-14" fill="none" stroke="#fff" strokeWidth={2} />
-    <Path d="M52 22 76 11l24 11v24L76 57 52 46z" fill="#8FB0FF" /><Path d="M52 22l24 11 24-11M76 33v24" fill="none" stroke="#fff" strokeWidth={2} />
-    <Circle cx={104} cy={52} r={20} fill="#EAF0FF" stroke={C.navy} strokeWidth={6} /><Path d="m118 66 16 16" stroke={C.navy} strokeWidth={8} strokeLinecap="round" /></Svg>;
+  return <Svg width={150} height={96} viewBox="0 0 150 96"><Path d="M20 40 50 26l30 14v30L50 84 20 70z" fill={pen('#5B8CFF')} /><Path d="M20 40l30 14 30-14" fill="none" stroke="#fff" strokeWidth={2} />
+    <Path d="M52 22 76 11l24 11v24L76 57 52 46z" fill={pen('#8FB0FF')} /><Path d="M52 22l24 11 24-11M76 33v24" fill="none" stroke="#fff" strokeWidth={2} />
+    <Circle cx={104} cy={52} r={20} fill={pen('#EAF0FF')} stroke={C.navy} strokeWidth={6} /><Path d="m118 66 16 16" stroke={C.navy} strokeWidth={8} strokeLinecap="round" /></Svg>;
 }
 export { BoxSearch };
 
@@ -90,9 +90,9 @@ export { BoxSearch };
 function ListingPromo({ listings }: { listings: Listing[] }) {
   const active = listings.filter(l => l.active).length;
   if (!listings.length) return (
-    <Card padded style={{ gap: 10, borderColor: '#D6E2FB', backgroundColor: C.soft }}>
+    <Card padded style={{ gap: 10, borderColor: line('#D6E2FB'), backgroundColor: C.soft }}>
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-        <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon name="truck" size={24} color={C.blue} /></View>
+        <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' }}><Icon name="truck" size={24} color={C.blue} /></View>
         <View style={{ flex: 1 }}><T w="bold" size={17} color={C.navy}>Biete dich zum Festpreis an</T><T size={14}>Mit dem Auto, dem Rad oder zu Fuß: Kunden sehen dein Foto und deinen Preis und buchen dich direkt.</T></View>
       </View>
       <Button label="Angebot erstellen" onPress={() => router.push('/driver/listing')} />
@@ -111,7 +111,7 @@ function ListingPromo({ listings }: { listings: Listing[] }) {
 function Home({ children }: { children: ReactNode }) {
   const { me } = useSession();
   return (
-    <Screen bleed padded={false} gap={0} bg={HOME_BG} onRefresh={refreshAll}>
+    <Screen bleed padded={false} gap={0} onRefresh={refreshAll}>
       <HomeHero title={`Hallo ${me?.firstName ?? ''}!`} sub="Bereit für deine nächsten Transportaufträge?" role="driver" />
       <HomeSheet gap={16}>{children}</HomeSheet>
     </Screen>
@@ -121,8 +121,8 @@ function Home({ children }: { children: ReactNode }) {
 /** Schwebende Karte mit Online-Schalter; `locked` = noch nicht möglich (Prüfung läuft) */
 function OnlineCard({ online, onChange, locked, notifyOffline }: { online: boolean; notifyOffline?: boolean; onChange?: (v: boolean) => void; locked?: string }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, ...homeCard, paddingVertical: 12, paddingHorizontal: 16, minHeight: 68 }}>
-      {locked ? <Icon name="lock" size={20} color={C.muted} /> : <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: online ? C.greenBright : '#8E98B0' }} />}
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, ...homeCard, backgroundColor: C.float, paddingVertical: 12, paddingHorizontal: 16, minHeight: 68 }}>
+      {locked ? <Icon name="lock" size={20} color={C.muted} /> : <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: online ? C.greenBright : paint('#8E98B0') }} />}
       <View style={{ flex: 1 }}><T w="bold" size={17} color={online ? C.green : C.navy}>{online ? 'Online' : 'Offline'}</T>
         <T size={14} color={C.muted}>{locked ?? (online ? 'Du bist für Aufträge verfügbar' : notifyOffline ? 'Neue Aufträge melden wir dir wie gewünscht' : 'Neue Aufträge melden wir dir nicht')}</T></View>
       <Toggle value={online} onChange={onChange} locked={!!locked} label="Für Aufträge verfügbar" />
@@ -255,7 +255,7 @@ export default function DriverHome() {
   // Teamfahrer: keine Angebote, kein Online-Schalter, kein Verdienst – das Unternehmen teilt Fahrten zu
   if (me?.employer) return (
     <Home>
-      <Card padded style={{ gap: 6 }}>
+      <Card padded style={{ gap: 6, backgroundColor: C.float }}>
         <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Icon name="truck" size={24} color={C.blue} /><T w="bold" size={17} color={C.navy}>{`Du fährst für ${me.employer.name}`}</T></View>
         <T size={14}>Dein Unternehmen teilt dir Lieferfahrten zu. Du bekommst eine Benachrichtigung, sobald eine neue Lieferfahrt für dich da ist.</T>
       </Card>

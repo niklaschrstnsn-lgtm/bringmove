@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, ErrorText, Field, HeaderSub, Icon, MAX_W, Radio, Sheet, T, Thumb, ToastView } from '@/components/ui';
 import { LoadState } from '@/components/LoadState';
-import { C, F } from '@/lib/theme';
+import { C, F, paint, pen, line } from '@/lib/theme';
 import { refreshAll, useSession } from '@/lib/session';
 import { ApiError, get, post, type Message, type Replies, type Thread } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
@@ -81,7 +81,7 @@ export default function Chat() {
   const helper = isSupport ? rq.data?.assistant : undefined; // Support-Assistent: antwortet, bis ein Mitarbeiter übernimmt
   const sendReport = async () => { if (await run(() => post(`/threads/${encodeURIComponent(key)}/report`, { reason, details }), { title: 'Danke – wir prüfen den Chat' })) { setReport(false); setReason(''); setDetails(''); setReported(true); } };
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#fff' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.card }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={{ paddingTop: insets.top }}>{person ? <PersonHead p={person} onReport={() => { setError(null); setReport(true); }} onChanged={() => void rq.refetch()} /> : <><HeaderSub title={t?.title ?? (aboutListing ? 'Frage zum Angebot' : 'Chat')}
         right={canReport ? <Pressable onPress={() => { setError(null); setReport(true); }} accessibilityRole="button" accessibilityLabel="Gesprächspartner melden" hitSlop={8} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="flag" size={21} color={C.muted} /></Pressable> : undefined} />
         {t && about && <Pressable accessibilityRole="button" accessibilityLabel={`${t.subtitle} ansehen`} onPress={() => router.push(about as any)} style={{ borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.line }}>
@@ -95,9 +95,9 @@ export default function Chat() {
           {m.system && !m.bot
           ? <T size={12.5} color={C.muted} center style={{ paddingHorizontal: 24, paddingVertical: 4 }}>{m.body}</T>
           : isPerson ? <PersonBubble m={m} />
-          : <View style={{ maxWidth: '80%', alignSelf: m.mine ? 'flex-end' : 'flex-start', backgroundColor: m.mine ? C.blue : '#F0F2F7', borderRadius: 12, borderBottomRightRadius: m.mine ? 4 : 12, borderBottomLeftRadius: m.mine ? 12 : 4, paddingHorizontal: 13, paddingVertical: 9 }}>
+          : <View style={{ maxWidth: '80%', alignSelf: m.mine ? 'flex-end' : 'flex-start', backgroundColor: m.mine ? C.fill : paint('#F0F2F7'), borderRadius: 12, borderBottomRightRadius: m.mine ? 4 : 12, borderBottomLeftRadius: m.mine ? 12 : 4, paddingHorizontal: 13, paddingVertical: 9 }}>
               {m.bot && <T w="bold" size={12.5} color={C.blue}>BringMove-Assistent</T>}
-              <T raw={m.mine || !m.bot && !(isSupport && m.body.startsWith('Willkommen bei BringMove!'))} color={m.mine ? '#fff' : C.ink}>{m.body}</T><T size={11} color={m.mine ? '#CDDAFC' : C.muted} style={{ textAlign: 'right' }}>{hm(m.at)}</T></View>}
+              <T raw={m.mine || !m.bot && !(isSupport && m.body.startsWith('Willkommen bei BringMove!'))} color={m.mine ? '#fff' : C.ink}>{m.body}</T><T size={11} color={m.mine ? pen('#CDDAFC') : C.muted} style={{ textAlign: 'right' }}>{hm(m.at)}</T></View>}
         </Fragment>)}
         {!!helper?.links.length && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{helper.links.map(l => <Button key={l.to + l.label} small kind="outline" label={l.label} onPress={() => router.push(l.to as any)} />)}</View>}
         {msgs.data && !msgs.data.length && <T size={13} color={C.muted} center>{transport ? 'Wähle unten eine Nachricht aus.' : 'Schreib die erste Nachricht.'}</T>}
@@ -122,12 +122,12 @@ export default function Chat() {
           {isPerson && smileys && <Smileys onPick={s => setText(x => x + s)} />}
           <View style={{ flexDirection: 'row', gap: isPerson ? 6 : 8, alignItems: 'flex-end', ...(isPerson ? { width: '100%' as const, maxWidth: MAX_W, alignSelf: 'center' as const } : {}) }}>
             {isPerson && <RoundButton icon="clip" label="Foto anhängen" busy={loadingPhoto} onPress={() => void addPhoto()} />}
-            <View style={isPerson ? { flex: 1, flexDirection: 'row', alignItems: 'flex-end', borderRadius: 24, borderWidth: 1, borderColor: '#D9DFEC', backgroundColor: '#fff', paddingRight: 4 } : { flex: 1 }}>
-            <TextInput ref={input} multiline rows={1} submitBehavior="submit" value={text} onChangeText={setText} placeholder="Nachricht schreiben …" accessibilityLabel="Nachricht schreiben" placeholderTextColor="#9AA3BA" onSubmitEditing={() => send()}
+            <View style={isPerson ? { flex: 1, flexDirection: 'row', alignItems: 'flex-end', borderRadius: 24, borderWidth: 1, borderColor: line('#D9DFEC'), backgroundColor: C.card, paddingRight: 4 } : { flex: 1 }}>
+            <TextInput ref={input} multiline rows={1} submitBehavior="submit" value={text} onChangeText={setText} placeholder="Nachricht schreiben …" accessibilityLabel="Nachricht schreiben" placeholderTextColor={pen('#9AA3BA')} onSubmitEditing={() => send()}
               onKeyPress={e => { const k = e.nativeEvent as any; if (Platform.OS === 'web' && k.key === 'Enter' && !k.shiftKey && !k.isComposing) { e.preventDefault(); void send(); } }} returnKeyType="send"
               style={[{ flex: isPerson ? 1 : undefined, borderWidth: isPerson ? 0 : 1.5, borderColor: C.field, borderRadius: isPerson ? 24 : 8, paddingHorizontal: 14, paddingTop: isPerson ? 13 : 11, paddingBottom: 11, minHeight: isPerson ? 48 : 46, maxHeight: INPUT_MAX, fontFamily: F.regular, fontSize: 16, color: C.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
             {isPerson && <RoundButton icon="smile" label={smileys ? 'Smileys schließen' : 'Smiley einfügen'} onPress={() => setSmileys(!smileys)} />}</View>
-            {isPerson ? <RoundButton blue icon="send" label="Senden" busy={sending} onPress={() => void send()} /> : <Pressable onPress={() => send()} disabled={sending} style={{ width: 46, height: 46, borderRadius: 16, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Senden">{sending ? <ActivityIndicator color="#fff" /> : <Icon name="send" size={20} color="#fff" />}</Pressable>}
+            {isPerson ? <RoundButton blue icon="send" label="Senden" busy={sending} onPress={() => void send()} /> : <Pressable onPress={() => send()} disabled={sending} style={{ width: 46, height: 46, borderRadius: 16, backgroundColor: C.fill, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Senden">{sending ? <ActivityIndicator color="#fff" /> : <Icon name="send" size={20} color="#fff" />}</Pressable>}
           </View>
         </>}
       </View>

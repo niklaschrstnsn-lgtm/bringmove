@@ -1,7 +1,7 @@
 /* Mehrere Gegenstände in einem Transport (backend/src/items.ts): Liste bearbeiten, anzeigen und beim Abholen/Übergeben abhaken */
 import { Pressable, View } from 'react-native';
 import { Button, Card, ChoiceChips, Field, Icon, IconFill, T } from './ui';
-import { C } from '@/lib/theme';
+import { C, paint } from '@/lib/theme';
 import { sizeName } from '@/lib/format';
 
 export type ItemIn = { name: string; quantity: number; size: string };
@@ -64,7 +64,7 @@ export function ItemsChecklist({ list, checked, onToggle, stage }: { list: Order
   return <View style={{ gap: 8 }}>
     {list.map(i => { const on = checked.includes(i.id);
       return <Pressable key={i.id} accessibilityRole="checkbox" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={`${itemLine(i)} ${stage === 'pickup' ? 'eingeladen' : 'übergeben'}`} onPress={() => onToggle(i.id)}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1.5, borderColor: on ? C.blue : C.line, backgroundColor: on ? '#F2F6FF' : '#fff' }}>
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1.5, borderColor: on ? C.blue : C.line, backgroundColor: on ? paint('#F2F6FF') : C.card }}>
         {on ? <IconFill name="ok" size={24} color={C.blue} /> : <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: C.line }} />}
         <T w="medium" size={15.5} color={C.navy} style={{ flex: 1 }}>{itemLine(i)}</T>
       </Pressable>; })}

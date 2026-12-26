@@ -46,7 +46,7 @@ export function NotificationList({ pick }: { pick: Pick }) {
         <View style={{ flex: 1, gap: 2 }}>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
             <T w={n.read ? 'medium' : 'bold'} size={16} color={C.navy} style={{ flex: 1 }}>{n.title}</T>
-            {!n.read && <View accessibilityLabel="Neu" style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: C.blue, marginTop: 7 }} />}
+            {!n.read && <View accessibilityLabel="Neu" style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: C.fill, marginTop: 7 }} />}
           </View>
           <T raw={n.type === 'message'} size={14.5} color={n.read ? C.muted : C.ink}>{n.body}</T>
           <T size={13} color={C.muted}>{ago(n.at)}</T>

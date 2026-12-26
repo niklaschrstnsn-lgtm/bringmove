@@ -9,7 +9,7 @@ import { CancelSheet } from '@/components/CancelSheet';
 import { Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Avatar, Button, Card, HeaderSub, Icon, Info, LinkBtn, Loading, Screen, Sheet, Stars, T, Thumb } from '@/components/ui';
-import { C, R } from '@/lib/theme';
+import { C, R, paint } from '@/lib/theme';
 import { Glyph, IconFill } from '@/components/Icon';
 import { CHECKED_TEXT, payMethodText, useFees } from '@/lib/fees';
 import { ContactCheck, contactOpen } from '@/components/ContactCheck';
@@ -73,7 +73,7 @@ export default function Offers() {
               </View>
             </Card></FadeIn>
           ))}
-          <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center', padding: 14, borderRadius: R.card, backgroundColor: '#EDEEF3' }}><IconFill name="shield" size={32} color={C.greenDot} /><View style={{ flex: 1 }}><T w="semibold" size={15} color={C.navy}>Sicher & transparent</T><T size={14} color={C.navySoft}>Fotos, Codes und Bewertungen</T></View></View>
+          <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center', padding: 14, borderRadius: R.card, backgroundColor: paint('#EDEEF3') }}><IconFill name="shield" size={32} color={C.greenDot} /><View style={{ flex: 1 }}><T w="semibold" size={15} color={C.navy}>Sicher & transparent</T><T size={14} color={C.navySoft}>Fotos, Codes und Bewertungen</T></View></View>
           <Info>{fees.direct ? `Das sind die Preise, die Kuriere selbst festlegen. Du zahlst sie direkt an den Kurier, dazu kommen keine Gebühren. ${CHECKED_TEXT}` : `Das sind die Lieferpreise, die Kuriere selbst festlegen. Dazu kommen einmalig ${money(fees.serviceFee)} Servicegebühr. Du zahlst beides zusammen über BringMove. ${CHECKED_TEXT}`}</Info>
         </>}
       {order.status === 'open' && <LinkBtn label="Anfrage zurückziehen" color={C.red} onPress={() => setCancel(true)} />}

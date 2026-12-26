@@ -11,7 +11,7 @@ import { CO, PlacePicker, card } from '@/components/Community';
 import { AdSlot } from '@/components/AdSlot';
 import { GroupGate } from '@/components/GroupParts';
 import { GroupCard } from '@/components/GroupRow';
-import { C } from '@/lib/theme';
+import { C, paint } from '@/lib/theme';
 import { get } from '@/lib/api';
 import { popular, usePlace, type Group } from '@/lib/groups';
 
@@ -23,7 +23,7 @@ const TILES: { icon: ArtName; label: string; to: string }[] = [
 function Community() {
   const insets = useSafeAreaInsets(), { width } = useWindowDimensions(), place = usePlace(), list = useQuery({ queryKey: ['groups'], queryFn: () => get<{ groups: Group[] }>('/groups') });
   return <Screen bleed padded={false} gap={0} onRefresh={() => list.refetch()} refreshing={list.isRefetching}>
-    <View style={{ paddingTop: insets.top + 8, paddingBottom: 8, paddingLeft: 20, paddingRight: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#F5F7FD' }}><Logo height={34} /><Bell /></View>
+    <View style={{ paddingTop: insets.top + 8, paddingBottom: 8, paddingLeft: 20, paddingRight: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: paint('#F5F7FD') }}><Logo height={34} /><Bell /></View>
     <View style={{ height: Math.min(252, Math.max(216, width * 0.55)), justifyContent: 'flex-end', overflow: 'hidden' }}>
       <Image source={PHOTO} resizeMode="cover" style={{ position: 'absolute', width: '100%', height: '100%' }} accessibilityLabel="Stadt mit Turm und Park" />
       <Fade to="right" stops={[[0, '8,16,38', 0.62], [0.5, '8,16,38', 0.28], [1, '8,16,38', 0]]} /><Fade to="bottom" stops={[[0, '8,16,38', 0], [0.4, '8,16,38', 0.12], [1, '8,16,38', 0.72]]} />
@@ -32,7 +32,7 @@ function Community() {
     <PlacePicker style={{ marginTop: -28, marginHorizontal: 22 }} />
     <View style={{ paddingHorizontal: 18, paddingTop: 18, gap: 12 }}>
       {[TILES.slice(0, 2), TILES.slice(2)].map((row, i) => <View key={i} style={{ flexDirection: 'row', gap: 12 }}>{row.map(t => <Pressable key={t.to} onPress={() => router.navigate(t.to as any)} accessibilityRole="button" accessibilityLabel={t.label.replace('\n', ' ')}
-        style={({ pressed }) => [card, { flex: 1, minHeight: 112, alignItems: 'center', justifyContent: 'center', gap: 9, paddingVertical: 12, paddingHorizontal: 6, backgroundColor: pressed ? C.soft2 : '#fff' }]}>
+        style={({ pressed }) => [card, { flex: 1, minHeight: 112, alignItems: 'center', justifyContent: 'center', gap: 9, paddingVertical: 12, paddingHorizontal: 6, backgroundColor: pressed ? C.soft2 : C.card }]}>
         <Glyph name={t.icon} size={34} color={CO.blue} /><T w="medium" size={15.5} color={C.navy} center style={{ lineHeight: 19 }}>{t.label}</T></Pressable>)}</View>)}
       <AdSlot place="community" />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 }}><T accessibilityRole="header" w="semibold" size={20} color={C.navy}>Beliebte Gruppen</T>

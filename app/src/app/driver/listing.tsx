@@ -4,7 +4,7 @@ import { Image, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Check, ChoiceChips, Field, HeaderSub, Icon, IconFill, Info, LinkBtn, Loading, Screen, Sheet, T, Toggle, ErrorText } from '@/components/ui';
-import { C } from '@/lib/theme';
+import { C, line } from '@/lib/theme';
 import { useAction, pickAndUpload } from '@/lib/hooks';
 import { api, del, get, type Listing } from '@/lib/api';
 import { DISTRICTS, money } from '@/lib/format';
@@ -37,7 +37,7 @@ type Pic = { id?: string; uri: string } | null;
 /** Foto-Feld: tippen zum Aufnehmen bzw. Ersetzen */
 function PhotoPick({ label, sub, pic, round, onPick }: { label: string; sub: string; pic: Pic; round?: boolean; onPick: () => void }) {
   return (
-    <Pressable onPress={onPick} accessibilityRole="button" accessibilityLabel={label} style={{ flex: 1, minHeight: 170, borderWidth: 1.5, borderStyle: pic ? 'solid' : 'dashed', borderColor: pic ? C.green : '#B8C3DC', borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 6, padding: 10 }}>
+    <Pressable onPress={onPick} accessibilityRole="button" accessibilityLabel={label} style={{ flex: 1, minHeight: 170, borderWidth: 1.5, borderStyle: pic ? 'solid' : 'dashed', borderColor: pic ? C.green : line('#B8C3DC'), borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 6, padding: 10 }}>
       {pic ? <Image source={{ uri: pic.uri }} style={round ? { width: 92, height: 92, borderRadius: 46 } : { width: '100%', height: 96, borderRadius: 16 }} /> : <Icon name="camera" size={32} color={C.blue} />}
       <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>{pic && <IconFill name="ok" size={18} color={C.green} />}<T w="semibold" color={C.navy} center>{label}</T></View>
       <T size={12} color={C.muted} center>{pic ? 'Tippen zum Ersetzen' : sub}</T>

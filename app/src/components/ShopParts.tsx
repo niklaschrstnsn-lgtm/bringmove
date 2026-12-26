@@ -16,7 +16,7 @@ export const priceText = (a: ShopArticle) => a.price == null ? 'Preis auf Anfrag
 
 export function ShopLogo({ s, size = 56 }: { s: Pick<ShopCard, 'name' | 'logo'>; size?: number }) {
   if (!s.logo) return <Avatar initials={initialsOf(s.name)} size={size} />;
-  return <Image source={{ uri: s.logo }} accessibilityLabel={`Logo ${s.name}`} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line }} resizeMode="cover" />;
+  return <Image source={{ uri: s.logo }} accessibilityLabel={`Logo ${s.name}`} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: C.card, borderWidth: 1, borderColor: C.line }} resizeMode="cover" />;
 }
 export function OpenLine({ s, size = 14 }: { s: ShopCard; size?: number }) {
   return s.open ? <T w="medium" size={size} color={s.open.open ? C.green : C.muted}>{s.open.label}</T> : null;

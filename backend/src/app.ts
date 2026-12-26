@@ -298,6 +298,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (b.settings) {
       const cur = JSON.parse(one('SELECT settings FROM users WHERE id = ?', a.userId)!.settings);
       for (const k of ['updates', 'reminders', 'emails', 'easy', 'online']) if (typeof b.settings[k] === 'boolean') cur[k] = b.settings[k];
+      if (['blau', 'dunkel', 'gruen', 'glas'].includes(b.settings.design)) cur.design = b.settings.design; // Farben der App
       run('UPDATE users SET settings = ? WHERE id = ?', JSON.stringify(cur), a.userId);
     }
     return me(a.userId, a.role);

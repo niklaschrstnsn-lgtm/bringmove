@@ -18,7 +18,7 @@ export function HoldButton({ label, onConfirm, loading }: { label: string; onCon
   const stop = () => { v.stopAnimation(); Animated.timing(v, { toValue: 0, duration: 180, useNativeDriver: native }).start(); };
   return <View style={{ gap: 4 }}>
     <Pressable disabled={loading} onLayout={e => setWidth(e.nativeEvent.layout.width)} onPressIn={start} onPressOut={stop} onPress={() => setHint(true)} delayLongPress={HOLD} onLongPress={() => { buzz('ok'); onConfirm(); }}
-      accessibilityRole="button" accessibilityLabel={say(label)} style={[{ minHeight: 52, borderRadius: 16, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: C.red, paddingHorizontal: 18 }, Platform.OS === 'web' && calm]}>
+      accessibilityRole="button" accessibilityLabel={say(label)} style={[{ minHeight: 52, borderRadius: 16, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: C.redFill, paddingHorizontal: 18 }, Platform.OS === 'web' && calm]}>
       <Animated.View testID="halten" pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width, backgroundColor: 'rgba(0,0,0,0.28)', transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [-(width || 1000), 0] }) }] }} />
       {loading ? <ActivityIndicator color="#fff" /> : <T w="semibold" size={16} color="#fff" center>{label}</T>}
     </Pressable>
@@ -59,7 +59,7 @@ export function SlideButton({ label, onConfirm, loading }: { label: string; onCo
       <Pressable disabled={loading} onPress={() => { if (!slide.justMoved()) setHint(true); }} accessibilityRole="button" accessibilityLabel={say(label)} style={{ height: KNOB + 8, justifyContent: 'center', paddingLeft: KNOB + 14, paddingRight: 18 }}>
         <T w="semibold" size={16} color={C.blue} center>{label}</T>
       </Pressable>
-      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 4, top: 4, width: KNOB, height: KNOB, borderRadius: KNOB / 2, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center', transform: [{ translateX: slide.x }] }}>
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 4, top: 4, width: KNOB, height: KNOB, borderRadius: KNOB / 2, backgroundColor: C.fill, alignItems: 'center', justifyContent: 'center', transform: [{ translateX: slide.x }] }}>
         {loading ? <ActivityIndicator color="#fff" /> : <Icon name="arrow" size={22} color="#fff" />}
       </Animated.View>
     </View>

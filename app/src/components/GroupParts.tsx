@@ -7,7 +7,7 @@ import { Avatar, Button, Empty, ErrorText, Field, HeaderSub, MAX_W, Radio, Scree
 import { Glyph, Icon } from '@/components/Icon';
 import { CO } from '@/components/Community';
 import { BlockSheet, WriteButton } from '@/components/PersonActions';
-import { C } from '@/lib/theme';
+import { C, paint, pen } from '@/lib/theme';
 import { ago } from '@/lib/format';
 import { post } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
@@ -48,7 +48,7 @@ export function Photos({ list, height = 220 }: { list: string[]; height?: number
 /** Etikett oben rechts am Beitrag („Gesucht“) */
 export function KindTag({ kind }: { kind: string }) {
   const t = KIND_TAG[kind] ?? { label: kindLabel(kind), bg: CO.pill, color: C.navySoft };
-  return <View style={{ borderRadius: 9, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: t.bg }}><T w="semibold" size={13} color={t.color}>{t.label}</T></View>;
+  return <View style={{ borderRadius: 9, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: paint(t.bg) }}><T w="semibold" size={13} color={pen(t.color)}>{t.label}</T></View>;
 }
 /** Ein Beitrag wie in der Vorlage: Person und Etikett, Text, Foto, Antworten und „Gefällt mir“, Nachricht schreiben. full = auf der eigenen Seite */
 export function PostCard({ p, full, group, onDeleted }: { p: GroupPost & Partial<Pick<FeedPost, 'group' | 'member'>>; full?: boolean; /** Gruppe dazuschreiben */ group?: boolean; onDeleted?: () => void }) {

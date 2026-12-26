@@ -19,7 +19,7 @@ export default function SiteView() {
   const share = async () => { if (!s?.share) return; try { if (Platform.OS !== 'web') return void await Share.share({ message: s.share }); const n = (globalThis as any).navigator; if (n.share) return void await n.share({ title: s.name, url: s.share }); await n.clipboard.writeText(s.share); showToast({ title: 'Link kopiert' }); } catch { /* abgebrochen */ } };
   // Tipps auf Anrufen, Route usw. zählt das Geschäft als reine Zahl mit
   const count = (ev: any) => { try { ev.currentTarget?.contentDocument?.addEventListener('click', (e: any) => { const kind = e.target?.closest?.('a[data-tipp]')?.dataset.tipp; if (kind) void post(`/local/sites/${slug}/tap`, { kind }).catch(() => {}); }); } catch { /* der Browser erlaubt es nicht: dann ohne Zählung */ } };
-  return <View style={{ flex: 1, backgroundColor: C.white }}>
+  return <View style={{ flex: 1, backgroundColor: C.card }}>
     <View style={{ paddingTop: insets.top, borderBottomWidth: 1, borderBottomColor: C.line }}><HeaderSub title={s?.name ?? 'Geschäft'} right={s?.share ? <Pressable onPress={() => void share()} accessibilityRole="button" accessibilityLabel="Seite teilen" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="send" size={22} /></Pressable> : undefined} />
       {s && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 20, paddingBottom: 10, minHeight: 50 }}>
         <T size={14.5} color={C.muted}>{people(s.followers)}</T><FollowButton path={`/local/sites/${slug}/follow`} name={s.name} following={s.following} mine={s.mine} /></View>}</View>
