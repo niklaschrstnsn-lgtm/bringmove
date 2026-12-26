@@ -1,8 +1,8 @@
 /* Eingaben im Editor der eigenen Webseite, je Bereich ein Formular (app/local/edit.tsx) */
 import { useState, type ReactNode } from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { pick } from '@/lib/camera';
-import { Button, ChoiceChips, Field, LinkBtn, RadioList, Select, T } from '@/components/ui';
+import { Button, ChoiceChips, Field, LinkBtn, RadioList, Select, T, Photo, PhotoBusy } from '@/components/ui';
 import { Icon, ServerIcon, type IconName } from '@/components/Icon';
 import { HoursEditor } from '@/components/HoursEditor';
 import { C, R, pen } from '@/lib/theme';
@@ -19,24 +19,25 @@ const Note = ({ children }: { children: ReactNode }) => <T size={14} color={C.mu
 
 function useUpload(addImg: FormProps['addImg']) {
   const { showToast } = useSession(), [busy, setBusy] = useState(false);
-  const guard = async (fn: () => Promise<void>) => { setBusy(true); try { await fn(); } catch (e) { showToast({ title: e instanceof Error ? e.message : 'Das Bild konnte nicht geladen werden.' }); } finally { setBusy(false); } };
+  const guard = async (fn: () => Promise<void>) => { try { await fn(); } catch (e) { showToast({ title: e instanceof Error ? e.message : 'Das Bild konnte nicht geladen werden.' }); } finally { setBusy(false); } };
   return { busy,
     one: (set: (id: string) => void, logo = false) => guard(async () => {
-      if (!logo) { const u = await pickAndUpload('library'); if (u) { addImg(u.id, u.local); set(u.id); } return; }
+      if (!logo) { const u = await pickAndUpload('library', false, false, false, () => setBusy(true)); if (u) { addImg(u.id, u.local); set(u.id); } return; }
       const r = await pick({ mediaTypes: ['images'], quality: 0.9 }); if (r.canceled || !r.assets?.[0]) return;
+      setBusy(true);
       const uri = await onWhite(r.assets[0].uri), u = await uploadPhoto(uri, 'image/jpeg'); addImg(u.id, uri); set(u.id);
     }),
-    many: (max: number, add: (ids: string[]) => void) => guard(async () => { const ids: string[] = []; for (const p of await pickPhotos(max)) { const u = await preparePhoto(p); addImg(u.id, u.uri); ids.push(u.id); } if (ids.length) add(ids); }),
+    many: (max: number, add: (ids: string[]) => void) => guard(async () => { const ids: string[] = [], list = await pickPhotos(max); if (list.length) setBusy(true); for (const p of list) { const u = await preparePhoto(p); addImg(u.id, u.uri); ids.push(u.id); } if (ids.length) add(ids); }),
   };
 }
 function Picture({ label, id, p, onChange, logo, h = 130 }: { label: string; id: string | null; p: FormProps; onChange: (id: string | null) => void; logo?: boolean; h?: number }) {
   const up = useUpload(p.addImg), url = p.img(id);
   return <View style={{ gap: 6 }}>
     <T w="medium" size={14} color={C.navySoft}>{label}</T>
-    <Pressable onPress={() => up.one(onChange, logo)} accessibilityRole="button" accessibilityLabel={`${label} ${url ? 'ändern' : 'hochladen'}`} style={{ height: h, width: logo ? h : '100%', borderRadius: R.card, overflow: 'hidden', borderWidth: 1, borderColor: C.lineStrong, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: url ? C.card : C.soft2 }}>
-      {url ? <Image source={{ uri: url }} style={{ width: '100%', height: '100%' }} resizeMode={logo ? 'contain' : 'cover'} /> : <><Icon name="upload" size={24} color={C.navySoft} /><T size={14} color={C.navySoft}>{up.busy ? 'Lädt …' : 'Hochladen'}</T></>}
+    <Pressable disabled={up.busy} onPress={() => up.one(onChange, logo)} accessibilityRole="button" accessibilityLabel={`${label} ${url ? 'ändern' : 'hochladen'}`} style={{ height: h, width: logo ? h : '100%', borderRadius: R.card, overflow: 'hidden', borderWidth: 1, borderColor: C.lineStrong, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: url ? C.card : C.soft2 }}>
+      {up.busy ? <PhotoBusy style={{ width: '100%', height: '100%' }} /> : url ? <Photo source={{ uri: url }} style={{ width: '100%', height: '100%' }} resizeMode={logo ? 'contain' : 'cover'} /> : <><Icon name="upload" size={24} color={C.navySoft} /><T size={14} color={C.navySoft}>Hochladen</T></>}
     </Pressable>
-    {url && <View style={{ flexDirection: 'row', gap: 18 }}><LinkBtn size={14} label={up.busy ? 'Lädt …' : 'Ändern'} onPress={() => up.one(onChange, logo)} /><LinkBtn size={14} color={C.muted} label="Entfernen" onPress={() => onChange(null)} /></View>}
+    {url && !up.busy && <View style={{ flexDirection: 'row', gap: 18 }}><LinkBtn size={14} label="Ändern" onPress={() => up.one(onChange, logo)} /><LinkBtn size={14} color={C.muted} label="Entfernen" onPress={() => onChange(null)} /></View>}
   </View>;
 }
 export const Tool = ({ icon, label, onPress, off }: { icon: IconName; label: string; onPress: () => void; off?: boolean }) => <Pressable onPress={onPress} disabled={off} hitSlop={4} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!off }} style={{ width: 36, height: 44, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.25 : 1 }}><Icon name={icon} size={19} color={C.navySoft} /></Pressable>;
@@ -131,7 +132,7 @@ function Highlights(p: FormProps) {
   const take = (a: Article) => { if (a.image && a.url) p.addImg(a.image, a.url); set({ highlights: [...doc.highlights.filter(x => x.name), { name: a.name, text: a.text, price: a.price, image: a.image }] }); }, rest = (list ?? []).filter(a => !doc.highlights.some(h => h.name === a.name));
   return <><Note>Ein Schaufenster, kein Online-Verkauf: Besucher sehen Bild und Preis und kommen zu dir in den Laden. Du musst keine Produkte zeigen.</Note>
     {me?.hasShop && free > 0 && (!list ? <Button kind="outline" icon="store" label="Artikel aus meinem Laden übernehmen" onPress={() => void load()} />
-      : rest.length > 0 && <View>{rest.map((a, i) => <Pressable key={i} onPress={() => take(a)} accessibilityRole="button" accessibilityLabel={`${a.name} übernehmen`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}>{a.url ? <Image source={{ uri: a.url }} style={{ width: 44, height: 44, borderRadius: R.field }} /> : null}<View style={{ flex: 1 }}><T w="medium" color={C.navy}>{a.name}</T>{a.price ? <T size={13.5} color={C.muted}>{a.price}</T> : null}</View><Icon name="plus" size={18} color={C.blue} /></Pressable>)}</View>)}
+      : rest.length > 0 && <View>{rest.map((a, i) => <Pressable key={i} onPress={() => take(a)} accessibilityRole="button" accessibilityLabel={`${a.name} übernehmen`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}>{a.url ? <Photo source={{ uri: a.url }} style={{ width: 44, height: 44, borderRadius: R.field }} /> : null}<View style={{ flex: 1 }}><T w="medium" color={C.navy}>{a.name}</T>{a.price ? <T size={13.5} color={C.muted}>{a.price}</T> : null}</View><Icon name="plus" size={18} color={C.blue} /></Pressable>)}</View>)}
     <Items list={doc.highlights} onChange={highlights => set({ highlights })} max={o.limits.highlights} name="Produkt" add="Produkt hinzufügen" blank={{ name: '', text: '', price: '', image: null }}>{(x, s) => <>
       <Picture label="Bild" id={x.image} p={p} onChange={image => s({ image })} h={120} /><Field label="Name" value={x.name} onChangeText={name => s({ name })} /><Field label="Preis (freiwillig)" value={x.price} onChangeText={price => s({ price })} placeholder="z. B. ab 24,90 €" /><Field label="Kurz beschrieben (freiwillig)" value={x.text} onChangeText={text => s({ text })} /></>}</Items></>;
 }
@@ -147,9 +148,10 @@ function Offers(p: FormProps) {
 function Gallery(p: FormProps) {
   const { doc, o, set } = p, g = doc.gallery, up = useUpload(p.addImg), max = o.limits.gallery, save = (gallery: LocalDoc['gallery']) => set({ gallery });
   return <><Note>{g.length} von {max} Bildern. Nimm nur Bilder, die du selbst gemacht hast oder verwenden darfst.</Note>
-    {g.map((x, i) => <View key={x.image} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Image source={{ uri: p.img(x.image) ?? undefined }} style={{ width: 84, height: 84, borderRadius: R.field, backgroundColor: C.soft2 }} />
+    {g.map((x, i) => <View key={x.image} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Photo source={{ uri: p.img(x.image) ?? undefined }} style={{ width: 84, height: 84, borderRadius: R.field, backgroundColor: C.soft2 }} />
       <View style={{ flex: 1 }}><Field label="Was ist zu sehen?" value={x.alt} onChangeText={alt => save(g.map((y, n) => n === i ? { ...y, alt } : y))} />
         <View style={{ flexDirection: 'row' }}><Tool icon="up" label={`Bild ${i + 1} nach vorn`} off={!i} onPress={() => save(move(g, i, -1))} /><Tool icon="down" label={`Bild ${i + 1} nach hinten`} off={i === g.length - 1} onPress={() => save(move(g, i, 1))} /><Tool icon="trash" label={`Bild ${i + 1} löschen`} onPress={() => save(g.filter((_, n) => n !== i))} /></View></View></View>)}
+    {up.busy && <PhotoBusy style={{ width: 84, height: 84 }} />}
     {g.length < max && <Button kind="outline" icon="image" label="Bilder hinzufügen" loading={up.busy} onPress={() => up.many(max - g.length, ids => save([...g, ...ids.map(image => ({ image, alt: '' }))]))} />}</>;
 }
 function Social({ doc, o, set, issues }: FormProps) {

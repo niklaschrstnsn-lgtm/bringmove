@@ -1,6 +1,6 @@
 /* BringMove UI-Bausteine */
 import { Children, createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
-import { ActivityIndicator, Animated, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, RefreshControl, type StyleProp, type TextProps, type ViewStyle, type KeyboardTypeOptions, KeyboardAvoidingView, Platform, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Animated, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, RefreshControl, type ImageProps, type ImageSourcePropType, type StyleProp, type TextProps, type ViewStyle, type KeyboardTypeOptions, KeyboardAvoidingView, Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, G, Path, Polyline, Rect } from 'react-native-svg';
 import { router, usePathname } from 'expo-router';
@@ -90,7 +90,7 @@ export function HeaderMain({ role }: { role: 'customer' | 'driver' }) {
   return (
     <View style={st.header}>{left}
       <View style={[st.row, { gap: 14 }]}><Bell />
-        <Pressable accessibilityRole="button" onPress={() => router.push(role === 'customer' ? '/customer/profile' : '/driver/profile')} accessibilityLabel="Profil öffnen" style={st.avatar}>{me?.avatarUrl ? <Image source={{ uri: me.avatarUrl }} style={{ width: 38, height: 38, borderRadius: 19 }} /> : <T w="bold" size={17} color="#fff">{me?.firstName?.[0] ?? ''}</T>}</Pressable>
+        <Pressable accessibilityRole="button" onPress={() => router.push(role === 'customer' ? '/customer/profile' : '/driver/profile')} accessibilityLabel="Profil öffnen" style={st.avatar}>{me?.avatarUrl ? <Photo source={{ uri: me.avatarUrl }} style={{ width: 38, height: 38, borderRadius: 19 }} /> : <T w="bold" size={17} color="#fff">{me?.firstName?.[0] ?? ''}</T>}</Pressable>
       </View>
     </View>
   );
@@ -191,15 +191,38 @@ export function Chip({ label, tone = 'green', dot, big, wide }: { label: string;
     </View>
   );
 }
+const FILL = { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' } as const;
+/** Bild mit kleinem Ladezeichen, bis es wirklich zu sehen ist (Wunsch Eigentümer 26.12.2026). Für jedes Foto von Nutzern statt `Image`,
+ *  feste Bilder der App und Kartenkacheln bleiben bei `Image`. Das Zeichen kommt erst nach 150 ms, damit gespeicherte Bilder nicht flackern. */
+export function Photo({ source, style, resizeMode = 'cover', ...p }: Omit<ImageProps, 'source' | 'style'> & { source: ImageSourcePropType; style?: StyleProp<ViewStyle> }) {
+  const uri = typeof source === 'object' && 'uri' in source ? source.uri ?? null : null;
+  const [seen, setSeen] = useState<{ uri: string; state: 'slow' | 'ok' | 'bad' } | null>(null), state = seen && seen.uri === uri ? seen.state : null;
+  useEffect(() => {
+    if (!uri) return;
+    const t = setTimeout(() => setSeen(x => (x?.uri === uri ? x : { uri, state: 'slow' })), 150);
+    return () => clearTimeout(t);
+  }, [uri]);
+  if (!uri) return <View style={[style, { overflow: 'hidden' }]}><Image {...p} source={source} resizeMode={resizeMode} style={FILL} /></View>;
+  return <View style={[style, { overflow: 'hidden' }]}>
+    <Image {...p} source={source} resizeMode={resizeMode} style={FILL} onLoad={() => setSeen({ uri, state: 'ok' })} onError={() => setSeen({ uri, state: 'bad' })} />
+    {(state === 'slow' || state === 'bad') && <View pointerEvents="none" style={[FILL, { alignItems: 'center', justifyContent: 'center' }]}>
+      {state === 'slow' ? <ActivityIndicator accessibilityLabel={say('Foto wird geladen')} color={C.blue} /> : <Icon name="image" size={22} color={C.muted} />}</View>}
+  </View>;
+}
+/** Platzhalter, solange ein ausgewähltes Foto hochgeladen wird (siehe `useUpload` in lib/hooks.ts) */
+export function PhotoBusy({ style, small }: { style?: StyleProp<ViewStyle>; /** nur das Zeichen, ohne Text */ small?: boolean }) {
+  return <View accessible accessibilityRole="progressbar" accessibilityLabel={say('Foto wird hochgeladen')} accessibilityLiveRegion="polite" style={[{ alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: R.field, backgroundColor: C.soft2 }, style]}>
+    <ActivityIndicator color={C.blue} />{!small && <T size={12.5} color={C.navySoft} center>Foto lädt …</T>}</View>;
+}
 export function Thumb({ uri, size = 72, h, radius = R.field }: { uri?: string | null; size?: number; h?: number; radius?: number }) {
   if (!uri) return <View style={{ width: size, height: h ?? size, borderRadius: radius, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="box" size={Math.round(size * 0.42)} color={pen('#7C9BE8')} /></View>;
-  return <Image source={{ uri }} style={{ width: size, height: h ?? size, borderRadius: radius, backgroundColor: paint('#eef0f4') }} resizeMode="cover" />;
+  return <Photo source={{ uri }} style={{ width: size, height: h ?? size, borderRadius: radius, backgroundColor: paint('#eef0f4') }} resizeMode="cover" />;
 }
 export function Stars({ value, size = 16 }: { value: number; size?: number }) {
   return <View style={st.row}>{[1, 2, 3, 4, 5].map(i => <IconFill key={i} name="star" size={size} color={value >= i - 0.25 ? C.star : value >= i - 0.75 ? pen('#F8C977') : C.starOff} />)}</View>;
 }
 export function Avatar({ initials, size = 48, color = '#1B3C96', uri }: { initials: string; size?: number; color?: string; uri?: string | null }) {
-  if (uri) return <Image source={{ uri }} accessibilityLabel="Profilbild" style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: paint('#eef0f4') }} resizeMode="cover" />;
+  if (uri) return <Photo source={{ uri }} accessibilityLabel="Profilbild" style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: paint('#eef0f4') }} resizeMode="cover" />;
   return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}><T w="bold" size={size * 0.36} color="#fff">{initials}</T></View>;
 }
 export function Task({ icon = 'task', kicker = 'Deine nächste Aufgabe', title, text, children, inline }: { icon?: IconName | 'alert'; kicker?: string | null; title: string; text?: ReactNode; children?: ReactNode; inline?: boolean }) {

@@ -1,9 +1,9 @@
 /* Eine Gruppe (Vorlage des Eigentümers, Bild 3): Titelfoto mit rundem Zeichen, beitreten, Reiter Beiträge / Info / Mitglieder */
 import { useState } from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Avatar, Button, Check, Empty, ErrorText, Info, LinkBtn, Loading, Screen, Sheet, T } from '@/components/ui';
+import { Avatar, Button, Check, Empty, ErrorText, Info, LinkBtn, Loading, Screen, Sheet, T, Photo } from '@/components/ui';
 import { Glyph, Icon } from '@/components/Icon';
 import { CButton, CHead, CO, HeadButton, LineTabs, Pills, goBack } from '@/components/Community';
 import { GroupGate, PostCard } from '@/components/GroupParts';
@@ -30,7 +30,7 @@ function GroupView() {
   const locked = <Empty icon="team" title="Nur für Mitglieder" text={asked ? 'Sobald deine Anfrage angenommen ist, siehst du alles hier.' : 'Tritt der Gruppe bei, um Beiträge und Mitglieder zu sehen.'} />;
   return <Screen header={<CHead title={g.name} arrow onBack={back} right={<HeadButton icon="more" label="Mehr zur Gruppe" onPress={() => setSheet('more')} />} />} gap={12} onRefresh={() => q.refetch()} refreshing={q.isRefetching && !q.isPlaceholderData}>
     <View style={{ marginHorizontal: -16, marginTop: -4 }}>
-      <Image source={coverOf(g)} resizeMode="cover" style={{ width: '100%', height: 176, borderRadius: 16, backgroundColor: C.soft2 }} accessibilityElementsHidden importantForAccessibility="no" />
+      <Photo source={coverOf(g)} resizeMode="cover" style={{ width: '100%', height: 176, borderRadius: 16, backgroundColor: C.soft2 }} accessibilityElementsHidden importantForAccessibility="no" />
       <View style={{ marginTop: -26, paddingTop: 12, paddingHorizontal: 16, borderTopLeftRadius: 22, borderTopRightRadius: 22, backgroundColor: C.card, gap: 12 }}>
         <View style={{ flexDirection: 'row', gap: 14 }}>
           <View style={{ width: 82, height: 82, marginTop: -34, borderRadius: 41, borderWidth: 5, borderColor: C.card, backgroundColor: CO.fill, alignItems: 'center', justifyContent: 'center' }}><Glyph name="teamFill" size={31} color="#fff" /></View>

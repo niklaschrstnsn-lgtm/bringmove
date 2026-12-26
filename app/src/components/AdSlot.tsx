@@ -1,9 +1,9 @@
 /* Anzeige eines Geschäfts. Immer mit „Anzeige“ und dem Namen gekennzeichnet; ohne laufende Anzeige bleibt der Platz leer. */
 import { useState } from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Sheet, T } from '@/components/ui';
+import { Button, Sheet, T, Photo } from '@/components/ui';
 import { Icon, IconFill } from '@/components/Icon';
 import { C, R } from '@/lib/theme';
 import { homeCard } from '@/components/HomeHero';
@@ -13,8 +13,8 @@ import { useAdsLive, type AdPlace, type ShownAd } from '@/lib/ads';
 /** Aussehen der Anzeige in drei Größen, auch als Vorschau beim Bestellen */
 export function AdCard({ ad, onPress, onWhy }: { ad: Pick<ShownAd, 'size' | 'title' | 'text' | 'image' | 'name'>; onPress?: () => void; onWhy?: () => void }) {
   const small = ad.size === 'small', large = ad.size === 'large', px = small ? 52 : 92;
-  const image = large ? <View style={{ width: '100%', aspectRatio: 16 / 9, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}>{ad.image ? <Image source={{ uri: ad.image }} resizeMode="cover" style={{ width: '100%', height: '100%' }} /> : <Icon name="store" size={44} color={C.blue} />}</View>
-    : ad.image ? <Image source={{ uri: ad.image }} resizeMode="cover" style={{ width: px, height: px, borderRadius: R.field, backgroundColor: C.soft2 }} />
+  const image = large ? <View style={{ width: '100%', aspectRatio: 16 / 9, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}>{ad.image ? <Photo source={{ uri: ad.image }} resizeMode="cover" style={{ width: '100%', height: '100%' }} /> : <Icon name="store" size={44} color={C.blue} />}</View>
+    : ad.image ? <Photo source={{ uri: ad.image }} resizeMode="cover" style={{ width: px, height: px, borderRadius: R.field, backgroundColor: C.soft2 }} />
     : <View style={{ width: px, height: px, borderRadius: R.field, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="store" size={small ? 24 : 34} color={C.blue} /></View>;
   return <View style={{ ...homeCard, overflow: 'hidden' }}>
     <Pressable disabled={!onPress} onPress={onPress} accessibilityRole="button" accessibilityLabel={`Anzeige von ${ad.name}: ${ad.title}`} style={({ pressed }) => [{ backgroundColor: pressed ? C.soft2 : C.card }, !large && { flexDirection: 'row', alignItems: 'center', gap: small ? 12 : 14, padding: small ? 12 : 14, paddingBottom: small ? 0 : 6 }]}>

@@ -3,9 +3,9 @@
 import { withAccount } from '@/components/NeedAccount';
 import { MarketSoon } from '@/components/MarketSoon';
 import { useState } from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Button, Check, ChoiceChips, ErrorText, Field, HeaderSub, Info, Loading, Screen, Segmented, Select, T } from '@/components/ui';
+import { Button, Check, ChoiceChips, ErrorText, Field, HeaderSub, Info, Loading, Screen, Segmented, Select, T, Photo, PhotoBusy } from '@/components/ui';
 import { PhotoEditor, type EditablePhoto } from '@/components/PhotoEditor';
 import { Icon } from '@/components/Icon';
 import { C, line } from '@/lib/theme';
@@ -27,7 +27,7 @@ const TITLE_MAX = 70;
 function PhotoTile({ p, n, onPress }: { p: EditablePhoto; n: number; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Foto ${n + 1} bearbeiten`} style={{ width: 96, height: 96, borderRadius: 13, overflow: 'hidden', backgroundColor: C.soft2 }}>
-      <Image source={{ uri: p.uri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+      <Photo source={{ uri: p.uri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
       {n === 0 && <View style={{ position: 'absolute', left: 6, bottom: 6, backgroundColor: C.fill, borderRadius: 6, paddingHorizontal: 5 }}><T w="semibold" size={11} color="#fff">Titelbild</T></View>}
       <View style={{ position: 'absolute', top: 4, right: 4, backgroundColor: C.card, borderRadius: 8, padding: 4 }}><Icon name="pencil" size={13} /></View>
     </Pressable>
@@ -166,7 +166,7 @@ function SellForm({ item, draft, startKind }: { item?: MarketItem; draft?: Marke
       <T w="bold" size={17} color={C.navy}>Fotos ({photos.length}/{MAX_PHOTOS}){wanted ? ' – optional' : ''}</T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {photos.map((p, n) => <PhotoTile key={(p.id ?? p.uri) + n} p={p} n={n} onPress={() => setEditing(n)} />)}
-        {uploading > 0 && <View style={{ width: 96, height: 96, borderRadius: 13, backgroundColor: C.soft2, alignItems: 'center', justifyContent: 'center' }}><Loading /></View>}
+        {uploading > 0 && <PhotoBusy style={{ width: 96, height: 96, borderRadius: 13 }} />}
         {photos.length + uploading < MAX_PHOTOS && <Pressable onPress={() => addPhotos('library')} disabled={uploading > 0} accessibilityRole="button" accessibilityLabel="Fotos hinzufügen"
           style={{ width: 96, height: 96, borderRadius: 13, borderWidth: 1.5, borderStyle: 'dashed', borderColor: line('#B8C3DC'), alignItems: 'center', justifyContent: 'center', gap: 4 }}>
           <Icon name="plus" size={24} color={C.blue} /><T w="semibold" size={12.5} color={C.blue} center>Fotos{'\n'}auswählen</T>

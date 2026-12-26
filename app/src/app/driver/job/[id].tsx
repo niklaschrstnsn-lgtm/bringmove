@@ -4,10 +4,10 @@ import { ContractNotice } from '@/components/ContractNotice';
 import { PayoutBreakdown, ReportButton } from '@/components/Legal';
 import { LimitNotice, leftOf } from '@/components/PrivateLimit';
 import { ContactCheck } from '@/components/ContactCheck';
-import { Image, Linking, Platform, Pressable, TextInput, View } from 'react-native';
+import { Linking, Platform, Pressable, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { MODE_LABEL, type Mode } from '@/components/Modes';
-import { Button, ChoiceChips, Chip, Field, HeaderSub, Icon, Info, LinkBtn, List, Loading, Row, Screen, Sheet, Soft, T, Card } from '@/components/ui';
+import { Button, ChoiceChips, Chip, Field, HeaderSub, Icon, Info, LinkBtn, List, Loading, Row, Screen, Sheet, Soft, T, Card, Photo } from '@/components/ui';
 import { C, F, R, live, paint } from '@/lib/theme';
 import { useAction, useOrder } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
@@ -70,7 +70,7 @@ function JobBody({ o }: { o: Order }) {
         </>}
         {pending && <LinkBtn label="Angebot zurückziehen" onPress={() => setWithdraw(true)} />}
       </> : undefined}>
-      {o.image && <View style={{ marginHorizontal: -20, height: 180, backgroundColor: paint('#F3F4F6') }}><Image source={{ uri: o.image }} style={{ width: '100%', height: '100%' }} resizeMode="contain" /></View>}
+      {o.image && <View style={{ marginHorizontal: -20, height: 180, backgroundColor: paint('#F3F4F6') }}><Photo source={{ uri: o.image }} style={{ width: '100%', height: '100%' }} resizeMode="contain" /></View>}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}><T w="bold" size={22} color={C.navy} style={{ flex: 1 }}>{o.title}</T><View style={{ backgroundColor: C.soft, borderRadius: 16, paddingHorizontal: 10, paddingVertical: 6 }}><T w="bold" color={C.navy}>Größe {sizeName(o.size)}</T></View></View>
       <T color={C.muted}>{o.category} · {ago(o.createdAt)} eingestellt{o.status === 'open' ? ` · ${o.offerCount} Angebot${o.offerCount === 1 ? '' : 'e'}` : ''}</T>
       <List>
@@ -183,7 +183,7 @@ function DirectBooking({ o }: { o: Order }) {
       footer={<><Button label={`Zum Festpreis ${money(o.direct!.price)} bestätigen`} loading={busy} disabled={!!o.fitWhy} onPress={async () => { if (await run(() => post(`/orders/${o.id}/direct/accept`), { title: 'Buchung bestätigt', text: 'Der Kunde wird informiert. Die genaue Adresse ist jetzt freigegeben.' })) router.replace('/driver/ride'); }} />
         <LinkBtn label="Kann ich nicht übernehmen" color={C.red} onPress={() => setDecline(true)} /></>}>
       <Soft style={{ gap: 6 }}><Chip label="Direkt bei dir gebucht" tone="blue" dot /><T>Ein Kunde hat dein Angebot <T w="bold">„{o.direct!.listingTitle}“</T> zum Festpreis von <T w="bold">{money(o.direct!.price)}</T> gebucht.</T></Soft>
-      {o.image && <View style={{ marginHorizontal: -20, height: 190, backgroundColor: paint('#F3F4F6') }}><Image source={{ uri: o.image }} style={{ width: '100%', height: '100%' }} resizeMode="contain" /></View>}
+      {o.image && <View style={{ marginHorizontal: -20, height: 190, backgroundColor: paint('#F3F4F6') }}><Photo source={{ uri: o.image }} style={{ width: '100%', height: '100%' }} resizeMode="contain" /></View>}
       {!!o.fitWhy && <Info icon="alert">{`${o.fitWhy}. Bestätigen kannst du diese Buchung deshalb nicht. Lehne sie ab, dann sehen sie andere Kuriere.`}</Info>}
       <T w="bold" size={22} color={C.navy}>{o.title}</T>
       <T color={C.muted}>{o.category} · Größe {sizeName(o.size)} · {ago(o.createdAt)} gebucht</T>

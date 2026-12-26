@@ -1,13 +1,13 @@
 /* Fahrer werden: persönliche Daten, Ausweis, Live-Selfie, Fahrzeug (Führerschein nur bestätigen, nicht hochladen).
  * Transportunternehmen haben vorher einen Schritt „Unternehmen“ (Firmendaten, Gewerbenachweis, Versicherung). */
 import { useState } from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { Button, Check, ChoiceChips, Field, HeaderSub, Icon, IconFill, Info, Screen, Select, T, ErrorText } from '@/components/ui';
+import { Button, Check, ChoiceChips, Field, HeaderSub, Icon, IconFill, Info, Screen, Select, T, ErrorText, Photo, PhotoBusy } from '@/components/ui';
 import { TradeGuide } from '@/components/TradeInfo';
 import { C, paint, line } from '@/lib/theme';
 import { useMe, useSession } from '@/lib/session';
-import { useAction, pickAndUpload } from '@/lib/hooks';
+import { useAction, pickAndUpload, useUpload } from '@/lib/hooks';
 import { post, api, type Company, type Me } from '@/lib/api';
 import { LEGAL_FORMS, NO_REGISTER } from '@/lib/company';
 import { ModePicker, type Mode } from '@/components/Modes';
@@ -63,6 +63,7 @@ export default function Onboarding() {
   const [duties, setDuties] = useState(false);
   const [independent, setIndependent] = useState(false);
   const { run, busy, error } = useAction();
+  const { upload, uploading } = useUpload();
   const [birthTried, setBirthTried] = useState(false);
   const [errorTick, setErrorTick] = useState(0); // Fehler oder Ablehnung: zur Meldung springen
   const { showToast } = useSession();
@@ -97,9 +98,9 @@ export default function Onboarding() {
   };
   type Pic = { id: string; local: string } | null;
   const photoPair = (list: Pic[], setList: (fn: (x: Pic[]) => Pic[]) => void, doc: string) => (
-    <View style={{ flexDirection: 'row', gap: 12 }}>{['Vorderseite', 'Rückseite'].map((l, i) => <Pressable key={l} accessibilityRole="button" accessibilityLabel={`${doc} ${l} fotografieren`} onPress={async () => { const up = await run(() => pickAndUpload('camera', false, false, true)); if (up) setList(x => x.map((y, k) => k === i ? up : y)); }}
+    <View style={{ flexDirection: 'row', gap: 12 }}>{['Vorderseite', 'Rückseite'].map((l, i) => <Pressable key={l} accessibilityRole="button" accessibilityLabel={`${doc} ${l} fotografieren`} disabled={uploading(doc + i)} onPress={() => upload(doc + i, async picked => { const up = await run(() => pickAndUpload('camera', false, false, true, picked)); if (up) setList(x => x.map((y, k) => k === i ? up : y)); })}
       style={{ flex: 1, minHeight: 180, borderWidth: 1, borderColor: C.line, borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 10 }}>
-      {list[i] ? <><Image source={{ uri: list[i]!.local }} style={{ width: '100%', height: 110, borderRadius: 16 }} /><View style={{ position: 'absolute', top: 8, right: 8 }}><IconFill name="ok" size={26} color={C.green} /></View></> : <><Icon name="camera" size={40} color={C.blue} /><T w="semibold" color={C.navy}>Foto aufnehmen</T></>}<T w="medium">{l}</T></Pressable>)}</View>
+      {uploading(doc + i) ? <PhotoBusy style={{ width: '100%', height: 110, borderRadius: 16 }} /> : list[i] ? <><Photo source={{ uri: list[i]!.local }} style={{ width: '100%', height: 110, borderRadius: 16 }} /><View style={{ position: 'absolute', top: 8, right: 8 }}><IconFill name="ok" size={26} color={C.green} /></View></> : <><Icon name="camera" size={40} color={C.blue} /><T w="semibold" color={C.navy}>Foto aufnehmen</T></>}<T w="medium">{l}</T></Pressable>)}</View>
   );
   const Steps = <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>{keys.map((_, k) => { const i = k + 1; return <View key={i} style={{ flexDirection: 'row', alignItems: 'center' }}>{i > 1 && <View style={{ width: total > 4 ? 22 : 32, height: 2, backgroundColor: C.stepLine }} />}
     <View style={[{ width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: C.stepLine, alignItems: 'center', justifyContent: 'center', backgroundColor: C.card }, i === step && { borderColor: C.blue }, i < step && { backgroundColor: C.fill, borderColor: C.blue }]}>
@@ -123,10 +124,10 @@ export default function Onboarding() {
         <Field icon="car" label="Anzahl Fahrzeuge" value={c.fleetSize} onChangeText={setc('fleetSize')} keyboardType="number-pad" />
         <Check on={c.heavyVehicles} onPress={() => setc('heavyVehicles')(!c.heavyVehicles)} label="Wir setzen auch Fahrzeuge über 3,5 t ein" />
         {c.heavyVehicles && <Field icon="doc" label="Nr. der Güterkraftverkehrserlaubnis / EU-Lizenz" value={c.licenseNo} onChangeText={setc('licenseNo')} />}
-        <Pressable accessibilityRole="button" onPress={async () => { const up = await run(() => pickAndUpload('library', false, false, true)); if (up) setTrade(up); }}
+        <Pressable accessibilityRole="button" disabled={uploading('trade')} onPress={() => upload('trade', async picked => { const up = await run(() => pickAndUpload('library', false, false, true, picked)); if (up) setTrade(up); })}
           style={{ flexDirection: 'row', gap: 12, alignItems: 'center', borderWidth: 1, borderColor: trade ? C.green : C.line, borderRadius: 16, padding: 14 }}>
-          {trade ? <IconFill name="ok" size={26} color={C.green} /> : <Icon name="doc" size={26} color={C.blue} />}
-          <View style={{ flex: 1 }}><T w="semibold" color={C.navy}>{NO_REGISTER.includes(c.legalForm) ? 'Gewerbeanmeldung hochladen' : 'Handelsregisterauszug hochladen'}</T><T size={13} color={C.muted}>{trade ? 'Hochgeladen – tippen zum Ersetzen' : 'Foto oder Scan, nicht älter als 6 Monate'}</T></View>
+          {uploading('trade') ? <ActivityIndicator color={C.blue} style={{ width: 26 }} /> : trade ? <IconFill name="ok" size={26} color={C.green} /> : <Icon name="doc" size={26} color={C.blue} />}
+          <View style={{ flex: 1 }}><T w="semibold" color={C.navy}>{NO_REGISTER.includes(c.legalForm) ? 'Gewerbeanmeldung hochladen' : 'Handelsregisterauszug hochladen'}</T><T size={13} color={C.muted}>{uploading('trade') ? 'Foto lädt …' : trade ? 'Hochgeladen – tippen zum Ersetzen' : 'Foto oder Scan, nicht älter als 6 Monate'}</T></View>
         </Pressable>
         <Check on={c.insuranceConfirmed} onPress={() => setc('insuranceConfirmed')(!c.insuranceConfirmed)} label="Für mein Unternehmen besteht eine Betriebshaftpflicht- und Güterschadenversicherung." />
         <DocNotice doc="trade" />
@@ -140,8 +141,8 @@ export default function Onboarding() {
       {key === 'id' && <><H t="Ausweis hochladen" s={resubmit ? 'Achte auf gutes Licht und keine Spiegelungen.' : 'Vorder- und Rückseite deines Ausweises.'} />
         {photoPair(ids, setIds, 'Ausweis')}
         <DocNotice doc="id" /></>}
-      {key === 'selfie' && <><H t="Live-Selfie" s="Wir gleichen dein Gesicht mit dem Ausweisfoto ab." /><SelfieFrame local={selfie?.local} />
-        <Button label={selfie ? 'Neu aufnehmen' : 'Selfie aufnehmen'} kind={selfie ? 'outline' : 'primary'} loading={busy} onPress={async () => { const up = await run(() => pickAndUpload('camera', true, false, true)); if (up) setSelfie(up); }} />
+      {key === 'selfie' && <><H t="Live-Selfie" s="Wir gleichen dein Gesicht mit dem Ausweisfoto ab." /><SelfieFrame local={selfie?.local} busy={uploading('selfie')} />
+        <Button label={selfie ? 'Neu aufnehmen' : 'Selfie aufnehmen'} kind={selfie ? 'outline' : 'primary'} loading={busy} onPress={() => upload('selfie', async picked => { const up = await run(() => pickAndUpload('camera', true, false, true, picked)); if (up) setSelfie(up); })} />
         <DocNotice doc="selfie" /></>}
       {key === 'vehicle' && <><H t="Fahrzeug" s={isCompany ? 'Das Fahrzeug, mit dem du die ersten Aufträge fährst.' : 'Damit Kunden wissen, was du transportieren kannst.'} />
         <VehiclePicker value={veh} onChange={setVeh} />
@@ -157,10 +158,10 @@ export default function Onboarding() {
           <T w="bold" size={16} color={C.navy}>Hast du dein Gewerbe schon angemeldet?</T>
           <ChoiceChips options={[{ value: 'registered', label: 'Ja, angemeldet' }, { value: 'later', label: 'Reiche ich nach' }]} value={tradeStatus} onChange={v => setTradeStatus(v as 'registered' | 'later')} />
         </>}
-        {tradeStatus === 'registered' && <Pressable accessibilityRole="button" accessibilityLabel="Gewerbeanmeldung hochladen" onPress={async () => { const up = await run(() => pickAndUpload('library', false, false, true)); if (up) setTradeDoc(up); }}
+        {tradeStatus === 'registered' && <Pressable accessibilityRole="button" accessibilityLabel="Gewerbeanmeldung hochladen" disabled={uploading('tradeDoc')} onPress={() => upload('tradeDoc', async picked => { const up = await run(() => pickAndUpload('library', false, false, true, picked)); if (up) setTradeDoc(up); })}
           style={{ flexDirection: 'row', gap: 12, alignItems: 'center', borderWidth: 1, borderColor: tradeDoc ? C.green : C.line, borderRadius: 16, padding: 14 }}>
-          {tradeDoc ? <IconFill name="ok" size={26} color={C.green} /> : <Icon name="doc" size={26} color={C.blue} />}
-          <View style={{ flex: 1 }}><T w="semibold" color={C.navy}>Gewerbeanmeldung hochladen</T><T size={13} color={C.muted}>{tradeDoc ? 'Hochgeladen – tippen zum Ersetzen' : 'Foto oder Scan der Anmeldung vom Gewerbeamt'}</T></View>
+          {uploading('tradeDoc') ? <ActivityIndicator color={C.blue} style={{ width: 26 }} /> : tradeDoc ? <IconFill name="ok" size={26} color={C.green} /> : <Icon name="doc" size={26} color={C.blue} />}
+          <View style={{ flex: 1 }}><T w="semibold" color={C.navy}>Gewerbeanmeldung hochladen</T><T size={13} color={C.muted}>{uploading('tradeDoc') ? 'Foto lädt …' : tradeDoc ? 'Hochgeladen – tippen zum Ersetzen' : 'Foto oder Scan der Anmeldung vom Gewerbeamt'}</T></View>
         </Pressable>}
         {tradeStatus === 'registered' && <DocNotice doc="trade" />}
         {tradeStatus === 'later' && <><Info>Kein Problem: Du kannst deine Unterlagen schon einreichen. Freischalten können wir dich, sobald du die Gewerbeanmeldung in der App nachreichst.</Info><TradeGuide /></>}
@@ -180,8 +181,9 @@ function PlanCard({ icon, title, sub, text, on, disabled, onPress }: { icon: Ico
     <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? C.blue : line('#B8C3DC'), alignItems: 'center', justifyContent: 'center', marginTop: 2 }}>{on && <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: C.fill }} />}</View>
   </Pressable>;
 }
-export function SelfieFrame({ local }: { local?: string }) {
+export function SelfieFrame({ local, busy }: { local?: string; busy?: boolean }) {
   return <View style={{ height: 300, borderRadius: 13, backgroundColor: paint('#1E2A4D'), alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-    {local ? <Image source={{ uri: local }} style={{ position: 'absolute', width: '100%', height: '100%' }} /> : null}
-    <View style={{ width: 180, height: 236, borderRadius: 118, borderWidth: 3, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.85)' }} /></View>;
+    {local ? <Photo source={{ uri: local }} style={{ position: 'absolute', width: '100%', height: '100%' }} /> : null}
+    <View style={{ width: 180, height: 236, borderRadius: 118, borderWidth: 3, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.85)' }} />
+    {busy && <PhotoBusy style={{ position: 'absolute', width: 120, height: 84 }} />}</View>;
 }

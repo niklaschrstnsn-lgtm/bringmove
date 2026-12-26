@@ -5,9 +5,9 @@ import { ContactCheck } from '@/components/ContactCheck';
 import { ContractNotice } from '@/components/ContractNotice';
 import { PriceBreakdown, WithdrawalCheck } from '@/components/Legal';
 import { useEffect, useState } from 'react';
-import { Image, Pressable, View, useWindowDimensions } from 'react-native';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Button, Check, ChoiceChips, Field, HeaderSub, Icon, IconFill, Info, Label, Lines, RadioList, Screen, Select, Sheet, Soft, StepTitle, T, Thumb, TileChoice, ErrorText } from '@/components/ui';
+import { Button, Check, ChoiceChips, Field, HeaderSub, Icon, IconFill, Info, Label, Lines, RadioList, Screen, Select, Sheet, Soft, StepTitle, T, Thumb, TileChoice, ErrorText, Photo, PhotoBusy } from '@/components/ui';
 import { Glyph, type IconName } from '@/components/Icon';
 import { fillFrom, readAd, splitAd, type AdInfo } from '@/lib/adfill';
 import { QuickTiles, QUICK, autoTitle, FURNITURE_SIZE, More, FurnitureChips, Handling, handlingLine, PickupDetails, DropDetails, detailErrors, detailsLine, type Details } from '@/components/RequestDetails';
@@ -15,7 +15,7 @@ import { C, R, easy, paint, line } from '@/lib/theme';
 import { useSession, refreshAll, MAX_DRAFTS, type SavedDraft } from '@/lib/session';
 import { ApiError, type BusinessOwn, type Listing, type MarketItem, type Order, type Purchase } from '@/lib/api';
 import type { Shop } from '@/lib/shops';
-import { pickAndUpload, tick } from '@/lib/hooks';
+import { pickAndUpload, useUpload, tick } from '@/lib/hooks';
 import { ModeLine, type Mode } from '@/components/Modes';
 import { expressOpenNow, expressUntil, expressOffersUntil, EXPRESS_HINT } from '@/components/Express';
 import { VehicleNeedPicker, effectiveNeed, NEED_LABEL } from '@/components/VehicleNeed';
@@ -129,6 +129,7 @@ const weightFromItem = (w: string | null | undefined, helpers?: number) => w ? {
 function Wizard({ edit, step0, saved, from, listing, item, purchase, ad, title, art, store, day, slot }: { /** from ist eine offene Anfrage, die geändert wird */ edit?: boolean; /** Schon gewählt in „Ihre Anfrage“ (einfache Ansicht) */ day?: string; slot?: string; store?: Shop; step0: number; saved?: SavedDraft; from?: Order; listing?: Listing; item?: MarketItem; purchase?: Purchase; ad?: string; title?: string; art?: string }) {
   const fees = useFees();
   const { token, me, draft, saveDraft, keepDraft, dropDraft, showToast } = useSession();
+  const { upload, uploading } = useUpload();
   const home = me?.homeAddress;
   // Geschäfte → Kunden: freigegebenes Händlerprofil (Geschäftsadresse übernehmen, an einen Empfänger liefern)
   const biz = useQuery({ queryKey: ['market-business'], queryFn: () => get<BusinessOwn>('/market/business'), enabled: !!token, retry: false });
@@ -241,7 +242,7 @@ function Wizard({ edit, step0, saved, from, listing, item, purchase, ad, title, 
   const itemErrs = Object.fromEntries(Object.entries(errs).filter(([k]) => k.startsWith('item')).map(([k, v]) => [Number(k.slice(4)), v]));
   const slots = slotsOn(r.day);
 
-  async function addPhoto() {
+  const addPhoto = () => upload('photo', async picked => {
     try {
       if (!token) {
         const ImagePicker = await import('expo-image-picker');
@@ -249,10 +250,10 @@ function Wizard({ edit, step0, saved, from, listing, item, purchase, ad, title, 
         if (!res.canceled && res.assets[0]) set('photos')([...r.photos, { url: res.assets[0].uri, local: res.assets[0].uri }]);
         return;
       }
-      const up = await pickAndUpload('library');
-      if (up) set('photos')([...r.photos, { id: up.id, url: up.url, local: up.local }]);
+      const up = await pickAndUpload('library', false, false, false, picked);
+      if (up) setR(x => ({ ...x, photos: [...x.photos, { id: up.id, url: up.url ?? up.local, local: up.local }] }));
     } catch (e) { showToast({ title: e instanceof ApiError ? e.message : 'Foto konnte nicht hinzugefügt werden.' }); }
-  }
+  });
 
   // Nur bei normalen Anfragen: Festpreis-Buchung und Marktplatz-Kauf hängen an einem Angebot, das sich ändern kann
   const canKeep = !listing && !purchase && !edit;
@@ -332,7 +333,7 @@ function Wizard({ edit, step0, saved, from, listing, item, purchase, ad, title, 
   return (
     <Screen key={step} errorTick={errorTick} header={<HeaderSub title={edit ? 'Anfrage bearbeiten' : 'Transport anfragen'} sub={`Schritt ${step} von 4`} onBack={back} right={<Pressable accessibilityRole="button" onPress={() => setDiscard(true)} hitSlop={10} accessibilityLabel="Abbrechen"><Icon name="home" size={24} /></Pressable>} />}
       footer={<>{step === 4 && listing && !!token && <WithdrawalCheck on={consent} onChange={setConsent} />}
-        <Button label={label} onPress={next} loading={busy} done={done} arrow={step < 4 && !netErr} why={listing && !tooMuch ? 'Setze zuerst den Haken oben.' : null} disabled={step === 4 && !!listing && (tooMuch || (!!token && !consent))} /></>}>
+        <Button label={label} onPress={next} loading={busy || (step === 4 && uploading())} done={done} arrow={step < 4 && !netErr} why={listing && !tooMuch ? 'Setze zuerst den Haken oben.' : null} disabled={step === 4 && !!listing && (tooMuch || (!!token && !consent))} /></>}>
       {Stepper}
       {directBanner}
       {purchase && <Soft style={{ gap: 4 }}><T w="bold" color={C.navy}>Transport für deinen Kauf</T><T size={14}>„{purchase.item.title}“ von {purchase.other?.name}. Abholadresse und Verkäufer-Handynummer kommen direkt aus dem Kauf – du musst nichts abtippen. Den Abholcode bekommt der Verkäufer per SMS.</T></Soft>}
@@ -369,9 +370,9 @@ function Wizard({ edit, step0, saved, from, listing, item, purchase, ad, title, 
         {!purchase && <>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><T w="bold" size={16} color={C.navy}>Fotos (optional, aber hilfreich)</T><Pressable accessibilityRole="button" accessibilityLabel="Tipps zu Fotos" onPress={() => setPhotoInfo(true)} hitSlop={8}><IconFill name="info" size={20} /></Pressable></View>
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          {r.photos.map((p, i) => <View key={i} style={{ flex: 1, aspectRatio: 1.1, borderRadius: 13, overflow: 'hidden' }}><Image source={{ uri: p.local ?? p.url }} style={{ width: '100%', height: '100%' }} />
+          {r.photos.map((p, i) => <View key={i} style={{ flex: 1, aspectRatio: 1.1, borderRadius: 13, overflow: 'hidden' }}><Photo source={{ uri: p.local ?? p.url }} style={{ width: '100%', height: '100%' }} />
             <Pressable accessibilityRole="button" accessibilityLabel={`Foto ${i + 1} entfernen`} onPress={() => set('photos')(r.photos.filter((_, k) => k !== i))} style={{ position: 'absolute', top: 6, right: 6, width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(11,31,91,.75)', alignItems: 'center', justifyContent: 'center' }}><Icon name="x" size={14} color="#fff" /></Pressable></View>)}
-          {r.photos.length < 3 && <Pressable accessibilityRole="button" onPress={addPhoto} style={{ flex: 1, aspectRatio: 1.1, borderRadius: 13, borderWidth: 1.5, borderStyle: 'dashed', borderColor: line('#B8C3DC'), alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+          {uploading() ? <PhotoBusy style={{ flex: 1, aspectRatio: 1.1, borderRadius: 13 }} /> : r.photos.length < 3 && <Pressable accessibilityRole="button" onPress={addPhoto} style={{ flex: 1, aspectRatio: 1.1, borderRadius: 13, borderWidth: 1.5, borderStyle: 'dashed', borderColor: line('#B8C3DC'), alignItems: 'center', justifyContent: 'center', gap: 6 }}>
             <Icon name="camera" size={24} color={C.blue} /><T size={13.5} center>Fotos{'\n'}hinzufügen</T></Pressable>}
           {Array.from({ length: Math.max(0, 2 - r.photos.length) }).map((_, i) => <View key={'s' + i} style={{ flex: 1 }} />)}
         </View>

@@ -1,11 +1,11 @@
 /* Festpreis-Angebot anlegen oder bearbeiten */
 import { useState } from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Check, ChoiceChips, Field, HeaderSub, Icon, IconFill, Info, LinkBtn, Loading, Screen, Sheet, T, Toggle, ErrorText } from '@/components/ui';
+import { Button, Check, ChoiceChips, Field, HeaderSub, Icon, IconFill, Info, LinkBtn, Loading, Screen, Sheet, T, Toggle, ErrorText, Photo, PhotoBusy } from '@/components/ui';
 import { C, line } from '@/lib/theme';
-import { useAction, pickAndUpload } from '@/lib/hooks';
+import { useAction, pickAndUpload, useUpload } from '@/lib/hooks';
 import { api, del, get, type Listing } from '@/lib/api';
 import { DISTRICTS, money } from '@/lib/format';
 import { payoutFor, useFees } from '@/lib/fees';
@@ -35,11 +35,11 @@ export default function ListingEdit() {
 
 type Pic = { id?: string; uri: string } | null;
 /** Foto-Feld: tippen zum Aufnehmen bzw. Ersetzen */
-function PhotoPick({ label, sub, pic, round, onPick }: { label: string; sub: string; pic: Pic; round?: boolean; onPick: () => void }) {
+function PhotoPick({ label, sub, pic, round, busy, onPick }: { busy: boolean; label: string; sub: string; pic: Pic; round?: boolean; onPick: () => void }) {
   return (
-    <Pressable onPress={onPick} accessibilityRole="button" accessibilityLabel={label} style={{ flex: 1, minHeight: 170, borderWidth: 1.5, borderStyle: pic ? 'solid' : 'dashed', borderColor: pic ? C.green : line('#B8C3DC'), borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 6, padding: 10 }}>
-      {pic ? <Image source={{ uri: pic.uri }} style={round ? { width: 92, height: 92, borderRadius: 46 } : { width: '100%', height: 96, borderRadius: 16 }} /> : <Icon name="camera" size={32} color={C.blue} />}
-      <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>{pic && <IconFill name="ok" size={18} color={C.green} />}<T w="semibold" color={C.navy} center>{label}</T></View>
+    <Pressable onPress={onPick} disabled={busy} accessibilityRole="button" accessibilityLabel={label} style={{ flex: 1, minHeight: 170, borderWidth: 1.5, borderStyle: pic ? 'solid' : 'dashed', borderColor: pic ? C.green : line('#B8C3DC'), borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 6, padding: 10 }}>
+      {busy ? <PhotoBusy style={round ? { width: 92, height: 92, borderRadius: 46 } : { width: '100%', height: 96, borderRadius: 16 }} /> : pic ? <Photo source={{ uri: pic.uri }} style={round ? { width: 92, height: 92, borderRadius: 46 } : { width: '100%', height: 96, borderRadius: 16 }} /> : <Icon name="camera" size={32} color={C.blue} />}
+      <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>{pic && !busy && <IconFill name="ok" size={18} color={C.green} />}<T w="semibold" color={C.navy} center>{label}</T></View>
       <T size={12} color={C.muted} center>{pic ? 'Tippen zum Ersetzen' : sub}</T>
     </Pressable>
   );
@@ -48,7 +48,8 @@ function PhotoPick({ label, sub, pic, round, onPick }: { label: string; sub: str
 type Form = { title: string; description: string; price: string; maxSize: Size; helpers: number; all: boolean; zips: string[]; active: boolean };
 
 function Editor({ l }: { l?: Listing }) {
-  const { run, busy, error } = useAction(); const fees = useFees();
+  const { run, busy, error } = useAction();
+  const { upload, uploading } = useUpload(); const fees = useFees();
   const { me } = useSession();
   const profilePic: Pic = me?.avatarId && me.avatarUrl ? { id: me.avatarId, uri: me.avatarUrl } : null;
   const d = me?.driver, own = (d?.modes ?? ['car']) as Mode[];
@@ -75,7 +76,7 @@ function Editor({ l }: { l?: Listing }) {
   const [done, setDone] = useState(false);
   const letGo = usePreventRemove(state !== start && !done && !!me, ({ repeat }) => setLeave({ go: repeat }));
   const size = sizes.includes(f.maxSize) ? f.maxSize : sizes[sizes.length - 1];
-  const pick = async (front: boolean, setPic: (p: Pic) => void) => { const up = await run(() => pickAndUpload('camera', front)); if (up) setPic({ id: up.id, uri: up.local }); };
+  const pick = (front: boolean, setPic: (p: Pic) => void) => upload(front ? 'me' : 'car', async picked => { const up = await run(() => pickAndUpload('camera', front, false, false, picked)); if (up) setPic({ id: up.id, uri: up.local }); });
   const set = <K extends keyof Form>(k: K) => (v: Form[K]) => setF(x => ({ ...x, [k]: v }));
   const price = Number(f.price.replace(',', '.'));
   const missing = [
@@ -107,8 +108,8 @@ function Editor({ l }: { l?: Listing }) {
       <LinkBtn label="Transportarten ändern" size={14} onPress={() => router.push('/driver/modes')} />
       <T w="bold" size={16} color={C.navy}>{kind.photo ? 'Fotos' : 'Foto'}</T>
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <PhotoPick label="Foto von dir" sub="Gut erkennbar, freundlich" pic={driverPic} round onPick={() => profilePic ? setPhotoSheet(true) : pick(true, setDriverPic)} />
-        {kind.photo && <PhotoPick label={kind.photo} sub={kind.photoSub} pic={vehiclePic} onPick={() => pick(false, setVehiclePic)} />}
+        <PhotoPick label="Foto von dir" sub="Gut erkennbar, freundlich" pic={driverPic} busy={uploading('me')} round onPick={() => profilePic ? setPhotoSheet(true) : pick(true, setDriverPic)} />
+        {kind.photo && <PhotoPick label={kind.photo} sub={kind.photoSub} pic={vehiclePic} busy={uploading('car')} onPick={() => pick(false, setVehiclePic)} />}
       </View>
       <T size={13} color={C.muted}>{kind.hint}</T>
       <Field icon="doc" label="Titel" value={f.title} onChangeText={set('title')} placeholder={kind.title} />
