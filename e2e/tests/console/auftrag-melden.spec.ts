@@ -1,5 +1,6 @@
 /* Konsole: Gemeldeter Transportauftrag landet in der Warteschlange, das Team sperrt ihn mit Begründung */
 import { test, expect, type APIRequestContext } from '@playwright/test';
+import { zu } from './menu';
 
 const OWNER = { email: 'inhaber@e2e.test', password: 'E2e!Passwort123' };
 let k = 0;
@@ -27,8 +28,7 @@ test('Gemeldeter Auftrag: Team sieht Grund und sperrt ihn', async ({ page, reque
   await page.getByLabel('E-Mail').fill(OWNER.email);
   await page.getByLabel('Passwort').fill(OWNER.password);
   await page.getByRole('button', { name: 'Anmelden' }).click();
-  await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: /^Marktplatz/ }).click();
-  await page.getByRole('button', { name: 'Gemeldete Aufträge' }).click();
+  await zu(page, 'Gemeldete Aufträge');
   const card = page.locator('.card', { hasText: 'Kiste ohne Angaben' });
   await expect(card.getByText(/Unzulässiger Inhalt/)).toBeVisible();
   // Ampel: „Unzulässiger Inhalt“ ist rot vorgeschlagen, das Team kann umstufen

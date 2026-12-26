@@ -1,5 +1,6 @@
 /* Klicktests der Support-Konsole gegen das echte Backend (frische Datenbank, siehe scripts/console-server.mjs) */
 import { test, expect, type Page } from '@playwright/test';
+import { haupt, named, unter, zu } from './menu';
 
 const OWNER = { email: 'inhaber@e2e.test', password: 'E2e!Passwort123' };
 const SUPPORT = { email: 'support@e2e.test', password: 'Support!Pass123' };
@@ -12,7 +13,6 @@ async function login(page: Page, who: { email: string; password: string }) {
   // am Computer steht das Menü links, auf dem Handy die Leiste unten (das Menü öffnet dort „Mehr“)
   await expect(page.getByRole('navigation', { name: (page.viewportSize()?.width ?? 1360) > 820 ? 'Hauptnavigation' : 'Schnellleiste' })).toBeVisible();
 }
-const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name, exact: true });
 
 test.describe.configure({ mode: 'serial' });
 
@@ -20,13 +20,14 @@ test('Inhaber: Übersicht, Selfie-Warteschlange, Textbausteine, Team', async ({ 
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   await login(page, OWNER);
+  await zu(page, 'Alle Zahlen');
   await expect(page.getByText('Selfies in Prüfung')).toBeVisible();
 
-  await nav(page, 'Prüfungen').click();
+  await zu(page, 'Prüfungen');
   await expect(page.getByRole('heading', { name: 'Selfie in Prüfung' })).toBeVisible();
   await expect(page.getByText('Keine Selfies in Prüfung.')).toBeVisible();
 
-  await nav(page, 'Textbausteine').click();
+  await zu(page, 'Textbausteine');
   await expect(page.getByRole('heading', { name: 'Neuer Textbaustein' })).toBeVisible();
   await page.getByLabel('Titel').fill('E2E Gruß');
   await page.getByLabel('Kategorie').selectOption('Abschluss');
@@ -38,7 +39,7 @@ test('Inhaber: Übersicht, Selfie-Warteschlange, Textbausteine, Team', async ({ 
   await page.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByText('E2E Gruß 2')).toBeVisible();
 
-  await nav(page, 'Team').click();
+  await zu(page, 'Team');
   await page.getByLabel('Vorname').fill('Sam');
   await page.getByLabel('Nachname').fill('Support');
   await page.getByLabel('E-Mail').fill(SUPPORT.email);
@@ -47,16 +48,18 @@ test('Inhaber: Übersicht, Selfie-Warteschlange, Textbausteine, Team', async ({ 
   await page.getByRole('button', { name: 'Anlegen' }).click();
   await expect(page.getByRole('cell', { name: SUPPORT.email })).toBeVisible();
 
-  await nav(page, 'Audit-Protokoll').click();
+  await zu(page, 'Audit-Protokoll');
   await expect(page.getByText('Textbaustein angelegt')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
 test('Support: sieht Textbausteine, aber keine Admin-Bereiche', async ({ page }) => {
   await login(page, SUPPORT);
-  await expect(nav(page, 'Textbausteine')).toBeVisible();
-  for (const hidden of ['Zahlungen', 'Auszahlungen', 'Audit-Protokoll']) await expect(nav(page, hidden)).toHaveCount(0);
-  await nav(page, 'Textbausteine').click();
+  await expect(haupt(page).getByRole('link', { name: named('Nachrichten') })).toBeVisible();
+  await expect(haupt(page).getByRole('link', { name: 'Geld' })).toHaveCount(0);
+  await zu(page, 'Team');
+  for (const hidden of ['Schalter', 'Audit-Protokoll']) await expect(unter(page, hidden)).toHaveCount(0);
+  await zu(page, 'Textbausteine');
   await expect(page.getByText('E2E Gruß 2')).toBeVisible();
   await expect(page.getByText(/Ändern dürfen nur Administration und Inhaber/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Bearbeiten' })).toHaveCount(0);
@@ -68,8 +71,7 @@ test('Handy-Breite: kein seitliches Scrollen, Menü klappt auf', async ({ page }
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, OWNER);
   for (const p of ['Prüfungen', 'Textbausteine', 'Schalter', 'Team', 'Audit-Protokoll']) {
-    await page.getByRole('button', { name: 'Menü öffnen' }).click();
-    await nav(page, p).click();
+    await zu(page, p);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `seitliches Scrollen auf ${p}`).toBeLessThanOrEqual(1);
@@ -81,21 +83,21 @@ test('Handy: Leiste unten, Zurück oben, Listen statt abgeschnittener Tabellen',
   expect((await request.post('/api/cases', { headers: { authorization: 'Bearer ' + kunde.token }, data: { type: 'Frage zur Buchung', description: 'Handytest: Wie ändere ich mein Zeitfenster?' } })).ok()).toBeTruthy();
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, OWNER);
-  const leiste = page.getByRole('navigation', { name: 'Schnellleiste' }), haupt = page.getByRole('navigation', { name: 'Hauptnavigation' }), mehr = page.getByRole('button', { name: 'Menü öffnen' });
-  for (const n of ['Cockpit', 'Aufträge', 'Prüfungen', 'Chat']) await expect(leiste.getByRole('link', { name: n })).toBeVisible();
-  await expect(haupt).toBeHidden(); // geschlossen ist es auch für Vorleseprogramme weg
+  const leiste = page.getByRole('navigation', { name: 'Schnellleiste' }), menue = haupt(page), mehr = page.getByRole('button', { name: 'Menü öffnen' });
+  for (const n of ['Cockpit', 'Aufträge', 'Community', 'Nachrichten']) await expect(leiste.getByRole('link', { name: n })).toBeVisible();
+  await expect(menue).toBeHidden(); // geschlossen ist es auch für Vorleseprogramme weg
   await leiste.getByRole('link', { name: 'Aufträge' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Aufträge' })).toBeVisible();
   await expect(leiste.getByRole('link', { name: 'Aufträge' })).toHaveAttribute('aria-current', 'page');
 
   await mehr.click();
-  await expect(haupt).toBeVisible();
-  await expect(haupt.getByRole('button', { name: 'Abmelden' })).toBeAttached();
+  await expect(menue).toBeVisible();
+  await expect(menue.getByRole('button', { name: 'Abmelden' })).toBeAttached();
   await page.keyboard.press('Escape');
-  await expect(haupt).toBeHidden();
+  await expect(menue).toBeHidden();
   await mehr.click();
-  await haupt.getByRole('link', { name: /^Tickets/ }).click(); // mit Zahl: „Tickets 1“
-  await expect(haupt).toBeHidden();
+  await menue.getByRole('link', { name: /^Tickets/ }).click(); // mit Zahl: „Tickets 1“
+  await expect(menue).toBeHidden();
 
   const fall = page.getByRole('row').filter({ hasText: 'Handytest: Wie ändere ich mein Zeitfenster?' });
   await expect(fall).toBeVisible();

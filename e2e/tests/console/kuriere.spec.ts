@@ -1,5 +1,6 @@
 /* Konsole: Liste aller Kuriere mit Online-Stand, aus dem Menü und über „Kuriere online“ im Cockpit */
 import { test, expect } from '@playwright/test';
+import { zu } from './menu';
 
 const OWNER = { email: 'inhaber@e2e.test', password: 'E2e!Passwort123' };
 
@@ -12,7 +13,7 @@ test('Kuriere: Liste, nur online, Suche und Sprung ins Konto', async ({ page, re
   await page.getByLabel('E-Mail').fill(OWNER.email);
   await page.getByLabel('Passwort').fill(OWNER.password);
   await page.getByRole('button', { name: 'Anmelden' }).click();
-  await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: 'Kuriere', exact: true }).click();
+  await zu(page, 'Kuriere');
   await expect(page.getByRole('heading', { name: 'Kuriere' })).toBeVisible();
   await page.getByLabel('Kuriere suchen').fill(mail); await page.getByLabel('Kuriere suchen').press('Enter');
   const row = page.getByRole('row', { name: new RegExp(`Kai ${name}`) });

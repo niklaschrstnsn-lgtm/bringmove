@@ -10,7 +10,8 @@ process.env.UPLOAD_DIR = mkdtempSync(join(tmpdir(), 'bm-up-'));
 const { buildApp } = await import('../src/app.ts');
 const { createTestAccounts, testAccountId } = await import('./fixtures.ts');
 const { insertDeliveredOrder } = await import('./fixtures.ts');
-const { run } = await import('../src/db.ts');
+const { one, run } = await import('../src/db.ts');
+const { berlinDate } = await import('../src/domain.ts');
 const { createStaff } = await import('../src/staff.ts');
 const { berlinMidnight } = await import('../src/cockpit.ts');
 const app = await buildApp();
@@ -47,4 +48,27 @@ test('Mitternacht in Berlin', () => {
   const m = berlinMidnight(Date.parse('2026-07-01T10:00:00Z'));
   assert.equal(new Date(m).toISOString(), '2026-06-30T22:00:00.000Z');
   assert.equal(new Date(berlinMidnight(Date.parse('2026-12-07T10:00:00Z'))).toISOString(), '2026-12-06T23:00:00.000Z');
+});
+
+test('Verlauf fürs Cockpit: echte Zahlen je Tag, nur mit Statistik-Recht', async () => {
+  const owner = await staff('chefin@test.de'), sup = await staff('sup@test.de');
+  assert.equal((await call('GET', '/staff/activity')).status, 401);
+  assert.equal((await call('GET', '/staff/activity', sup)).status, 403);
+  const a = (await call('GET', '/staff/activity?days=7', owner)).body;
+  assert.equal(a.series.length, 7); assert.equal(a.series[6].date, berlinDate(Date.now()));
+  assert.ok(a.series.reduce((n: number, x: any) => n + x.orders, 0) >= 1);
+  assert.equal(a.delivered.n, 1); assert.equal(a.delivered.week, 1); assert.equal(a.rating.avg, 5); assert.equal(a.rating.n, 1);
+  assert.ok(a.people.n >= 3); assert.equal(a.community.postsWeek, 0); assert.equal(a.community.latest, null);
+  assert.ok(!JSON.stringify(a).includes('@'), 'keine Kontaktdaten');
+  // unbekannter Zeitraum fällt auf 30 Tage zurück
+  assert.equal((await call('GET', '/staff/activity?days=9999', owner)).body.days, 30);
+
+  // Beiträge zählen am richtigen Tag, ausgeblendete Gruppen erscheinen nicht als „Neuester Beitrag“
+  const g = one('SELECT id, name FROM communities LIMIT 1')!, uid = testAccountId(0);
+  run('INSERT INTO community_posts (id, group_id, author_id, kind, body, created_at, last_at) VALUES (?,?,?,?,?,?,?)', 'gp_akt', g.id, uid, 'help', 'Wer fährt morgen nach Griesheim?', Date.now(), Date.now());
+  const b = (await call('GET', '/staff/activity?days=7', owner)).body;
+  assert.equal(b.series[6].community, 1); assert.equal(b.community.latest.text, 'Wer fährt morgen nach Griesheim?'); assert.equal(b.community.latest.group, g.name);
+  run('UPDATE communities SET hidden_at = 1 WHERE id = ?', g.id);
+  assert.equal((await call('GET', '/staff/activity', owner)).body.community.latest, null);
+  run('UPDATE communities SET hidden_at = NULL WHERE id = ?', g.id);
 });
