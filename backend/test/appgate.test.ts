@@ -15,7 +15,7 @@ writeFileSync(join(site, 'app-start/index.html'), '<h1>Die App startet bald.</h1
 Object.assign(process.env, { DB_PATH: ':memory:', UPLOAD_DIR: mkdtempSync(join(tmpdir(), 'bm-up-')), WEBAPP_DIR: web, WEBSITE_DIR: site, LAUNCH_MODE: 'waitlist', BETA_CODE: 'Test-Code 1', LOCAL: 'off' });
 const { buildApp } = await import('../src/app.ts');
 const { config } = await import('../src/config.ts');
-const { one } = await import('../src/db.ts');
+const { one, run, now } = await import('../src/db.ts');
 const { clearAllHits } = await import('../src/ratelimit.ts');
 const app = await buildApp();
 const get = (url: string, cookie?: string) => app.inject({ url, headers: cookie ? { cookie } : {} });
@@ -108,4 +108,30 @@ test('Bereich für Geschäfte unter /laden: eigene Adresse, ohne App-Manifest, n
     const r = await app.inject({ method: 'POST', url: '/api/auth/register', payload: { role: 'shop', email: 'mail-laden@test.de', phone: '0151 6000011', password: 'Sicher!Passwort1', acceptTerms: true, firstName: 'Kim', lastName: 'Test' } }); assert.equal(r.statusCode, 200, r.body);
     assert.match(one("SELECT body_text FROM email_outbox WHERE to_email = 'mail-laden@test.de' ORDER BY id DESC LIMIT 1")!.body_text, /\/laden\/email-confirm\?token=/);
   } finally { config.local = false; }
+});
+
+test('QR-Code eines Ladens: führt zum Geschäft statt auf „startet bald“, die App bleibt zu', async () => {
+  config.local = true;
+  try {
+    const r = await app.inject({ method: 'POST', url: '/api/auth/register', payload: { role: 'shop', email: 'qr@test.de', phone: '0151 6000021', password: 'Sicher!Passwort1', acceptTerms: true, firstName: 'Kim', lastName: 'Privatname' } });
+    const uid = r.json().user.id as string, qr = '/app/shops/sh_qr1';
+    run("INSERT INTO shops (id, owner_id, name, category, description, zip, hours, created_at, updated_at) VALUES ('sh_qr1', ?, 'Blumen <b>QR</b>', 'flowers', 'Frische Sträuße.', '64283', ?, ?, ?)", uid, JSON.stringify({ mo: [['09:00', '18:00']] }), now(), now());
+    // Noch nicht freigegeben: Hinweis, keine Angaben zum Geschäft
+    let p = await get(qr); assert.equal(p.statusCode, 404); assert.match(p.body, /gerade nicht zu sehen/); assert.doesNotMatch(p.body, /startet bald|Blumen|id="root"/);
+    const cols = { user_id: uid, status: 'approved', company_name: 'Blumen QR', legal_form: 'Einzelunternehmen', street: 'Musterweg 1', zip: '64283', city: 'Darmstadt', email: 'qr-laden@test.de', phone: '06151 1234567', representative: 'Berta Test', small_business: 1, withdrawal: 'x', created_at: now() };
+    run(`INSERT INTO business_sellers (${Object.keys(cols).join(', ')}) VALUES (${Object.keys(cols).map(() => '?').join(', ')})`, ...Object.values(cols));
+    // Freigegeben, ohne eigene Webseite: einfache Seite mit Adresse, Öffnungszeiten und Impressum, auch mit dem Merker für Geschäfte
+    for (const cookie of [undefined, 'bm_laden=2']) {
+      p = await get(qr, cookie); assert.equal(p.statusCode, 200); assert.match(p.body, /Blumen &lt;b&gt;QR&lt;\/b&gt;/); assert.match(p.body, /Musterweg 1/); assert.match(p.body, /09:00 – 18:00/); assert.match(p.body, /Impressum/);
+      assert.doesNotMatch(p.body, /startet bald|id="root"|Privatname|qr@test\.de/); assert.match(String(p.headers['x-robots-tag']), /noindex/); assert.ok(p.headers['content-security-policy']);
+    }
+    // Mit veröffentlichter Webseite: direkt dorthin; pausiert zählt nicht
+    run("INSERT INTO local_sites (id, owner_id, slug, status, draft, live, preview_key, name, branch, city, city_slug, created_at, updated_at, published_at) VALUES ('ls_qr1', ?, 'blumen-qr-darmstadt', 'live', '{}', '{}', 'k_qr1', 'Blumen QR', 'flowers', 'Darmstadt', 'darmstadt', ?, ?, ?)", uid, now(), now(), now());
+    p = await get(qr); assert.equal(p.statusCode, 302); assert.match(String(p.headers.location), /\/geschaefte\/blumen-qr-darmstadt$/); assert.equal(p.headers['cache-control'], 'no-store');
+    run("UPDATE local_sites SET status = 'paused' WHERE id = 'ls_qr1'"); assert.equal((await get(qr)).statusCode, 200);
+    // Alles andere bleibt zu; mit Zugangscode oder nach dem Start führt der Code in die App
+    for (const u of ['/app/shops', '/app/shops/gibtsnicht', '/app/shops/mine', qr + '/mehr']) { const x = await get(u); assert.match(x.body, /startet bald/, u); assert.equal(isApp(x), false, u); }
+    const full = String((await get('/app/?code=Test-Code%201')).headers['set-cookie']).split(';')[0]; assert.ok(isApp(await get(qr, full)));
+    config.appClosed = false; assert.ok(isApp(await get(qr)));
+  } finally { config.local = false; config.appClosed = true; }
 });

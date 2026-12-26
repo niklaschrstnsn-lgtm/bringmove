@@ -25,10 +25,12 @@ import { notify } from './messaging.ts';
 import { hitsFor, recordHit, throttle } from './ratelimit.ts';
 import { audit, requireStaff } from './staff.ts';
 import { assertPrivateAccount, requireShopAccount } from './shopaccount.ts';
-import { DAYS, image, openState, parseHours } from './shops.ts';
+import { DAYS, SHOP_CATEGORIES, image, openState, parseHours, visible as shopVisible } from './shops.ts';
+import { businessPublic } from './business.ts';
+import { count as countShop } from './shopextras.ts';
 import { ACTIONS, ACTION_LABEL, BRANCHES, FONTS, LAYOUTS, LIMITS, MIN_INDEX, PALETTES, SECTIONS, TOPICS, orderOf, type ActionId, type FontId, type LayoutId, type Palette, type SectionId } from './localdesign.ts';
 import { ICONS, type IconId } from './localicons.ts';
-import { SOCIAL, complete, renderNote, renderOverview, renderSite, type Card, type Ctx, type Doc, type Overview, type SocialId } from './localpage.ts';
+import { SOCIAL, complete, renderNote, renderOverview, renderProfile, renderSite, type Card, type Ctx, type Doc, type Overview, type SocialId } from './localpage.ts';
 import { sampleDoc, sampleFiles } from './localsample.ts';
 
 type Body = Record<string, any>;
@@ -306,6 +308,17 @@ function sitemap() {
 }
 
 const NOTE = { gone: ['Diese Seite gibt es nicht', 'Vielleicht hat sich die Adresse geändert. Schau in der Übersicht der Geschäfte nach.'], paused: ['Diese Seite macht gerade Pause', 'Das Geschäft hat seine Webseite vorübergehend ausgeschaltet. Bitte versuche es später noch einmal.'] } as const;
+/** Der QR-Code eines Ladens zeigt auf /app/shops/<id>. Solange die App für Kunden zu ist (appgate.ts), führt er auf die veröffentlichte Webseite
+ *  des Geschäfts; ohne sie auf eine einfache Seite mit Adresse und Öffnungszeiten. null = diesen Laden gibt es nicht. So gelten gedruckte Codes weiter. */
+export function shopLanding(req: FastifyRequest, sid: string): { url: string } | { status: number; html: string; headers: Record<string, string> } | null {
+  const s = one('SELECT * FROM shops WHERE id = ?', sid); if (!s) return null;
+  const web = config.local ? own(s.owner_id) : null; if (web && visible(web)) return { url: siteUrl(web.slug) };
+  const url = `${base()}/app/shops/${s.id}`, info = shopVisible(s) ? businessPublic(s.owner_id) : null;
+  if (!info) return { status: 404, ...renderNote('Dieser Laden ist gerade nicht zu sehen', 'Das Geschäft hat sein Profil noch nicht veröffentlicht oder macht gerade Pause. Bitte versuche es später noch einmal.', chrome(), url) };
+  countShop(req, s, 'view');
+  const hours = JSON.parse(s.hours);
+  return { status: 200, ...renderProfile({ name: s.name, category: SHOP_CATEGORIES[s.category], about: s.description || null, hours, open: openState(hours), url, info }, chrome()) };
+}
 export function registerLocalRoutes(app: FastifyInstance) {
   const send = (reply: FastifyReply, page: { html: string; headers: Record<string, string> }, status = 200) => { for (const [k, v] of Object.entries(page.headers)) reply.header(k, v); return reply.status(status).header('cache-control', 'no-cache').type('text/html; charset=utf-8').send(page.html); };
   const note = (reply: FastifyReply, k: keyof typeof NOTE) => send(reply, renderNote(NOTE[k][0], NOTE[k][1], chrome(), `${base()}/geschaefte`), 404);
