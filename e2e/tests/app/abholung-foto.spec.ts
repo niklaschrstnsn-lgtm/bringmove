@@ -51,6 +51,7 @@ test('Kunde schickt den Abholcode in den Chat, der Kurier übernimmt ihn; beide 
   await expect(seen(page, 'Der Verkäufer wartet im Hof.')).toBeVisible(); await shot(page, '3-chat');
   await fill(page, 'Nachricht schreiben', 'Lass uns das ohne die App regeln'); await btn(page, 'Senden').click();
   await expect(seen(page, /Nicht gesendet/)).toBeVisible();
+  await page.waitForTimeout(600); // die Demo speichert erst 250 ms nach der letzten Aktion, sonst fehlt die Nachricht nach dem Neuladen
   await page.evaluate(() => localStorage.removeItem('bringmove.token')); await page.goto('/');
   await login(page, a.driver); await toPickup(page, a.id);
   await expect(seen(page, 'Mona hat dir den Code geschickt')).toBeVisible(); await shot(page, '4-kurier-code');
