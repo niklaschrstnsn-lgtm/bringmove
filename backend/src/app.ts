@@ -56,6 +56,7 @@ import { classifyCase } from './triage.ts';
 import { registerServiceAreaRoutes } from './serviceareas.ts';
 import { loadSwitches, registerSwitchRoutes } from './switches.ts';
 import { registerCockpit } from './cockpit.ts';
+import { registerActivity } from './activity.ts';
 import { registerJarvis } from './jarvis.ts';
 import { registerCampaigns } from './campaigns.ts';
 import { registerSellerPayoutRoutes, openSellerMoney, onPayeeAccountDeleted } from './sellerpay.ts';
@@ -936,6 +937,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerServiceAreaRoutes(app);
   loadSwitches(); registerSwitchRoutes(app);
   registerCockpit(app);
+  registerActivity(app);
   registerJarvis(app);
   registerCampaigns(app);
   registerSellerPayoutRoutes(app);

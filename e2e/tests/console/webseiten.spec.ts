@@ -1,5 +1,6 @@
 /* Konsole: kostenlose Webseiten von Geschäften prüfen, ablehnen, freigeben, ausblenden */
 import { test, expect } from '@playwright/test';
+import { zu } from './menu';
 
 const OWNER = { email: 'inhaber@e2e.test', password: 'E2e!Passwort123' };
 
@@ -23,14 +24,13 @@ test('Webseiten: ablehnen mit Grund, freigeben, ausblenden und wieder einblenden
 
   await page.goto('/console/');
   await page.getByLabel('E-Mail').fill(OWNER.email); await page.getByLabel('Passwort').fill(OWNER.password); await page.getByRole('button', { name: 'Anmelden' }).click();
-  await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: /^Marktplatz/ }).click();
-  await page.getByRole('button', { name: 'Webseiten', exact: true }).click();
+  await zu(page, 'Webseiten');
   const card = page.locator('.card', { hasText: name });
   await expect(card.getByText('neu, prüfen')).toBeVisible(); await expect(card.getByText('Testweg 3 64283 Darmstadt')).toBeVisible();
   if (process.env.LOCAL_SHOTS) await page.screenshot({ path: `${process.env.LOCAL_SHOTS}/konsole.png` });
   page.once('dialog', d => d.accept('Bitte die Hausnummer prüfen')); await card.getByRole('button', { name: 'Ablehnen' }).click();
   await expect(card).toHaveCount(0); expect(await status()).toBe(404);
-  await send(); await page.reload(); await page.getByRole('button', { name: 'Webseiten', exact: true }).click();
+  await send(); await page.reload();
   page.once('dialog', d => d.accept()); await card.getByRole('button', { name: 'Freigeben' }).click();
   await expect(card.getByText('online', { exact: true })).toBeVisible(); expect(await status()).toBe(200);
   page.once('dialog', d => d.accept('Angaben stimmen nicht')); await card.getByRole('button', { name: 'Ausblenden' }).click();

@@ -1,5 +1,6 @@
 /* Konsole: Gebiete & Nachfrage – neue Stadt als Gebiet anlegen, freischalten, pausieren, löschen; Umkreis-Vorschau */
 import { test, expect, type Page } from '@playwright/test';
+import { zu } from './menu';
 
 const OWNER = { email: 'inhaber@e2e.test', password: 'E2e!Passwort123' };
 async function login(page: Page) {
@@ -9,7 +10,6 @@ async function login(page: Page) {
   await page.getByRole('button', { name: 'Anmelden' }).click();
   await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toBeVisible();
 }
-const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name, exact: true });
 
 test('Inhaber: Stadt freischalten und Nachfrage sehen', async ({ page }) => {
   const errors: string[] = [];
@@ -18,7 +18,7 @@ test('Inhaber: Stadt freischalten und Nachfrage sehen', async ({ page }) => {
   // Nachfrage aus der App: jemand prüft eine Leipziger PLZ
   await page.request.get('/api/places/04109?source=app');
   await login(page);
-  await nav(page, 'Gebiete & Nachfrage').click();
+  await zu(page, 'Gebiete & Nachfrage');
   await expect(page.getByRole('heading', { name: 'Wo warten Leute auf BringMove?' })).toBeVisible();
   await expect(page.getByRole('cell', { name: /Leipzig/ })).toBeVisible();
 

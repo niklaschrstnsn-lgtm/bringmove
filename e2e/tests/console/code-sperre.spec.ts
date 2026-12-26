@@ -3,6 +3,7 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { zu } from './menu';
 
 const OWNER = { email: 'inhaber@e2e.test', password: 'E2e!Passwort123' };
 const PHOTO = readFileSync(fileURLToPath(new URL('../../fixtures/foto.jpg', import.meta.url)));
@@ -58,7 +59,7 @@ async function login(page: Page) {
 test('Code-Sperre: Support erzeugt in der Konsole einen neuen Abholcode, der alte gilt nicht mehr', async ({ page, request }) => {
   const { oid, c, d, oldCode, photoIds } = await lockedPickup(request);
   await login(page);
-  await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: /Aufträge/ }).click();
+  await zu(page, 'Aufträge');
   await page.locator('tr.click', { hasText: 'Bücherregal' }).first().click();
   const card = page.locator('#code-lock-pickup');
   await expect(card.getByRole('heading', { name: /Abholcode gesperrt/ })).toBeVisible();

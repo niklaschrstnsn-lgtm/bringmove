@@ -1,5 +1,6 @@
 /* Konsole: Anzeigen von Geschäften freigeben, Geldeingang bestätigen, beenden (bizads.ts) */
 import { test, expect } from '@playwright/test';
+import { zu } from './menu';
 
 const OWNER = { email: 'inhaber@e2e.test', password: 'E2e!Passwort123' };
 
@@ -17,13 +18,12 @@ test('Anzeigen: freigeben, Geld ist da, Kunde sieht sie, beenden', async ({ page
 
   await page.goto('/console/');
   await page.getByLabel('E-Mail').fill(OWNER.email); await page.getByLabel('Passwort').fill(OWNER.password); await page.getByRole('button', { name: 'Anmelden' }).click();
-  await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: /^Marktplatz/ }).click();
-  await page.getByRole('button', { name: 'Webseiten', exact: true }).click(); const card = page.locator('.card', { hasText: name });
+  await zu(page, 'Webseiten'); const card = page.locator('.card', { hasText: name });
   page.once('dialog', d => d.accept()); await card.getByRole('button', { name: 'Freigeben' }).click(); await expect(card.getByText('online', { exact: true })).toBeVisible();
 
   const r = await request.post('/api/biz-ads', { headers: shop, data: { place: 'community', title: `Tulpen ${tag}`, text: 'Diese Woche zehn Stück für fünf Euro.', amount: 14.9, confirm: true } }); expect(r.ok(), await r.text()).toBeTruthy();
   const seen = async () => (await (await request.get('/api/ads/community', { headers: kunde })).json()).ad?.title ?? null; expect(await seen()).toBeNull();
-  await page.getByRole('button', { name: 'Anzeigen', exact: true }).click();
+  await zu(page, 'Anzeigen');
   await expect(card.getByText('prüfen', { exact: true })).toBeVisible(); if (process.env.ADS_SHOTS) await page.screenshot({ path: `${process.env.ADS_SHOTS}/konsole.png` });
   await card.getByRole('button', { name: 'Anzeige freigeben' }).click(); await expect(card.getByText(/Verwendungszweck ANZ-/)).toBeVisible(); expect(await seen()).toBeNull();
   page.once('dialog', d => d.accept()); await card.getByRole('button', { name: 'Geld ist da' }).click(); await expect(card.getByText(/Rechnung RE-\d{4}-\d{4}/)).toBeVisible(); expect(await seen()).toBe(`Tulpen ${tag}`);

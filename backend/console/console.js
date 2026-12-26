@@ -187,7 +187,7 @@
       try { const r = await api('POST', '/staff/login', { email: email.value, password: pw.value, code: codeBox.hidden ? undefined : code.value.trim() }); token = r.token; me = r.staff; store.set('bm-staff', token, keep.checked); if (!location.hash || location.hash === '#/' || location.hash === '#') location.hash = '#/'; render(); }
       catch (x) { if (x.code === 'code_required') { codeBox.hidden = false; code.focus(); } else if (x.code === 'invalid_code') code.select(); err.textContent = x.message; }
     } },
-      el('img', { class: 'logo', src: 'logo.png', width: 171, height: 36, alt: 'BringMove' }), el('p', { class: 'muted' }, 'Support-Konsole – nur für Mitarbeitende.'),
+      el('img', { class: 'logo', src: 'logo-white.png', width: 171, height: 36, alt: 'BringMove' }), el('p', { class: 'muted' }, 'Support-Konsole – nur für Mitarbeitende.'),
       el('label', { for: 'email' }, 'E-Mail'), email, el('label', { for: 'pw' }, 'Passwort'), pw, codeBox,
       el('label', { for: 'keep', class: 'row small', style: 'gap:8px;margin-top:12px;font-weight:500' }, keep, 'Auf diesem Gerät angemeldet bleiben (nur eigenes Handy)'),
       el('div', { class: 'row', style: 'margin-top:16px;gap:12px;flex-wrap:wrap;align-items:center' }, el('button', { type: 'submit' }, 'Anmelden'),
@@ -213,13 +213,13 @@
       e.preventDefault(); err.textContent = ''; btn.disabled = true;
       try {
         await api('POST', '/staff/password/forgot', { email: email.value.trim() });
-        form.replaceChildren(el('img', { class: 'logo', src: 'logo.png', width: 171, height: 36, alt: 'BringMove' }),
+        form.replaceChildren(el('img', { class: 'logo', src: 'logo-white.png', width: 171, height: 36, alt: 'BringMove' }),
           el('h1', { style: 'font-size:1.3rem;margin:12px 0 8px' }, 'Schau in dein Postfach'),
           el('p', { role: 'status' }, 'Wenn es zu dieser Adresse einen Konsolen-Zugang gibt, haben wir dir einen Link geschickt. Er ist 30 Minuten gültig und funktioniert nur einmal.'),
           el('p', { class: 'muted small' }, 'Keine Mail da? Schau auch im Spam-Ordner nach. Deine Zwei-Faktor-Anmeldung bleibt eingeschaltet.'), loginLink());
       } catch (x) { err.textContent = x.message; btn.disabled = false; }
     } },
-      el('img', { class: 'logo', src: 'logo.png', width: 171, height: 36, alt: 'BringMove' }),
+      el('img', { class: 'logo', src: 'logo-white.png', width: 171, height: 36, alt: 'BringMove' }),
       el('h1', { style: 'font-size:1.3rem;margin:12px 0 8px' }, 'Passwort vergessen?'),
       el('p', { class: 'muted' }, 'Gib die E-Mail-Adresse deines Konsolen-Zugangs ein. Wir schicken dir einen Link, mit dem du ein neues Passwort festlegst.'),
       el('label', { for: 'fe' }, 'E-Mail'), email, err, el('div', { style: 'margin-top:16px' }, btn), loginLink());
@@ -231,7 +231,7 @@
     const pw = el('input', { type: 'password', id: 'rn', autocomplete: 'new-password', required: true });
     const rep = el('input', { type: 'password', id: 'rr', autocomplete: 'new-password', required: true });
     const btn = el('button', { type: 'submit' }, 'Passwort speichern');
-    const head = [el('img', { class: 'logo', src: 'logo.png', width: 171, height: 36, alt: 'BringMove' }), el('h1', { style: 'font-size:1.3rem;margin:12px 0 8px' }, 'Neues Passwort festlegen')];
+    const head = [el('img', { class: 'logo', src: 'logo-white.png', width: 171, height: 36, alt: 'BringMove' }), el('h1', { style: 'font-size:1.3rem;margin:12px 0 8px' }, 'Neues Passwort festlegen')];
     if (!resetToken) { $app.replaceChildren(el('div', { class: 'card login' }, head, el('p', { class: 'error' }, 'Der Link ist unvollständig. Fordere bitte einen neuen an.'), el('a', { href: '#/passwort-vergessen' }, 'Neuen Link anfordern'), loginLink())); return; }
     const form = el('form', { class: 'card login', onsubmit: async e => {
       e.preventDefault(); err.textContent = '';
@@ -255,19 +255,32 @@
   }
 
   /* ---------- Rahmen mit Navigation ---------- */
-  /* Gruppen gibt es nur auf dem Handy als Überschriften in „Mehr“; am Computer stehen alle Punkte untereinander */
-  const NAV = [
-    ['Start', [['#/cockpit', 'Cockpit', 'stats.read', 'gauge'], ['jarvis.html', 'Jarvis', 'stats.read', 'mic'], ['#/', 'Übersicht', null, 'home']]],
-    ['Support', [['#/tickets', 'Tickets', 'tickets.read', 'ticket'], ['#/chats', 'Support-Chat', 'chats.read', 'chat'], ['#/snippets', 'Textbausteine', 'chats.read', 'text']]],
-    ['Personen', [['#/verify', 'Prüfungen', 'drivers.read', 'check'], ['#/users', 'Nutzer', 'users.read', 'people'], ['#/couriers', 'Kuriere', 'users.read', 'truck']]],
-    ['Betrieb', [['#/orders', 'Aufträge', 'orders.read', 'box'], ['#/market', 'Marktplatz', 'market.read', 'bag']]],
-    ['Geld', [['#/payments', 'Zahlungen', 'payouts.manage', 'card'], ['#/payouts', 'Auszahlungen', 'payouts.manage', 'out'], ['#/claims', 'Rückforderungen', 'payouts.manage', 'back']]],
-    ['Auswertung', [['#/reviews', 'Bewertungen', 'tickets.read', 'star'], ['#/waitlist', 'Warteliste', 'contact.read', 'list'], ['#/stats', 'Statistik', 'stats.read', 'bars'], ['#/campaigns', 'Werbung', 'stats.read', 'horn'], ['#/areas', 'Gebiete & Nachfrage', 'orders.read', 'pin']]],
-    ['Verwaltung', [['#/switches', 'Schalter', 'system.manage', 'toggle'], ['#/team', 'Team', 'tickets.read', 'people'], ['#/audit', 'Audit-Protokoll', 'audit.read', 'log']]],
+  /* Zehn Bereiche mit ihren Seiten: [Adresse, Name, Recht]. Am Computer stehen links die Bereiche und oben auf der Seite ihre Unterseiten,
+   * auf dem Handy die vier wichtigsten Bereiche unten und alles zusammen unter „Mehr“. */
+  const AREAS = [
+    ['Cockpit', 'home', [['#/cockpit', 'Cockpit', 'stats.read', 'gauge'], ['#/zahlen', 'Alle Zahlen', 'stats.read', 'bars'], ['jarvis.html', 'Jarvis', 'stats.read', 'mic'], ['#/', 'Übersicht', null, 'home']]],
+    ['Aufträge', 'box', [['#/orders', 'Aufträge', 'orders.read', 'box'], ['#/market/orders', 'Gemeldete Aufträge', 'market.read', 'flag']]],
+    ['Nachrichten', 'chat', [['#/chats', 'Support-Chat', 'chats.read', 'chat'], ['#/tickets', 'Tickets', 'tickets.read', 'ticket'], ['#/snippets', 'Textbausteine', 'chats.read', 'text']]],
+    ['Personen', 'person', [['#/verify', 'Prüfungen', 'drivers.read', 'check'], ['#/users', 'Nutzer', 'users.read', 'person'], ['#/couriers', 'Kuriere', 'users.read', 'truck'], ['#/market/users', 'Gemeldete Nutzer', 'market.read', 'flag'], ['#/reviews', 'Bewertungen', 'tickets.read', 'star'], ['#/waitlist', 'Warteliste', 'contact.read', 'list']]],
+    ['Marktplatz', 'bag', [['#/market', 'Marktplatz', 'market.read', 'bag']]],
+    ['Geschäfte', 'shop', [['#/market/shops', 'Läden', 'market.read', 'shop'], ['#/market/sites', 'Webseiten', 'market.read', 'globe'], ['#/market/ads', 'Anzeigen', 'market.read', 'horn'], ['#/market/business', 'Händler', 'market.read', 'check']]],
+    ['Community', 'people', [['#/market/groups', 'Community', 'market.read', 'people']]],
+    ['Geld', 'card', [['#/payments', 'Zahlungen', 'payouts.manage', 'card'], ['#/payouts', 'Auszahlungen', 'payouts.manage', 'out'], ['#/claims', 'Rückforderungen', 'payouts.manage', 'back']]],
+    ['Statistik', 'bars', [['#/stats', 'Statistik', 'stats.read', 'bars'], ['#/campaigns', 'Werbung', 'stats.read', 'horn']]],
+    ['Einstellungen', 'gear', [['#/switches', 'Schalter', 'system.manage', 'toggle'], ['#/areas', 'Gebiete & Nachfrage', 'orders.read', 'pin'], ['#/team', 'Team', 'tickets.read', 'people'], ['#/audit', 'Audit-Protokoll', 'audit.read', 'log'], ['#/konto', 'Mein Zugang', null, 'person']]],
   ];
-  /** Leiste unten auf dem Handy: die ersten vier, die der Zugang sehen darf, dazu „Mehr“ */
-  const TABS = [['#/cockpit', 'Cockpit', 'stats.read', 'gauge'], ['#/', 'Übersicht', null, 'home'], ['#/orders', 'Aufträge', 'orders.read', 'box'], ['#/verify', 'Prüfungen', 'drivers.read', 'check'], ['#/chats', 'Chat', 'chats.read', 'chat'], ['#/tickets', 'Tickets', 'tickets.read', 'ticket']];
-  const tabsFor = () => TABS.filter(([h, , p]) => (!p || can(p)) && !(h === '#/' && can('stats.read'))).slice(0, 4);
+  /** Die kurze Übersicht ist der Start für alle ohne Statistik-Recht, „Mein Zugang“ gibt es nicht beim Admin-Schlüssel */
+  const pagesOf = ([, , pages]) => pages.filter(([h, , p]) => h === '#/' ? !can('stats.read') : h === '#/konto' ? !!me.id : !p || can(p));
+  const areasFor = () => AREAS.map(a => [a[0], a[1], pagesOf(a)]).filter(a => a[2].length);
+  /** Adresse der gerade offenen Seite, so wie sie in AREAS steht */
+  function here() {
+    const [a = '', b = ''] = location.hash.slice(2).split('/'), full = `#/${a}/${b}`;
+    if (a === 'market') return AREAS.some(x => x[2].some(y => y[0] === full)) ? full : '#/market';
+    return a ? '#/' + a : can('stats.read') ? '#/cockpit' : '#/';
+  }
+  const TAB_AREAS = ['Cockpit', 'Aufträge', 'Community', 'Nachrichten', 'Personen'];
+  /** Leiste unten auf dem Handy: vier Bereiche, dazu „Mehr“ */
+  const tabsFor = () => { const l = areasFor(); return TAB_AREAS.map(n => l.find(a => a[0] === n)).filter(Boolean).slice(0, 4); };
   /* Strichsymbole, 24 × 24 */
   const ICONS = {
     gauge: 'M4 17a8 8 0 1 1 16 0M12 17l4-6M4 17h2M18 17h2', mic: 'M12 4a3 3 0 0 0-3 3v4a3 3 0 0 0 6 0V7a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v3', home: 'M4 11l8-7 8 7M6 10v9h12v-9',
@@ -276,9 +289,25 @@
     box: 'M12 3l8 4v10l-8 4-8-4V7zM4 7l8 4 8-4M12 11v10', bag: 'M5 8h14l-1 12H6zM9 8V7a3 3 0 0 1 6 0v1', card: 'M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM3 10h18M7 15h3', out: 'M12 15V4M8 8l4-4 4 4M5 14v5h14v-5', back: 'M9 6L4 11l5 5M4 11h10a5 5 0 0 1 0 9h-2',
     star: 'M12 4l2.500 5.200 5.500.7-4 3.900 1 5.600-5-2.700-5 2.700 1-5.600-4-3.900 5.500-.7z', list: 'M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01', bars: 'M6 20v-7M12 20V5M18 20v-10', horn: 'M4 10v4h3l9 4V6l-9 4zM19 10v4M8 14l1 5h2', pin: 'M12 21c4-4.500 6-7.700 6-11a6 6 0 0 0-12 0c0 3.300 2 6.500 6 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
     toggle: 'M8 7h8a5 5 0 0 1 0 10H8A5 5 0 0 1 8 7zM16 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+    flag: 'M6 21V4M6 5h11l-2 4 2 4H6', shop: 'M4 9l1.500-5h13L20 9M4 9a2.700 2.700 0 0 0 5.300 0 2.700 2.700 0 0 0 5.400 0A2.700 2.700 0 0 0 20 9M5.500 12v8h13v-8M10 20v-5h4v5', globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18',
+    gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 3v2.500M12 18.500V21M3 12h2.500M18.500 12H21M5.600 5.600l1.800 1.800M16.600 16.600l1.800 1.800M18.400 5.600l-1.800 1.800M7.400 16.600l-1.800 1.800', bell: 'M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15zM10 20.500h4', search: 'M10.500 17a6.500 6.500 0 1 0 0-13 6.500 6.500 0 0 0 0 13zM15.500 15.500L20 20', cal: 'M5 6h14v14H5zM5 10h14M9 3.500V7M15 3.500V7', right: 'M9 5l7 7-7 7',
     log: 'M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5', person: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 20c0-3.500 3-6 7-6s7 2.500 7 6', more: 'M4 7h16M4 12h16M4 17h16', left: 'M15 5l-7 7 7 7', reload: 'M20 12a8 8 0 1 1-2.500-5.800M20 4v4.500h-4.500',
   };
   const icon = name => { const ns = 'http://www.w3.org/2000/svg', g = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path'); g.setAttribute('viewBox', '0 0 24 24'); g.setAttribute('aria-hidden', 'true'); g.setAttribute('class', 'ic'); p.setAttribute('d', ICONS[name]); g.append(p); return g; };
+  /* Gefüllte Zeichen fürs Cockpit: [Fläche, Deckkraft] */
+  const SOLID = {
+    box: [['M12 2.500l8.500 4.200L12 11 3.500 6.700z', 1], ['M3 8.300l8.200 4.100v9.100L3 17.400z', .8], ['M21 8.300l-8.200 4.100v9.100l8.200-4.100z', .55]],
+    people: [['M9 11.500a3.700 3.700 0 1 0 0-7.400 3.700 3.700 0 0 0 0 7.400zM2 20c0-3.900 3-6.500 7-6.500s7 2.600 7 6.500z', 1], ['M17 12a3 3 0 1 0-.8-5.900c.6 1.600.4 3.700-.7 5.200.4.400.9.700 1.500.7zM17.600 20H22c0-3.400-2-5.900-5.200-6-.5 0-.9.1-1.300.2 1.400 1.300 2.100 3.300 2.100 5.800z', .6]],
+    star: [['M12 2.800l2.800 5.900 6.400.800-4.700 4.500 1.200 6.400L12 17.300l-5.700 3.100 1.200-6.400-4.700-4.500 6.400-.8z', 1]],
+    truck: [['M1.500 6.500h12.300v10H1.500z', 1], ['M15 9.500h4l3.500 3.700v3.300H15z', .7], ['M6 20.200a2.300 2.300 0 1 0 0-4.600 2.300 2.300 0 0 0 0 4.600zM18 20.200a2.300 2.300 0 1 0 0-4.600 2.300 2.300 0 0 0 0 4.600z', .9]],
+    bag: [['M3.500 9L5 3.500h14L20.500 9z', 1], ['M4.500 10.500h15V21h-6v-6h-3v6h-6z', .7]],
+    bolt: [['M13.800 2L4.800 13.700h5.400L9 22l9.700-12.300h-5.700z', 1]], pin: [['M12 22c4.800-5 7.300-8.700 7.300-12.300a7.300 7.300 0 0 0-14.600 0C4.700 13.300 7.200 17 12 22zM12 12.500a2.800 2.800 0 1 1 0-5.600 2.800 2.800 0 0 1 0 5.600z', 1]],
+    chat: [['M4.500 4h15A1.500 1.500 0 0 1 21 5.500v10a1.500 1.500 0 0 1-1.500 1.500H12l-5 4.500V17H4.500A1.500 1.500 0 0 1 3 15.500v-10A1.500 1.500 0 0 1 4.500 4z', 1]],
+    shield: [['M12 2l8 3.300v6c0 5.200-3.300 8.700-8 10.700-4.700-2-8-5.500-8-10.700v-6zM11 15.500l5.500-5.500-1.500-1.500-4 4-2-2L7.500 12z', 1]], bars: [['M4 13h4v8H4z', .6], ['M10 8h4v13h-4z', .8], ['M16 3h4v18h-4z', 1]],
+    toggle: [['M8 6h8a6 6 0 0 1 0 12H8A6 6 0 0 1 8 6zm8 2.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z', 1]], list: [['M4 4h16v4H4z', 1], ['M4 10h16v4H4z', .75], ['M4 16h16v4H4z', .5]], mic: [['M12 2.500a3.500 3.500 0 0 0-3.500 3.500v5a3.500 3.500 0 0 0 7 0V6A3.500 3.500 0 0 0 12 2.500z', 1], ['M5 10.500h2a5 5 0 0 0 10 0h2a7 7 0 0 1-6 6.900V21h-2v-3.600a7 7 0 0 1-6-6.900z', .65]],
+    clock: [['M12 2.500a9.500 9.500 0 1 0 0 19 9.500 9.500 0 0 0 0-19zM11 6.500h2v5l3.500 2-1 1.700-4.500-2.700z', 1]], euro: [['M12 2.500a9.500 9.500 0 1 0 0 19 9.500 9.500 0 0 0 0-19zM15.800 9l-1.300 1.200a3.200 3.200 0 0 0-4.900.6H13v1.200H9.200v1H13v1.200H9.600a3.200 3.200 0 0 0 4.900.6l1.300 1.200a5 5 0 0 1-8.100-1.800H6.500V13h.8v-1h-.8v-1.200h1.200A5 5 0 0 1 15.800 9z', 1]],
+  };
+  const solid = (name, color) => { const ns = 'http://www.w3.org/2000/svg', g = document.createElementNS(ns, 'svg'); g.setAttribute('viewBox', '0 0 24 24'); g.setAttribute('aria-hidden', 'true'); g.setAttribute('class', 'so ' + (color || '')); for (const [d, o] of SOLID[name]) { const p = document.createElementNS(ns, 'path'); p.setAttribute('d', d); p.setAttribute('opacity', o); p.setAttribute('fill-rule', 'evenodd'); g.append(p); } return g; };
   const phone = window.matchMedia('(max-width: 820px)');
   let menuOpen = false;
   function setMenu(open) {
@@ -288,15 +317,68 @@
     document.querySelector('.tab-more')?.setAttribute('aria-expanded', String(open));
   }
   const badge = n => el('span', { class: 'badge-n' }, n);
+  const sumOf = (pages, counts) => pages.reduce((n, [h]) => n + ((counts || {})[h] || 0), 0);
   /** Zahl an „Mehr“: alles, was wartet und nicht schon an einem der vier Knöpfe steht */
-  const moreCount = counts => { const own = tabsFor().map(t => t[0]); return Object.entries(counts || {}).reduce((sum, [h, n]) => own.includes(h) ? sum : sum + (n || 0), 0); };
+  const moreCount = counts => { const own = tabsFor().map(a => a[0]); return areasFor().filter(a => !own.includes(a[0])).reduce((n, a) => n + sumOf(a[2], counts), 0); };
+  const allCount = counts => areasFor().reduce((n, a) => n + sumOf(a[2], counts), 0);
+  const initials = () => me.name.split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
+
+  /* Suche über alles: Seiten sofort, Personen, Tickets und Aufträge nach kurzer Pause – jeweils nur mit Recht */
+  const WORDS = { '#/switches': 'ein aus einschalten ausschalten bereiche community marktplatz werbung webseiten nähe', '#/areas': 'stadt plz ort gebiet pausieren freischalten', '#/konto': 'passwort fingerabdruck zwei-faktor abmelden profil', '#/stats': 'umsatz hintergrundaufgaben storno', '#/verify': 'ausweis selfie identität gewerbe', '#/market': 'inserate gemeldet streitfälle käufe', '#/market/shops': 'abo geschäft', '#/market/groups': 'gruppen beiträge', '#/claims': 'erstattung', '#/audit': 'protokoll verlauf', '#/campaigns': 'kampagne flyer', '#/zahlen': 'übersicht kennzahlen' };
+  function searchBox() {
+    const out = el('div', { class: 'panel search-out', hidden: true, 'aria-label': 'Suchergebnisse', role: 'region' });
+    let run = 0, timer;
+    const row = (href, title, hint, ic) => el('a', { class: 'hit-row', href, onclick: () => { out.hidden = true; input.value = ''; setMenu(false); } }, icon(ic), el('span', { class: 'lbl' }, title, hint ? el('span', { class: 'muted small' }, hint) : null));
+    const group = (title, rows) => rows.length ? [el('div', { class: 'hit-t' }, title), rows] : [];
+    const search = async () => {
+      const q = input.value.trim().toLowerCase(), my = ++run; clearTimeout(timer);
+      if (!q) { out.hidden = true; return; }
+      const pages = areasFor().flatMap(a => a[2].map(p => [...p, a[0]])).filter(([h, l, , , area]) => `${l} ${area} ${WORDS[h] || ''}`.toLowerCase().includes(q)).slice(0, 6).map(([h, l, , ic, area]) => row(h, l, area === l ? '' : area, ic));
+      const show = (more, done) => { out.replaceChildren(...[group('Seiten', pages), more, !done ? el('p', { class: 'muted small' }, 'Suche läuft …') : !pages.length && !more.length ? el('p', { class: 'muted small' }, 'Nichts gefunden.') : null].flat(Infinity).filter(Boolean)); out.hidden = false; };
+      if (q.length < 2) return show([], true);
+      show([], false);
+      timer = setTimeout(async () => {
+        const e = encodeURIComponent(q), none = () => [];
+        const [u, t, o] = await Promise.all([can('users.read') ? api('GET', '/staff/users?q=' + e).catch(none) : [], can('tickets.read') ? api('GET', '/staff/tickets?status=all&q=' + e).catch(none) : [], can('orders.read') ? api('GET', '/staff/orders?status=all').catch(none) : []]);
+        if (my !== run) return;
+        show([group('Personen', u.slice(0, 5).map(x => row('#/users/' + x.id, x.name, `${roleName(x)} · ${x.email}`, 'person'))),
+          group('Aufträge', o.filter(x => `${x.title} ${x.id} ${x.customer.name} ${x.driver ? x.driver.name : ''}`.toLowerCase().includes(q)).slice(0, 5).map(x => row('#/orders/' + x.id, x.title, `${x.statusLabel} · ${x.customer.name}`, 'box'))),
+          group('Tickets', t.slice(0, 5).map(x => row('#/tickets/' + x.id, x.type, `${x.id} · ${x.user.name}`, 'ticket')))].flat(Infinity), true);
+      }, 250);
+    };
+    const input = el('input', { type: 'search', placeholder: 'Suche in BringMove …', 'aria-label': 'Suche in der Konsole', autocomplete: 'off', oninput: search, onfocus: search, onkeydown: e => {
+      if (e.key === 'Escape') { out.hidden = true; e.stopPropagation(); }
+      if (e.key === 'Enter') { const a = out.querySelector('a'); if (a && !out.hidden) a.click(); }
+    } });
+    return el('div', { class: 'search' }, icon('search'), input, out);
+  }
+  /* Glocke: alles, was gerade wartet, aus den Menü-Zahlen */
+  const WAITS = { '#/chats': 'Chats warten auf Antwort', '#/tickets': 'Offene Tickets', '#/verify': 'Prüfungen warten', '#/market': 'Inserate, Meldungen und Streitfälle', '#/market/orders': 'Gemeldete Aufträge', '#/market/users': 'Gemeldete Nutzer', '#/market/business': 'Händler in Prüfung', '#/market/groups': 'Community: Meldungen und Anfragen', '#/payouts': 'Auszahlungen beantragt' };
+  function bellBox(counts) {
+    const n = allCount(counts), out = el('div', { class: 'panel bell-out', hidden: true, role: 'region', 'aria-label': 'Offene Punkte' });
+    const btn = el('button', { class: 'bell', 'aria-label': 'Offene Punkte', 'aria-expanded': 'false', onclick: () => {
+      const open = areasFor().flatMap(a => a[2]).filter(([h]) => (lastCounts || {})[h] > 0);
+      out.replaceChildren(el('div', { class: 'hit-t' }, 'Wartet auf dich'), ...(open.length ? open.map(([h, l, , ic]) => el('a', { class: 'hit-row', href: h, onclick: () => { out.hidden = true; } }, icon(ic), el('span', { class: 'lbl' }, WAITS[h] || l), badge(lastCounts[h]))) : [el('p', { class: 'muted small' }, 'Gerade ist nichts offen.')]));
+      out.hidden = !out.hidden; btn.setAttribute('aria-expanded', String(!out.hidden));
+    } }, icon('bell'), n ? badge(n) : null);
+    return el('div', { class: 'bell-box' }, btn, out);
+  }
+  document.addEventListener('click', e => { document.querySelectorAll('.panel').forEach(p => { if (!p.parentNode.contains(e.target)) { p.hidden = true; p.parentNode.querySelector('.bell')?.setAttribute('aria-expanded', 'false'); } }); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.bell-out').forEach(p => { p.hidden = true; }); });
+  phone.addEventListener('change', () => { if (me) render(); });
+
   function shell(content, counts) {
-    const route = location.hash.slice(2).split('/'), cur = '#/' + (route[0] || '');
-    const link = ([href, label, , ic], extra) => el('a', { href, class: cur === href ? 'active' : null, 'aria-current': cur === href ? 'page' : null, onclick: () => setMenu(false) }, icon(ic), el('span', { class: 'lbl' }, label), extra);
+    const route = location.hash.slice(2).split('/'), cur = here(), areas = areasFor(), area = areas.find(a => a[2].some(p => p[0] === cur)), start = cur === '#/cockpit' || cur === '#/';
+    const on = yes => ({ class: yes ? 'active' : null, 'aria-current': yes ? 'page' : null, onclick: () => setMenu(false) });
+    const num = n => n ? badge(n) : null;
     const side = el('nav', { class: 'side' + (menuOpen ? ' open' : ''), 'aria-label': 'Hauptnavigation' },
       el('div', { class: 'brand' }, el('img', { src: 'logo-white.png', width: 152, height: 32, alt: 'BringMove' }), el('small', {}, 'Support-Konsole')),
-      NAV.map(([title, items]) => { const l = items.filter(([, , p]) => !p || can(p)); return l.length ? el('div', { class: 'grp' }, el('div', { class: 'grp-t' }, title), el('div', { class: 'grp-l' }, l.map(x => link(x, counts && counts[x[0]] ? badge(counts[x[0]]) : null)))) : null; }),
-      el('div', { class: 'who' }, el('div', { class: 'who-n' }, me.name), el('div', { class: 'small' }, me.roleLabel), me.id ? el('a', { href: '#/konto', class: 'small', style: 'display:block;margin:6px 0', onclick: () => setMenu(false) }, 'Mein Zugang') : null, el('button', { onclick: () => { setMenu(false); logout(); } }, 'Abmelden')));
+      phone.matches ? searchBox() : null,
+      el('div', { class: 'areas' }, areas.map(a => el('a', { href: a[2][0][0], 'data-area': a[0], ...on(a === area) }, icon(a[1]), el('span', { class: 'lbl' }, a[0]), num(sumOf(a[2], counts))))),
+      areas.map(a => el('div', { class: 'grp' }, el('div', { class: 'grp-t' }, a[0]), el('div', { class: 'grp-l' }, a[2].map(p => el('a', { href: p[0], ...on(p[0] === cur) }, icon(p[3]), el('span', { class: 'lbl' }, p[1]), num((counts || {})[p[0]])))))),
+      el('div', { class: 'who' }, el('div', { class: 'who-n' }, me.name), el('div', { class: 'small' }, me.roleLabel), el('button', { onclick: () => { setMenu(false); logout(); } }, 'Abmelden')));
+    const avatar = el(me.id ? 'a' : 'span', { class: 'avatar', ...(me.id ? { href: '#/konto', 'aria-label': 'Mein Zugang' } : {}) }, initials());
+    const head = el('header', { class: 'head' + (start ? ' start' : '') }, el('img', { class: 'head-logo', src: 'logo-white.png', width: 152, height: 32, alt: 'BringMove' }), phone.matches ? null : searchBox(), bellBox(counts), avatar);
     const list = [content].flat(Infinity).filter(x => x != null && x !== false);
     // Detailseiten beginnen mit „← Alle …“: auf dem Handy sitzt dieser Weg oben links in der Kopfzeile
     const first = list[0] instanceof HTMLAnchorElement && list[0].textContent.startsWith('←') ? list[0] : null;
@@ -306,14 +388,16 @@
     const top = el('div', { class: 'top-bar' }, back ? el('a', { class: 'top-back', href: back[0], 'aria-label': 'Zurück: ' + back[1] }, icon('left'), back[1]) : el('span'),
       el('div', { class: 'top-title', 'aria-hidden': 'true' }, title ? [...title.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim() : ''),
       el('button', { class: 'top-reload', 'aria-label': 'Neu laden', onclick: () => render() }, icon('reload')));
+    const sub = area && area[2].length > 1 ? el('nav', { class: 'sub' + (back ? ' deep' : ''), 'aria-label': 'Unterbereiche' }, area[2].map(p => el('a', { href: p[0], ...on(p[0] === cur) }, p[1], num((counts || {})[p[0]])))) : null;
     const own = tabsFor(), more = moreCount(counts);
-    const bar = el('nav', { class: 'tab-bar', 'aria-label': 'Schnellleiste' }, own.map(x => link(x, counts && counts[x[0]] ? badge(counts[x[0]]) : null)),
-      el('button', { class: 'tab-more' + (own.some(x => x[0] === cur) ? '' : ' active'), 'aria-label': 'Mehr, Menü öffnen', 'aria-expanded': String(menuOpen), onclick: () => setMenu(!menuOpen) }, icon('more'), el('span', { class: 'lbl' }, 'Mehr'), more ? badge(more) : null));
+    const bar = el('nav', { class: 'tab-bar', 'aria-label': 'Schnellleiste' }, own.map(a => el('a', { href: a[2][0][0], 'data-area': a[0], ...on(a[0] === (area || [])[0]) }, icon(a[1]), el('span', { class: 'lbl' }, a[0]), num(sumOf(a[2], counts)))),
+      el('button', { class: 'tab-more' + (own.some(a => a[0] === (area || [])[0]) ? '' : ' active'), 'aria-label': 'Mehr, Menü öffnen', 'aria-expanded': String(menuOpen), onclick: () => setMenu(!menuOpen) }, icon('more'), el('span', { class: 'lbl' }, 'Mehr'), more ? badge(more) : null));
     const scrolled = document.querySelector('nav.side')?.scrollTop ?? 0; // das Cockpit lädt sich selbst neu, auch bei offenem „Mehr“
-    $app.replaceChildren(el('div', { class: 'shell' }, side, el('main', {}, top, list), bar));
+    $app.replaceChildren(el('div', { class: 'shell' + (start ? ' is-start' : '') }, side, el('main', {}, head, start && phone.matches ? null : top, sub, list), bar));
     side.scrollTop = scrolled;
     document.documentElement.classList.toggle('menu-open', menuOpen);
     labelTables($app); showOn($app); onScroll();
+    const chosen = $app.querySelector('.sub .active'); if (chosen) chosen.parentNode.scrollLeft = chosen.offsetLeft - (chosen.parentNode.clientWidth - chosen.offsetWidth) / 2;
   }
   /** Tabellen werden auf dem Handy zu Listen: jede Zelle kennt dafür ihre Spaltenüberschrift */
   function labelTables(root) {
@@ -338,13 +422,15 @@
   window.addEventListener('keydown', e => { if (e.key === 'Escape' && menuOpen) { setMenu(false); document.querySelector('.tab-more')?.focus(); } });
   let lastCounts = null;
   /** Zahlen an den Menüpunkten aus der Übersicht */
-  const countsFrom = o => ({ '#/tickets': o.tickets.open, '#/chats': o.chats.unanswered, '#/verify': o.drivers.pending + o.identity.pending + o.selfies.pending, ...(o.market ? { '#/market': o.market.review + o.market.reports + (o.market.disputes || 0) + (o.market.userReports || 0) + (o.market.orderReports || 0) + (o.market.groups || 0) + (o.market.businesses || 0) } : {}) });
+  const countsFrom = o => ({ '#/tickets': o.tickets.open, '#/chats': o.chats.unanswered, '#/verify': o.drivers.pending + o.identity.pending + o.selfies.pending, ...(o.payouts ? { '#/payouts': o.payouts.requested } : {}),
+    ...(o.market ? { '#/market': o.market.review + o.market.reports + (o.market.disputes || 0), '#/market/users': o.market.userReports || 0, '#/market/orders': o.market.orderReports || 0, '#/market/groups': o.market.groups || 0, '#/market/business': o.market.businesses || 0 } : {}) });
   /** Menü-Zahlen im Hintergrund aktualisieren (bei jedem Seitenwechsel und jede Minute) – ohne die Seite neu zu zeichnen */
   async function refreshCounts() {
     if (!token || !me || !can('tickets.read')) return;
     try { lastCounts = countsFrom(await api('GET', '/staff/overview')); } catch { return; }
-    document.querySelectorAll('nav.side a[href], .tab-bar a[href], .tab-more').forEach(a => {
-      const n = a.classList.contains('tab-more') ? moreCount(lastCounts) : lastCounts[a.getAttribute('href')];
+    const areas = areasFor();
+    document.querySelectorAll('nav.side a[href], .tab-bar a[href], .sub a[href], .tab-more, .bell').forEach(a => {
+      const n = a.classList.contains('tab-more') ? moreCount(lastCounts) : a.classList.contains('bell') ? allCount(lastCounts) : a.dataset.area ? sumOf((areas.find(x => x[0] === a.dataset.area) || [, , []])[2], lastCounts) : lastCounts[a.getAttribute('href')];
       let b = a.querySelector('.badge-n');
       if (!n) { if (b) b.remove(); return; }
       if (!b) { b = el('span', { class: 'badge-n' }); a.append(b); }
@@ -354,12 +440,17 @@
   setInterval(refreshCounts, 60_000);
 
   /* ---------- Ansichten ---------- */
+  /** Ein- und Ausschalter; die Beschriftung sagt, was beim Tippen passiert */
+  const toggle = (on, label, onclick) => el('button', { class: 'switch' + (on ? ' on' : ''), 'aria-label': label, title: label, onclick }, el('i'));
+  const flip = s => { if (!confirm(`„${s.label}“ ${s.on ? 'ausschalten' : 'einschalten'}?\n\n${s.on ? s.offText : s.onText}`)) return; act(() => api('POST', `/staff/switches/${s.key}`, { on: !s.on }), `${s.label}: ${s.on ? 'ausgeschaltet' : 'eingeschaltet'}`); };
   const views = {
-    async ''() {
+    // Start: Cockpit, ohne Statistik-Recht die kurze Übersicht
+    ''() { return can('stats.read') ? views.cockpit() : views.zahlen(); },
+    async zahlen() {
       const o = await api('GET', '/staff/overview');
       lastCounts = countsFrom(o);
       const tile = (n, l, href, warn) => el('a', { class: 'tile' + (warn && n ? ' warn' : ''), href }, el('div', { class: 'n' }, n), el('div', { class: 'l' }, l));
-      return [el('h1', {}, `Hallo ${me.name.split(' ')[0]}`),
+      return [el('h1', {}, can('stats.read') ? 'Alle Zahlen' : `Hallo ${me.name.split(' ')[0]}`),
         el('h3', {}, 'Support'),
         el('div', { class: 'grid' }, tile(o.tickets.open, 'Offene Tickets', '#/tickets'), tile(o.tickets.new, 'Neu, noch nicht angesehen', '#/tickets', true), tile(o.tickets.answered, 'Kunde hat geantwortet', '#/tickets', true),
           tile(o.tickets.urgent, 'Hoch / dringend', '#/tickets', true), tile(o.tickets.unassigned, 'Ohne Bearbeiter', '#/tickets'), tile(o.tickets.mine, 'Mir zugewiesen', '#/tickets'), tile(o.chats.unanswered, 'Chats warten auf Antwort', '#/chats', true)),
@@ -372,49 +463,67 @@
         el('p', { class: 'muted small' }, `${o.users.customers} Kunden · ${o.users.drivers} Kuriere registriert`)];
     },
 
-    /** Cockpit fürs Handy (Inhaber/Administration): Kennzahlen, Live-Lage, Aufgaben, Gebiete, Ereignisse – lädt alle 30 s neu */
+    /** Cockpit (Inhaber/Administration) am Computer und auf dem Handy: Kennzahlen, was wartet, Verlauf, Aufträge, Community, Schalter, Gebiete. Lädt alle 30 s neu */
     async cockpit() {
-      const c = await api('GET', '/staff/cockpit');
+      const days = views.cockpit.days || 30, sys = can('system.manage'), none = () => null;
+      const [c, a, orders, switches] = await Promise.all([api('GET', '/staff/cockpit'), api('GET', '/staff/activity?days=' + days), can('orders.read') ? api('GET', '/staff/orders?status=all').catch(none) : null, sys ? api('GET', '/staff/switches').catch(none) : null, can('tickets.read') ? api('GET', '/staff/overview').then(o => { lastCounts = countsFrom(o); }).catch(none) : null]);
       clearTimeout(views.cockpit.timer);
-      views.cockpit.timer = setTimeout(() => { if (location.hash === '#/cockpit' && !document.hidden) render(); }, 30_000);
-      const sys = can('system.manage');
+      const again = () => { views.cockpit.timer = setTimeout(() => {
+        if (here() !== '#/cockpit' || document.hidden) return;
+        // nicht neu zeichnen, während jemand sucht oder die offenen Punkte liest
+        if (document.querySelector('.panel:not([hidden])') || document.activeElement?.closest('.search')) again(); else render();
+      }, 30_000); };
+      again();
       const ago = ts => { const m = Math.round((c.at - ts) / 60000); return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} Min.` : m < 1440 ? `vor ${Math.round(m / 60)} Std.` : fmt(ts); };
-      const big = (n, l, href) => el('a', { class: 'tile big', href }, el('div', { class: 'n' }, n), el('div', { class: 'l' }, l));
+      const de = v => v == null ? '–' : String(v).replace('.', ',');
+      const card = (cls, ic, color, title, more, ...kids) => el('section', { class: 'card glass ' + cls }, el('div', { class: 'card-h' }, solid(ic, color), el('h2', {}, title), more ? (Array.isArray(more) ? el('a', { href: more[0], class: 'all' }, more[1], icon('right')) : more) : null), kids);
+      const delta = v => v ? el('span', { class: 'delta' + (v < 0 ? ' down' : ''), title: 'Veränderung in 7 Tagen' }, `${v > 0 ? '↗ +' : '↘ −'}${de(Math.abs(v))}`) : null;
+      const key = (ic, color, v, label, d, href) => el('a', { class: 'glass key', href }, solid(ic, color), el('span', { class: 'n' }, v), el('span', { class: 'l' }, label), delta(d));
+      const quick = (ic, color, title, text, href, n) => el('a', { class: 'glass-in quick-t', href }, solid(ic, color), el('strong', {}, title), el('span', { class: 'small muted' }, text), n ? badge(n) : null);
       const kpi = (label, todayV, weekV) => el('div', { class: 'kpi' }, el('div', { class: 'l' }, label), el('div', { class: 'n' }, todayV), el('div', { class: 'w' }, `7 Tage: ${weekV}`));
-      const T = c.today, W = c.week;
+      const T = c.today, W = c.week, L = c.live, counts = lastCounts || {}, G = a.community;
+      const RANK = { confirmed: 0, at_pickup: 0, in_transit: 0, at_dropoff: 0, open: 1 }, COLOR = { open: 'blue', delivered: 'green', confirmed: 'orange', at_pickup: 'orange', in_transit: 'orange', at_dropoff: 'orange' };
+      const recent = (orders || []).slice().sort((x, y) => (RANK[x.status] ?? 2) - (RANK[y.status] ?? 2) || y.createdAt - x.createdAt).slice(0, 4);
+      const feed = e => el('a', { class: 'feed', href: e.href }, el('span', { class: 'ico', 'aria-hidden': 'true' }, e.icon), el('span', { class: 'txt' }, e.text), el('span', { class: 'muted small' }, ago(e.at)));
+      const range = el('select', { 'aria-label': 'Zeitraum', class: 'range', onchange: e => { views.cockpit.days = Number(e.target.value); render(); } }, [7, 30, 90].map(d => el('option', { value: d, selected: d === days }, `Letzte ${d} Tage`)));
       return [
-        el('div', { class: 'row between' }, el('h1', { style: 'margin:0' }, 'Cockpit'),
-          el('button', { class: 'secondary only-wide', onclick: () => render(), 'aria-label': 'Aktualisieren' }, '↻')),
-        el('p', { class: 'muted small' }, `Stand ${new Date(c.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} · aktualisiert sich alle 30 Sekunden`),
-        el('div', { class: 'grid cockpit-live' }, big(c.live.driversOnline, 'Kuriere online', '#/couriers/online'), big(c.live.openRequests, 'Offene Anfragen', '#/orders'),
-          big(c.live.activeRides, 'Gerade unterwegs', '#/orders'), big(c.live.ridesToday, 'Fahrten heute', '#/orders')),
-        el('div', { class: 'card' }, el('h2', {}, 'Heute'),
-          el('div', { class: 'kpis' },
-            kpi('Einnahmen BringMove', euro(T.earningsCents), euro(W.earningsCents)),
-            kpi('Vermittelter Umsatz', euro(T.gmvCents), euro(W.gmvCents)),
-            kpi('Anfragen', T.requests, W.requests), kpi('Zugestellt', T.delivered, W.delivered),
-            kpi('Neue Kunden', T.newCustomers, W.newCustomers), kpi('Neue Kuriere', T.newDrivers, W.newDrivers),
-            kpi('Kaufanfragen Marktplatz', T.purchases, W.purchases), kpi('Neue Inserate', T.newItems, W.newItems)),
-          el('p', { class: 'muted small' }, `Einnahmen = Provision + Servicegebühren zugestellter Aufträge, Marktplatz-Gebühren und Werbung${c.direct ? '. Zurzeit zahlen Kunden direkt an Kuriere, Einnahmen kommen nur aus Laden-Abos' : ' (noch Testzahlungen), dazu bezahlte Laden-Abos'}. Gesamt: ${c.totals.customers} Kunden · ${c.totals.drivers} geprüfte Kuriere · ${c.totals.waitlist} auf der Warteliste.`)),
-        el('div', { class: 'card' }, el('h2', {}, 'Wartet auf dich'),
-          c.todo.length ? c.todo.map(x => el('a', { class: 'todo', href: x.href }, el('span', {}, x.label), x.hint ? el('span', { class: 'muted small' }, 'empfohlen') : el('span', { class: 'badge-n' }, x.n))) : el('p', { class: 'muted' }, 'Alles erledigt. 🎉')),
-        el('div', { class: 'card' }, el('div', { class: 'row between' }, el('h2', { style: 'margin:0' }, 'Servicegebiete'), el('a', { href: '#/areas' }, 'Neue Stadt …')),
-          c.areas.map(a => el('div', { class: 'row between', style: 'padding:8px 0;border-bottom:1px solid var(--line)' },
-            el('div', {}, el('strong', {}, a.name), ' ', a.active ? pill('aktiv', 'green') : pill('pausiert', 'orange'), el('div', { class: 'muted small' }, `${a.zipCount} PLZ`)),
-            sys ? el('button', { class: a.active ? 'danger' : null, 'aria-label': `${a.name} ${a.active ? 'pausieren' : 'freischalten'}`, onclick: () => {
-              if (!confirm(a.active ? `„${a.name}“ pausieren? Keine neuen Aufträge und Inserate mehr, Laufendes bleibt.` : `„${a.name}“ freischalten?`)) return;
-              act(() => api('POST', `/staff/service-areas/${a.id}/active`, { active: !a.active }), a.active ? 'Gebiet pausiert' : 'Gebiet freigeschaltet');
-            } }, a.active ? 'Pausieren' : 'Freischalten') : null))),
-        el('div', { class: 'card' }, el('h2', {}, 'Schnellzugriff'),
-          el('div', { class: 'quick' },
-            [['#/verify', 'Prüfungen', 'drivers.read'], ['#/tickets', 'Tickets', 'tickets.read'], ['#/chats', 'Support-Chat', 'chats.read'], ['#/market', 'Marktplatz', 'market.read'],
-              ['#/orders', 'Aufträge', 'orders.read'], ['#/users', 'Nutzer', 'users.read'], ['#/areas', 'Gebiete & Nachfrage', 'orders.read'], ['#/stats', 'Statistik', 'stats.read'], ['#/campaigns', 'Werbung', 'stats.read'], ['#/switches', 'Schalter', 'system.manage']]
-              .filter(([, , p]) => can(p)).map(([href, label]) => el('a', { class: 'btn-link', href }, label)),
-            sys ? el('button', { class: 'secondary', onclick: () => act(() => api('POST', '/staff/jobs/run', {}), 'Alle Aufgaben ausgeführt') }, 'Hintergrundaufgaben ausführen') : null)),
-        el('div', { class: 'card' }, el('h2', {}, 'Was gerade passiert'),
-          c.feed.length ? c.feed.map(e => el('a', { class: 'feed', href: e.href }, el('span', { class: 'ico', 'aria-hidden': 'true' }, e.icon), el('span', { class: 'txt' }, e.text), el('span', { class: 'muted small' }, ago(e.at))))
-            : el('p', { class: 'muted' }, 'Noch nichts passiert.')),
-        el('p', { class: 'muted small' }, 'Tipp: Im Handy-Browser „Zum Startbildschirm hinzufügen“ – dann öffnet sich das Cockpit wie eine App.')];
+        el('div', { class: 'hello' },
+          el('div', {}, el('h1', { 'data-title': 'Cockpit' }, `Hallo ${me.name.split(' ')[0]} 👋`), el('p', {}, 'Schön, dass du wieder da bist!')),
+          el('div', { class: 'glass clock' }, icon('cal'), el('div', {}, el('div', { class: 'clock-d' }, clockDay()), el('div', { class: 'clock-t' }, clockTime())))),
+        el('div', { class: 'keys' },
+          key('box', 'blue', a.activeOrders.n, 'Aktive Aufträge', 0, '#/orders'), key('people', 'blue', a.people.n, 'Mitglieder', a.people.week, '#/users'),
+          key('star', 'gold', de(a.rating.avg), a.rating.n === 1 ? '1 Bewertung' : `${a.rating.n} Bewertungen`, a.rating.avg != null && a.rating.before != null ? Math.round((a.rating.avg - a.rating.before) * 10) / 10 : 0, '#/reviews'), key('truck', 'blue', a.delivered.n, 'Transporte zugestellt', a.delivered.week, '#/orders')),
+        el('div', { class: 'board' },
+          card('s-todo', 'bolt', 'gold', 'Wartet auf dich', null,
+            c.todo.length ? c.todo.map(x => el('a', { class: 'todo', href: x.href }, el('span', {}, x.label), x.hint ? el('span', { class: 'muted small' }, 'empfohlen') : badge(x.n))) : el('p', { class: 'muted' }, 'Alles erledigt. 🎉')),
+          card('s-chart', 'bars', 'blue', 'Aktivität', range, lineChart(a.series, [['orders', 'Neue Aufträge', 'c1'], ['community', 'Beiträge in der Community', 'c2']])),
+          card('s-quick', 'bolt', 'gold', 'Schnellaktionen', null, el('div', { class: 'quick-g' }, [
+            can('drivers.read') ? quick('shield', 'blue', 'Prüfungen', 'Personen freigeben', '#/verify', counts['#/verify']) : null, can('chats.read') ? quick('chat', 'blue', 'Chats', 'Kunden helfen', '#/chats', counts['#/chats']) : null,
+            can('market.read') ? quick('bag', 'blue', 'Marktplatz', 'Inserate prüfen', '#/market/review', counts['#/market']) : null, quick('mic', 'gold', 'Jarvis', 'Fragen und steuern', 'jarvis.html')])),
+          orders ? card('s-orders', 'box', 'blue', 'Aktuelle Aufträge', ['#/orders', 'Alle anzeigen'], recent.length ? recent.map(o => el('a', { class: 'line', href: '#/orders/' + o.id }, el('span', { class: 'glass-in thumb' }, solid('box', 'blue')),
+            el('span', { class: 'txt' }, el('strong', {}, o.title), el('span', { class: 'small muted' }, `${o.from} → ${o.to}`)), pill(o.statusLabel, COLOR[o.status]), el('span', { class: 'price' }, o.priceCents == null ? '' : euro(o.priceCents)), icon('right'))) : el('p', { class: 'muted' }, 'Noch keine Aufträge.')) : null,
+          card('s-live', 'clock', 'blue', 'Gerade jetzt', null, el('div', { class: 'four' }, [[L.driversOnline, 'Kuriere online', '#/couriers/online'], [L.openRequests, 'Offene Anfragen', '#/orders'], [L.activeRides, 'Unterwegs', '#/orders'], [L.ridesToday, 'Fahrten heute', '#/orders']].map(([n, l, h]) => el('a', { class: 'glass-in num', href: h }, el('span', { class: 'n' }, n), el('span', { class: 'l' }, l))))),
+          card('s-map', 'pin', 'blue', 'Servicegebiete', ['#/areas', 'Neue Stadt'],
+            el('div', { class: 'map' }, el('span', { class: 'map-pin' }, 'Darmstadt'), el('span', { class: 'map-src' }, '© OpenStreetMap-Mitwirkende')),
+            c.areas.map(x => el('div', { class: 'set' }, el('div', {}, el('strong', {}, x.name), el('div', { class: 'muted small' }, `${x.active ? 'aktiv' : 'pausiert'} · ${x.zipCount} PLZ`)),
+              sys ? toggle(x.active, `${x.name} ${x.active ? 'pausieren' : 'freischalten'}`, () => {
+                if (!confirm(x.active ? `„${x.name}“ pausieren? Keine neuen Aufträge und Inserate mehr, Laufendes bleibt.` : `„${x.name}“ freischalten?`)) return;
+                act(() => api('POST', `/staff/service-areas/${x.id}/active`, { active: !x.active }), x.active ? 'Gebiet pausiert' : 'Gebiet freigeschaltet');
+              }) : null))),
+          switches ? card('s-switch', 'toggle', 'blue', 'Ein und aus', ['#/switches', 'Erklärung'], switches.map(x => el('div', { class: 'set' }, el('div', {}, el('strong', {}, x.label), el('div', { class: 'muted small' }, x.locked ? 'auf dem Server fest aus' : x.on ? 'eingeschaltet' : 'ausgeschaltet')),
+            x.locked ? null : toggle(x.on, `${x.label} ${x.on ? 'ausschalten' : 'einschalten'}`, () => flip(x))))) : null,
+          card('s-com', 'people', 'blue', 'Community', can('market.read') ? ['#/market/groups', 'Alle anzeigen'] : null,
+            el('div', { class: 'three' }, [[G.members, 'in Gruppen'], [G.groups, 'Gruppen'], [G.postsWeek, 'Beiträge, 7 Tage']].map(([n, l]) => el('div', { class: 'glass-in num' }, el('span', { class: 'n' }, n), el('span', { class: 'l' }, l)))),
+            G.on ? null : el('p', { class: 'small muted' }, 'Die Community ist gerade ausgeschaltet.'),
+            G.latest ? el('div', { class: 'glass-in latest' }, solid('chat', 'blue'), el('div', {}, el('strong', {}, 'Neuester Beitrag'), el('div', { class: 'small' }, G.latest.text), el('div', { class: 'small muted' }, `${G.latest.group} · ${ago(G.latest.at)}`))) : el('p', { class: 'small muted' }, 'Noch keine Beiträge.')),
+          card('s-today', 'euro', 'gold', 'Heute', can('payouts.manage') ? ['#/stats', 'Statistik'] : null,
+            el('div', { class: 'kpis' }, kpi('Einnahmen BringMove', euro(T.earningsCents), euro(W.earningsCents)), kpi('Vermittelter Umsatz', euro(T.gmvCents), euro(W.gmvCents)),
+              kpi('Anfragen', T.requests, W.requests), kpi('Zugestellt', T.delivered, W.delivered), kpi('Neue Kunden', T.newCustomers, W.newCustomers), kpi('Neue Kuriere', T.newDrivers, W.newDrivers),
+              kpi('Kaufanfragen Marktplatz', T.purchases, W.purchases), kpi('Neue Inserate', T.newItems, W.newItems)),
+            el('details', {}, el('summary', { class: 'small' }, 'Woraus bestehen die Einnahmen?'), el('p', { class: 'muted small' }, `Einnahmen = Provision + Servicegebühren zugestellter Aufträge, Marktplatz-Gebühren und Werbung${c.direct ? '. Zurzeit zahlen Kunden direkt an Kuriere, Einnahmen kommen nur aus Laden-Abos' : ' (noch Testzahlungen), dazu bezahlte Laden-Abos'}. Gesamt: ${c.totals.customers} Kunden · ${c.totals.drivers} geprüfte Kuriere · ${c.totals.waitlist} auf der Warteliste.`))),
+          card('s-feed', 'list', 'blue', 'Was gerade passiert', null,
+            c.feed.length ? [c.feed.slice(0, 6).map(feed), c.feed.length > 6 ? el('details', {}, el('summary', { class: 'small' }, 'Mehr anzeigen'), c.feed.slice(6).map(feed)) : null] : el('p', { class: 'muted' }, 'Noch nichts passiert.'))),
+        el('p', { class: 'muted small foot' }, `Stand ${clockTime(c.at)}, aktualisiert sich alle 30 Sekunden. Pfeile zeigen, was in den letzten 7 Tagen dazugekommen ist.`)];
     },
 
     /** Bereiche ein- und ausschalten, nur Inhaber (switches.ts) */
@@ -424,10 +533,7 @@
       return [el('h1', {}, 'Schalter'), el('p', { class: 'muted' }, 'Hier schaltest du ganze Bereiche ein oder aus. Es wirkt sofort und löscht nichts.'),
         items.map(s => el('div', { class: 'card' },
           el('div', { class: 'row between' }, el('div', {}, el('h2', { style: 'margin:0 0 4px' }, s.label), s.on ? pill('eingeschaltet', 'green') : pill('ausgeschaltet', 'orange')),
-            s.locked ? null : el('button', { class: s.on ? 'danger' : null, onclick: () => {
-              if (!confirm(`„${s.label}“ ${s.on ? 'ausschalten' : 'einschalten'}?\n\n${s.on ? s.offText : s.onText}`)) return;
-              act(() => api('POST', `/staff/switches/${s.key}`, { on: !s.on }), `${s.label}: ${s.on ? 'ausgeschaltet' : 'eingeschaltet'}`);
-            }, 'aria-label': `${s.label} ${s.on ? 'ausschalten' : 'einschalten'}` }, s.on ? 'Ausschalten' : 'Einschalten')),
+            s.locked ? null : toggle(s.on, `${s.label} ${s.on ? 'ausschalten' : 'einschalten'}`, () => flip(s))),
           el('p', {}, s.text),
           el('p', { class: 'muted small' }, s.locked ? 'Auf dem Server fest ausgeschaltet, hier nicht änderbar.' : s.changedAt ? `Zuletzt geändert: ${fmt(s.changedAt)}, ${s.changedBy}` : `Noch nie hier geändert. Es gilt der Wert vom Server: ${s.server ? 'ein' : 'aus'}.`))),
         el('p', { class: 'muted small' }, 'Wer die App gerade offen hat, sieht die Änderung nach dem Neuladen, spätestens nach einer Stunde.')];
@@ -623,7 +729,7 @@
 
     /** Reiter steht in der Adresse (#/market/business), damit Kacheln direkt dorthin führen; ohne Angabe der zuletzt offene */
     async market(arg) {
-      if (MARKET_TABS.includes(arg)) views.market.st = arg;
+      if (MARKET_TABS.includes(arg)) views.market.st = arg; else if (!MARKET_OWN.includes(views.market.st)) views.market.st = 'review';
       const st = views.market.st || 'review';
       if (st === 'disputes' || st === 'purchases') return marketPurchases(st);
       if (st === 'users') return marketUserReports();
@@ -1156,6 +1262,34 @@
     return card;
   }
 
+  const clockDay = () => new Date().toLocaleDateString('de-DE', phone.matches ? { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' } : { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const clockTime = ts => new Date(ts || Date.now()).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  setInterval(() => { const t = document.querySelector('.clock-t'); if (t) { t.textContent = clockTime(); document.querySelector('.clock-d').textContent = clockDay(); } }, 5000);
+
+  /** Liniendiagramm mit gemeinsamer Achse: defs = [Schlüssel, Name, Farbklasse]. Fadenkreuz mit Maus, Finger oder Pfeiltasten, Tabelle als Alternative */
+  function lineChart(series, defs) {
+    const W = phone.matches ? 360 : innerWidth <= 1240 ? 440 : 680, H = phone.matches ? 190 : 210, pad = { l: 30, r: 10, t: 10, b: 24 }, n = series.length;
+    const peak = Math.max(1, ...series.flatMap(d => defs.map(([k]) => d[k]))), step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000, 2000, 5000].find(x => peak / x <= 4) || Math.ceil(peak / 4), top = Math.ceil(peak / step) * step;
+    const ns = 'http://www.w3.org/2000/svg', svg = (tag, attrs, ...kids) => { const e = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); e.append(...kids); return e; };
+    const x = i => pad.l + (W - pad.l - pad.r) * (n < 2 ? 0 : i / (n - 1)), y = v => pad.t + (H - pad.t - pad.b) * (1 - v / top), day = d => `${Number(d.date.slice(8, 10))}.${Number(d.date.slice(5, 7))}.`;
+    const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart lines', role: 'img', tabindex: 0, 'aria-label': `${defs.map(d => d[1]).join(' und ')}, letzte ${n} Tage` });
+    for (let v = 0; v <= top; v += step) root.append(svg('line', { x1: pad.l, x2: W - pad.r, y1: y(v), y2: y(v), class: 'grid-line' }), svg('text', { x: pad.l - 8, y: y(v) + 4, 'text-anchor': 'end', class: 'axis' }, String(v)));
+    const marks = Math.min(n - 1, 4);
+    for (let m = 0; m <= marks; m++) { const i = Math.round(m * (n - 1) / marks); root.append(svg('text', { x: x(i), y: H - 5, 'text-anchor': m === marks ? 'end' : m ? 'middle' : 'start', class: 'axis' }, day(series[i]))); }
+    defs.slice().reverse().forEach(([k, , c]) => root.append(svg('polyline', { points: series.map((d, i) => `${x(i)},${y(d[k])}`).join(' '), class: 'ln ' + c })));
+    const cross = svg('line', { y1: pad.t, y2: H - pad.b, class: 'cross' }), dots = defs.map(([, , c]) => svg('circle', { r: 4, class: 'dot ' + c })), tip = el('div', { class: 'chart-tip', role: 'status' });
+    const hover = svg('g', { class: 'hover' }, cross, ...dots); root.append(hover);
+    let at = n - 1;
+    const show = i => { at = Math.max(0, Math.min(n - 1, i)); const d = series[at]; cross.setAttribute('x1', x(at)); cross.setAttribute('x2', x(at)); defs.forEach(([k], j) => { dots[j].setAttribute('cx', x(at)); dots[j].setAttribute('cy', y(d[k])); });
+      tip.replaceChildren(el('strong', {}, day(d)), ...defs.map(([k, l, c]) => el('div', {}, el('i', { class: 'key-dot ' + c }), `${l}: ${d[k]}`))); tip.style.left = `${Math.min(78, Math.max(22, x(at) / W * 100))}%`; hover.classList.add('show'); tip.classList.add('show'); };
+    const hide = () => { hover.classList.remove('show'); tip.classList.remove('show'); };
+    root.addEventListener('pointermove', e => { const r = root.getBoundingClientRect(); show(Math.round(((e.clientX - r.left) / r.width * W - pad.l) / (W - pad.l - pad.r) * (n - 1))); });
+    root.addEventListener('pointerleave', hide); root.addEventListener('blur', hide); root.addEventListener('focus', () => { if (root.matches(':focus-visible')) show(at); });
+    root.addEventListener('keydown', e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); show(at + (e.key === 'ArrowLeft' ? -1 : 1)); } });
+    return el('div', {}, el('div', { class: 'legend' }, defs.map(([k, l, c]) => el('span', {}, el('i', { class: 'key-dot ' + c }), l, el('b', {}, series.reduce((q, d) => q + d[k], 0))))), el('div', { class: 'chart-wrap' }, root, tip),
+      el('details', {}, el('summary', { class: 'small' }, 'Als Tabelle anzeigen'), el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Tag', ...defs.map(d => d[1])].map(h => el('th', {}, h)))), el('tbody', {}, series.slice().reverse().map(d => el('tr', {}, el('td', {}, day(d)), defs.map(([k]) => el('td', {}, d[k])))))))));
+  }
+
   /** Einfaches Säulendiagramm (eine Reihe): Titel benennt die Reihe, Hover-Tooltip je Säule, Tabelle als Alternative */
   function barChart(title, series, key, label) {
     const W = 720, H = 180, pad = { l: 28, r: 8, t: 10, b: 22 };
@@ -1186,11 +1320,13 @@
 
   /** Neues Selfie neben Ausweis-Vorderseite (und dem vorherigen Selfie), mit Anmeldung geladen */
   const MARKET_TABS = ['review', 'reported', 'active', 'removed', 'all', 'disputes', 'purchases', 'users', 'orders', 'business', 'shops', 'sites', 'ads', 'groups', 'promotions'];
-  /** Reiter der Marktplatz-Ansicht (Inserate, Käufe/Streitfälle, gemeldete Nutzer) */
+  /** Reiter im Bereich Marktplatz. Läden, Webseiten, Anzeigen, Händler, Community und Meldungen zu Personen und Aufträgen stehen in eigenen Bereichen (AREAS), behalten aber ihre Adressen */
+  const MARKET_OWN = ['review', 'reported', 'active', 'removed', 'all', 'disputes', 'purchases', 'promotions'];
   function marketTabs(st) {
+    if (!MARKET_OWN.includes(st)) return null;
     const tab = (val, label) => el('button', { class: st === val ? 'on' : null, 'aria-pressed': String(st === val), onclick: () => { if (location.hash === '#/market/' + val) render(); else location.hash = '#/market/' + val; } }, label);
     return el('div', { class: 'tabs' }, tab('review', 'In Prüfung'), tab('reported', 'Gemeldet'), tab('active', 'Aktiv'), tab('removed', 'Entfernt'), tab('all', 'Alle'),
-      el('span', { style: 'width:12px' }), tab('disputes', 'Streitfälle'), tab('purchases', 'Laufende Käufe'), tab('users', 'Gemeldete Nutzer'), tab('orders', 'Gemeldete Aufträge'), tab('business', 'Händler'), tab('shops', 'Läden'), tab('sites', 'Webseiten'), tab('ads', 'Anzeigen'), tab('groups', 'Gruppen'), tab('promotions', 'Werbung'));
+      el('span', { style: 'width:12px' }), tab('disputes', 'Streitfälle'), tab('purchases', 'Laufende Käufe'), tab('promotions', 'Werbung'));
   }
   const PST = { requested: ['angefragt', 'blue'], accepted: ['reserviert', 'orange'], paid: ['bezahlt', 'blue'], disputed: ['Problem gemeldet', 'red'], completed: ['abgeschlossen', 'green'], declined: ['abgelehnt', ''], cancelled: ['storniert', ''] };
   async function marketPurchases(st) {
@@ -1242,7 +1378,7 @@
   async function marketUserReports() {
     const list = await api('GET', '/staff/market/user-reports');
     const mod = can('market.moderate');
-    return [el('h1', {}, 'Marktplatz'), marketTabs('users'),
+    return [el('h1', {}, 'Gemeldete Nutzer'),
       el('p', { class: 'muted small' }, 'Gemeldete Konten. Sperren geht im Nutzerprofil (ab Administration). Danach hier „Maßnahme ergriffen“ – die Melder werden informiert.'),
       list.length ? list.map(x => el('div', { class: 'card' },
         el('div', { class: 'row between' }, el('div', {}, el('h2', { style: 'margin:0' }, can('users.read') ? el('a', { href: '#/users/' + x.user.id }, x.user.name) : x.user.name),
@@ -1259,7 +1395,7 @@
     const list = await api('GET', '/staff/market/order-reports');
     const mod = can('market.moderate');
     const close = (x, body, done) => act(() => api('POST', `/staff/market/order-reports/${encodeURIComponent(x.order.id)}/close`, body), done);
-    return [el('h1', {}, 'Marktplatz'), marketTabs('orders'),
+    return [el('h1', {}, 'Gemeldete Aufträge'),
       el('p', { class: 'muted small' }, 'Gemeldete Transportaufträge. „Auftrag sperren“ beendet ihn vor der Abholung, informiert beide Seiten mit deinem Grund und erstattet die Servicegebühr. Konten sperren geht im Nutzerprofil (ab Administration).'),
       list.length ? list.map(x => el('div', { class: 'card' },
         el('div', { class: 'row between' }, el('div', {}, el('h2', { style: 'margin:0' }, can('orders.read') ? el('a', { href: '#/orders/' + x.order.id }, x.order.title) : x.order.title),
@@ -1289,7 +1425,7 @@
             el('button', { class: 'secondary', onclick: () => ask(x, 'Was soll das Geschäft ändern? (mind. 5 Zeichen, wird angezeigt)', reason => api('POST', `/staff/local/${x.id}/review`, { ok: false, reason })) }, 'Ablehnen')] : null,
           can('market.moderate') ? (x.hiddenReason ? el('button', { class: 'secondary', onclick: () => act(() => api('POST', `/staff/local/${x.id}/visibility`, { hidden: false }), 'Wieder sichtbar') }, 'Wieder einblenden')
             : el('button', { class: 'danger', onclick: () => ask(x, 'Grund (sieht das Geschäft, mind. 5 Zeichen):', reason => api('POST', `/staff/local/${x.id}/visibility`, { hidden: true, reason })) }, 'Ausblenden')) : null)); };
-    return [el('h1', {}, 'Marktplatz'), marketTabs('sites'),
+    return [el('h1', {}, 'Webseiten'),
       el('p', { class: 'muted small' }, 'Kostenlose Webseiten von Geschäften. Prüfe vor der Freigabe, ob es das Geschäft gibt und Name, Adresse und Impressum zusammenpassen. Texte und Bilder können Geschäfte danach ohne neue Prüfung ändern.'),
       waiting.length ? [el('h2', {}, `Wartet auf Prüfung (${waiting.length})`), waiting.map(card)] : null, rest.length ? [el('h2', {}, 'Veröffentlicht'), rest.map(card)] : null, list.length ? null : empty('Noch keine Webseiten eingereicht.')];
   }
@@ -1311,7 +1447,7 @@
         ok && x.status === 'accepted' ? el('button', { onclick: () => { if (confirm(`Sind ${sum(x)} mit dem Verwendungszweck ${x.code} auf dem Konto? Danach läuft die Anzeige 7 Tage, und die Rechnung wird erstellt.`)) act(() => send(x, 'paid'), 'Anzeige läuft, Rechnung ist erstellt'); } }, 'Geld ist da') : null,
         ok && ['accepted', 'running'].includes(x.status) ? el('button', { class: 'danger', onclick: () => why('Grund (sieht das Geschäft, mind. 5 Zeichen). Schon bezahltes Geld überweist du selbst zurück.', reason => send(x, 'stop', { reason })) }, 'Beenden') : null));
     const now = d.ads.filter(x => ['review', 'accepted', 'running'].includes(x.status)), old = d.ads.filter(x => !now.includes(x));
-    return [el('h1', {}, 'Marktplatz'), marketTabs('ads'),
+    return [el('h1', {}, 'Anzeigen'),
       el('p', { class: 'muted small' }, `Preise für 7 Tage: ${d.places.map(p => `${p.name} ${p.sizes.map(s => `${s.name.toLowerCase()} ${s.price == null ? 'offen' : euro(Math.round(s.price * 100))}`).join(', ')}`).join(' · ')}. ${d.live ? 'Geschäfte können bestellen.' : 'Noch ausgeschaltet, der Inhaber schaltet Werbung unter „Schalter“ ein.'}`),
       d.ready ? null : el('div', { class: 'card' }, 'Bestellen geht erst, wenn Bankverbindung und Rechnungsangaben auf Render eingetragen sind (INVOICE_NAME, INVOICE_ADDRESS, INVOICE_IBAN, INVOICE_TAX_ID, INVOICE_VAT).'),
       now.map(card), old.length ? [el('h2', {}, 'Frühere Anzeigen'), old.map(card)] : null, d.ads.length ? null : empty('Noch keine Anzeigen bestellt.')];
@@ -1326,7 +1462,7 @@
     const create = () => { const name = ask('Name der Gruppe (z. B. Griesheim):', '', 3); if (!name) return; const kind = confirm('Ist das eine Hochschule? OK = Hochschule, Abbrechen = Ort') ? 'campus' : 'place';
       const about = ask('Kurze Beschreibung (mind. 10 Zeichen):', kind === 'place' ? `Für alle aus ${name}: zusammen transportieren, beim Umzug helfen, Fahrten teilen.` : 'Für Studierende und Beschäftigte. Keine offizielle Gruppe der Hochschule.', 10); if (about) act(() => api('POST', '/staff/groups', { name, about, kind }), 'Gruppe angelegt'); };
     const who = p => can('users.read') ? el('a', { href: '#/users/' + p.id }, p.name) : p.name;
-    return [el('h1', {}, 'Marktplatz'), marketTabs('groups'),
+    return [el('h1', {}, 'Community'),
       el('p', { class: 'muted small' }, d.live ? 'Gruppen sind in der App sichtbar.' : 'Gruppen sind in der App noch ausgeschaltet (der Inhaber schaltet sie unter „Schalter“ ein). Du kannst sie hier schon vorbereiten.'),
       d.reports.length ? el('h2', {}, `Gemeldet (${d.reports.length})`) : null,
       d.reports.map(x => el('div', { class: 'card' }, el('div', { class: 'row between' }, el('div', {}, el('strong', {}, `${x.type === 'grouppost' ? 'Beitrag' : 'Antwort'}${x.group ? ` in „${x.group}“` : ''}`), x.author ? el('div', { class: 'muted small' }, 'Von: ', who(x.author)) : null), el('div', {}, pill(...TRIAGE[x.triage]), ' ', pill(`${x.count} Meldung${x.count === 1 ? '' : 'en'}`, 'orange'))),
@@ -1370,7 +1506,7 @@
       el('div', { class: 'row' },
         el('button', { onclick: () => { if (confirm(`Sind ${euro(Math.round(o.amount * 100))} mit dem Verwendungszweck ${o.code} auf dem Konto? Danach läuft das Abo und die Rechnung wird erstellt.`)) act(() => api('POST', `/staff/shop-orders/${o.id}/paid`, { confirm: true }), 'Zahlung bestätigt, Abo ist freigeschaltet'); } }, 'Zahlung eingegangen'),
         el('button', { class: 'secondary', onclick: () => { if (confirm(`Bestellung ${o.code} ohne Zahlung schließen?`)) act(() => api('POST', `/staff/shop-orders/${o.id}/cancel`, {}), 'Bestellung geschlossen'); } }, 'Schließen')));
-    return [el('h1', {}, 'Marktplatz'), marketTabs('shops'),
+    return [el('h1', {}, 'Läden'),
       orders.length ? [el('h2', {}, `Abo-Zahlungen offen (${orders.length})`), orders.map(orderCard), el('h2', {}, 'Läden')] : null,
       el('p', { class: 'muted small' }, 'Laden-Profile mit Artikeln, Neuigkeiten und Bewertungen. Sichtbar nur mit freigegebenem Händlerprofil. Meldungen stehen unter „Gemeldete Nutzer“.'),
       list.length ? list.map(x => el('div', { class: 'card' },
@@ -1393,7 +1529,7 @@
     const sub = (val, label) => el('button', { class: (views.market.bst || 'pending') === val ? 'on' : null, onclick: () => { views.market.bst = val; render(); } }, label);
     const BST = { pending: ['in Prüfung', 'blue'], approved: ['freigegeben', 'green'], rejected: ['abgelehnt', 'red'] };
     const line = (k, v) => v ? el('div', { class: 'small' }, el('b', {}, k + ': '), v) : null;
-    return [el('h1', {}, 'Marktplatz'), marketTabs('business'),
+    return [el('h1', {}, 'Händler'),
       el('p', { class: 'muted small' }, 'Händlerprofile mit Pflichtangaben. Prüfen: Firma, Rechtsform, Register/USt-IdNr. plausibel, Widerrufsbelehrung vollständig. Freigeben/Ablehnen ab Administration.'),
       el('div', { class: 'tabs' }, sub('pending', 'In Prüfung'), sub('approved', 'Freigegeben'), sub('rejected', 'Abgelehnt'), sub('all', 'Alle')),
       list.length ? list.map(x => { const p = x.profile; return el('div', { class: 'card' },
@@ -1570,8 +1706,8 @@
       const content = view ? await view(arg) : [el('h1', {}, 'Seite nicht gefunden'), el('a', { href: '#/' }, 'Zur Übersicht')];
       if (my !== seq) return;
       shell(content, lastCounts);
-      if (name) void refreshCounts(); // Übersicht hat die Zahlen gerade selbst geladen
-      const h = document.querySelector('main h1'); if (h) document.title = `${h.textContent} – BringMove Support`;
+      if (name && name !== 'cockpit' && name !== 'zahlen') void refreshCounts(); // Cockpit und Übersicht haben die Zahlen gerade selbst geladen
+      const h = document.querySelector('main h1'); if (h) document.title = `${h.dataset.title || h.textContent} – BringMove Support`;
     } catch (e) {
       if (my !== seq || !token) return;
       shell([el('h1', {}, 'Das hat nicht geklappt'), el('p', { class: 'error' }, e.message), el('button', { onclick: render }, 'Erneut versuchen')], lastCounts);

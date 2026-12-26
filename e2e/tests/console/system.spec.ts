@@ -1,5 +1,6 @@
 /* Konsole: Hintergrundaufgaben und Servicegebiete (unter Statistik), Menü-Zahlen aktualisieren sich selbst */
 import { test, expect, type Page } from '@playwright/test';
+import { zu } from './menu';
 
 const OWNER = { email: 'inhaber@e2e.test', password: 'E2e!Passwort123' };
 async function login(page: Page) {
@@ -9,13 +10,12 @@ async function login(page: Page) {
   await page.getByRole('button', { name: 'Anmelden' }).click();
   await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toBeVisible();
 }
-const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name, exact: true });
 
 test('Inhaber: Hintergrundaufgaben ausführen, Servicegebiet pausieren und wieder aktivieren', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   await login(page);
-  await nav(page, 'Statistik').click();
+  await zu(page, 'Statistik');
   await expect(page.getByRole('heading', { name: 'Hintergrundaufgaben' })).toBeVisible();
   await page.getByRole('button', { name: 'Jetzt ausführen' }).click();
   await expect(page.getByText('Alle Aufgaben ausgeführt')).toBeVisible();
@@ -32,7 +32,7 @@ test('Inhaber: Hintergrundaufgaben ausführen, Servicegebiet pausieren und wiede
   await expect(page.getByText('Gebiet aktiviert')).toBeVisible();
   await expect(page.getByText('aktiv', { exact: true })).toBeVisible();
 
-  await nav(page, 'Audit-Protokoll').click();
+  await zu(page, 'Audit-Protokoll');
   await expect(page.getByText('Servicegebiet pausiert').first()).toBeVisible();
   expect(errors).toEqual([]);
 });

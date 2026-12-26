@@ -3,6 +3,7 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { zu } from './menu';
 
 const OWNER = { email: 'inhaber@e2e.test', password: 'E2e!Passwort123' };
 const PHOTO = readFileSync(fileURLToPath(new URL('../../fixtures/foto.jpg', import.meta.url)));
@@ -57,7 +58,6 @@ async function login(page: Page) {
   await page.getByRole('button', { name: 'Anmelden' }).click();
   await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toBeVisible();
 }
-const nav = (page: Page, name: RegExp) => page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name });
 
 test('Erstattung: Teilbetrag ungeklärt, Rest mit Verantwortung Fahrer → Rückforderung in Prüfung → Widerspruch → Bestätigung mit Belegen', async ({ page, request }) => {
   const errors: string[] = [];
@@ -66,7 +66,7 @@ test('Erstattung: Teilbetrag ungeklärt, Rest mit Verantwortung Fahrer → Rück
   expect((await ok(request.get('/api/driver/earnings', { headers: driver }))).available).toBe(90);
 
   await login(page);
-  await nav(page, /^Zahlungen/).click();
+  await zu(page, 'Zahlungen');
   await page.getByRole('row', { name: /Kommode Eiche/ }).getByRole('button', { name: 'Erstatten …' }).click();
   await expect(page.getByRole('heading', { name: 'Zahlung & Erstattungen' })).toBeVisible();
 
@@ -98,14 +98,14 @@ test('Erstattung: Teilbetrag ungeklärt, Rest mit Verantwortung Fahrer → Rück
   expect(e.claims[0].statementOpen).toBe(true);
 
   // Vor der Stellungnahme (und vor Fristablauf) kann das Team nicht entscheiden
-  await nav(page, /^Rückforderungen/).click();
+  await zu(page, 'Rückforderungen');
   const before = page.locator('.card.claim', { hasText: 'Kommode Eiche' });
   await expect(before.getByText(/Entscheidung erst nach der Stellungnahme des Kuriers/)).toBeVisible();
   await expect(before.getByText('Nach Prüfung entscheiden')).toHaveCount(0);
   await ok(request.post(`/api/driver/claims/${e.claims[0].id}/dispute`, { headers: driver, data: { text: 'Der Kratzer war schon bei der Abholung da.' } }));
 
   // Konsole: Rückforderungen – Bestätigen nur mit Belegen, Betrag reduziert
-  await page.getByRole('button', { name: 'Offen' }).click();
+  await page.getByRole('button', { name: 'Offen', exact: true }).click();
   const card = page.locator('.card.claim', { hasText: 'Kommode Eiche' });
   await expect(card.getByText('Stellungnahme liegt vor – wird geprüft')).toBeVisible();
   await expect(card.getByText('Der Kratzer war schon bei der Abholung da.', { exact: true })).toBeVisible();
@@ -123,7 +123,7 @@ test('Erstattung: Teilbetrag ungeklärt, Rest mit Verantwortung Fahrer → Rück
   e = await ok(request.get('/api/driver/earnings', { headers: driver }));
   expect(e.available).toBe(49.5); expect(e.inReview).toBe(0);
   // Audit-Protokoll hält alles fest
-  await nav(page, /^Audit-Protokoll/).click();
+  await zu(page, 'Audit-Protokoll');
   await expect(page.getByText('Rückforderung bestätigt').first()).toBeVisible();
   await expect(page.getByText('Teilerstattung').first()).toBeVisible();
   expect(errors).toEqual([]);
@@ -133,7 +133,7 @@ test('Erstattung: Teilbetrag ungeklärt, Rest mit Verantwortung Fahrer → Rück
 test('Jahressummen je Anbieter und Bestätigungen des Kuriers mit Textfassung', async ({ page, request }) => {
   await deliveredRide(request, 'Regal Buche');
   await login(page);
-  await nav(page, /^Auszahlungen/).click();
+  await zu(page, 'Auszahlungen');
   const years = page.locator('#provider-years');
   await years.getByRole('button', { name: 'Anzeigen' }).click();
   const row = years.getByRole('row', { name: /Dario Erstattung/ }).first();

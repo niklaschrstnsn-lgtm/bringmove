@@ -1,5 +1,6 @@
 /* Konsole: Gruppen – Gruppe anlegen, Admin ernennen, Meldung mit Grund löschen */
 import { test, expect } from '@playwright/test';
+import { zu } from './menu';
 
 const OWNER = { email: 'inhaber@e2e.test', password: 'E2e!Passwort123' };
 
@@ -15,8 +16,7 @@ test('Gruppen: anlegen, Admin ernennen, gemeldeten Beitrag löschen', async ({ p
 
   await page.goto('/console/');
   await page.getByLabel('E-Mail').fill(OWNER.email); await page.getByLabel('Passwort').fill(OWNER.password); await page.getByRole('button', { name: 'Anmelden' }).click();
-  await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: /^Marktplatz/ }).click();
-  await page.getByRole('button', { name: 'Gruppen', exact: true }).click(); await expect(page.getByRole('heading', { name: 'Kranichstein' })).toBeVisible();
+  await zu(page, 'Community'); await expect(page.getByRole('heading', { name: 'Kranichstein' })).toBeVisible();
   const answers: (string | undefined)[] = [name, undefined, 'Für alle aus dem Testort.']; // Name, Ort oder Hochschule (Abbrechen = Ort), Beschreibung
   const onDialog = (d: import('@playwright/test').Dialog) => { const a = answers.shift(); return a === undefined ? d.dismiss() : d.accept(a); };
   page.on('dialog', onDialog); await page.getByRole('button', { name: 'Gruppe anlegen' }).click();
@@ -26,7 +26,7 @@ test('Gruppen: anlegen, Admin ernennen, gemeldeten Beitrag löschen', async ({ p
   await card.getByRole('button', { name: 'Mitglieder', exact: true }).click(); const row = card.getByRole('row', { name: /Mia Test/ });
   await row.getByRole('button', { name: 'Zum Admin machen' }).click(); await expect(row.getByText('Admin', { exact: true })).toBeVisible(); await expect(card.getByText(/Admins: Mia Test/)).toBeVisible();
   const { id } = await tom(`/groups/${gid}/posts`, { kind: 'offer', topic: 'ride', title: `Titel ${tag}`, text: `Fahrten gegen Geld ${tag}` }); await mia(`/group-posts/${id}/report`, { reason: 'no_trade' });
-  await page.reload(); await page.getByRole('button', { name: 'Gruppen', exact: true }).click();
+  await page.reload();
   const rep = page.locator('.card:not(.group-card)', { hasText: `Fahrten gegen Geld ${tag}` }); await expect(rep.getByText('1 Meldung', { exact: true })).toBeVisible(); await expect(rep.getByText(`Titel ${tag}`, { exact: true })).toBeVisible();
   if (process.env.GRUPPEN_BILDER) await page.screenshot({ path: `${process.env.GRUPPEN_BILDER}/konsole.png` });
   answers.push('Bezahlte Fahrten sind hier nicht erlaubt'); await rep.getByRole('button', { name: 'Löschen' }).click(); await expect(rep).toHaveCount(0);

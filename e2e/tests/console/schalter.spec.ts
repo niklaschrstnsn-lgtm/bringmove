@@ -1,5 +1,6 @@
 /* Konsole: Community aus- und wieder einschalten, mit Rückfrage */
 import { test, expect } from '@playwright/test';
+import { zu } from './menu';
 
 test('Inhaber schaltet die Community aus und wieder ein', async ({ page }) => {
   const live = async () => (await (await page.request.get('/api/meta')).json()).groups;
@@ -7,7 +8,7 @@ test('Inhaber schaltet die Community aus und wieder ein', async ({ page }) => {
   page.on('dialog', d => { asked = d.message(); return yes ? d.accept() : d.dismiss(); });
   await page.goto('/console/');
   await page.getByLabel('E-Mail').fill('inhaber@e2e.test'); await page.getByLabel('Passwort').fill('E2e!Passwort123'); await page.getByRole('button', { name: 'Anmelden' }).click();
-  await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: 'Schalter' }).click();
+  await zu(page, 'Schalter');
   await expect(page.getByRole('heading', { name: 'Community' })).toBeVisible();
   await page.getByRole('button', { name: 'Community ausschalten' }).click(); expect(asked).toContain('nichts gelöscht'); expect(await live()).toBe(true); // abgebrochen
   yes = true;
