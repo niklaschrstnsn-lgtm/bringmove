@@ -1,4 +1,5 @@
 /* Verkaufserlöse: Auszahlungskonto für den Marktplatz und Übersicht aller über BringMove bezahlten Verkäufe */
+import { withAccount } from '@/components/NeedAccount';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
@@ -49,7 +50,7 @@ function AccountForm({ initial, onDone }: { initial: string; onDone: () => void 
   </Card>;
 }
 
-export default function Payouts() {
+function Payouts() {
   const me = useMe();
   const q = useQuery({ queryKey: ['market-payouts'], queryFn: () => get<SellerEarnings>('/market/payouts') });
   const [edit, setEdit] = useState(false);
@@ -87,3 +88,5 @@ export default function Payouts() {
     </Screen>
   );
 }
+
+export default withAccount('Verkaufserlöse', 'Hier stehen deine Verkäufe und Auszahlungen.', Payouts);

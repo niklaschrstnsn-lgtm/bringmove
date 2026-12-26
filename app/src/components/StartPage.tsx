@@ -1,8 +1,8 @@
 /*
  * BringMove-Startseite für Gäste (neues Design 21.12.2026, ohne Tab-Leiste, ohne Scrollen):
  * Logo, Willkommen, Slogan, Hintergrundvideos über dem Standbild (StartVideo, kein Wischen), „Konto erstellen“, „Anmelden“, Hilfe.
- * Kein Menü, kein Umschauen ohne Konto (Wunsch Eigentümer 21.12.2026): Buchen, Marktplatz und
- * Festpreis-Kuriere gibt es nach der Anmeldung. Kurier/Unternehmen wählt man bei „Konto erstellen“.
+ * Kein Menü (Wunsch Eigentümer 21.12.2026): Buchen und Festpreis-Kuriere gibt es nach der Anmeldung.
+ * Ausnahme Marktplatz (Wunsch Eigentümer 25.12.2026, wie bei Kleinanzeigen): ansehen und suchen geht ohne Konto. Kurier/Unternehmen wählt man bei „Konto erstellen“.
  * Impressum, Datenschutz und AGB stehen unter „Hilfe“ (zwei Tipps von hier).
  * Angemeldete Kunden sehen stattdessen CustomerHome (eigener Kopf, Tab-Leiste).
  */
@@ -17,6 +17,8 @@ import { StartVideo } from './StartVideo';
 import { CLASSIC as C } from '@/lib/theme';
 import { Classic } from '@/lib/look';
 import { useSession } from '@/lib/session';
+import { useMarketLive } from '@/lib/market';
+import { Icon } from './Icon';
 
 const BG = require('@/assets/images/brand/start-bg.jpg');
 const NAVY = '10,30,92'; // C.navy
@@ -28,7 +30,7 @@ const NAVY = '10,30,92'; // C.navy
 const installedOnAndroid = () => Platform.OS === 'web' && typeof window !== 'undefined' && /Android/i.test(navigator.userAgent) && window.matchMedia('(display-mode: standalone)').matches;
 
 function StartPagePage() {
-  const { draft } = useSession();
+  const { draft } = useSession(), market = useMarketLive();
   const insets = useSafeAreaInsets();
   const { width: winW } = useWindowDimensions();
   const width = Math.min(winW, MAX_W);
@@ -89,6 +91,9 @@ function StartPagePage() {
           <Pressable onPress={() => router.push('/login')} accessibilityRole="button" style={({ pressed }) => [{ minHeight: 58, borderRadius: 29, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }, light && { borderWidth: 1.5, borderColor: C.navy }, pressed && { opacity: 0.85 }]}>
             <T w="bold" size={18} color={C.navy}>Anmelden</T>
           </Pressable>
+          {market && <Pressable onPress={() => router.push('/market')} accessibilityRole="button" style={({ pressed }) => ({ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, opacity: pressed ? 0.6 : 1 })}>
+            <Icon name="search" size={19} color={fg} /><T w="semibold" size={16} color={fg}>Nur im Marktplatz stöbern</T><Icon name="right" size={17} color={fg} />
+          </Pressable>}
           <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 6 }}>
             <T size={15} color={fg}>Du hast Fragen?</T>
             <Pressable onPress={() => router.push('/help')} accessibilityRole="link" hitSlop={8}><T w="semibold" size={15} color={fg} style={{ textDecorationLine: 'underline' }}>Hilfe</T></Pressable>

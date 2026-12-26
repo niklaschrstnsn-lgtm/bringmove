@@ -15,6 +15,7 @@ import { dmy, marketFee, money, monthYear, rating, weightLabel } from '@/lib/for
 import { TrustBadges } from '@/components/Trust';
 import { useMarketMeta } from '@/lib/market';
 import { Impressum, SellerTypeNote } from '@/components/BusinessInfo';
+import { askAccount } from '@/components/NeedAccount';
 
 type SheetKind = 'buy' | 'offer' | 'report' | 'sold' | 'delete' | 'promote' | null;
 type PromoKind = 'bump' | 'highlight' | 'top' | 'gallery';
@@ -78,9 +79,10 @@ export default function ItemScreen() {
   if (!q.data) return <Screen header={<HeaderSub title="Inserat" />}><Loading /></Screen>;
   const i = q.data;
   const open = (k: SheetKind) => { setError(null); if (k === 'buy') { setHandover(i.pickup ? 'pickup' : 'bringmove'); setPrivateOk(false); } setSheet(k); };
-  const needLogin = () => { if (!token) { router.push('/login'); return true; } return false; };
-  const contact = async () => { if (needLogin()) return; const r = await run(() => post<{ thread: string }>(`/market/items/${i.id}/contact`)); if (r) router.push(`/chat/${encodeURIComponent(r.thread)}`); };
-  const toggleFav = () => { if (needLogin()) return; void run(() => i.favorite ? del(`/market/favorites/${i.id}`) : put(`/market/favorites/${i.id}`), { title: i.favorite ? 'Von der Merkliste entfernt' : 'Gemerkt' }).then(() => q.refetch()); };
+  /** Gäste sehen alles, handeln aber erst mit Konto; danach geht es bei diesem Inserat weiter. Melden bleibt ohne Konto möglich */
+  const needLogin = (text: string) => { if (token) return false; askAccount({ text, weiter: `/market/item/${i.id}` }); return true; };
+  const contact = async () => { if (needLogin('Zum Schreiben brauchst du ein Konto, damit dir geantwortet werden kann.')) return; const r = await run(() => post<{ thread: string }>(`/market/items/${i.id}/contact`)); if (r) router.push(`/chat/${encodeURIComponent(r.thread)}`); };
+  const toggleFav = () => { if (needLogin('Mit einem Konto merken wir uns dieses Inserat für dich.')) return; void run(() => i.favorite ? del(`/market/favorites/${i.id}`) : put(`/market/favorites/${i.id}`), { title: i.favorite ? 'Von der Merkliste entfernt' : 'Gemerkt' }).then(() => q.refetch()); };
   const buyPrice = i.myOffer?.status === 'accepted' ? i.myOffer.amount : i.price;
   const canPlatform = meta.data?.payModes ? meta.data.payModes.includes('platform') : true, payMode = canPlatform ? payPick : 'private'; // zurzeit nur direkt beim Verkäufer (backend/src/directpay.ts)
   const platform = i.priceType !== 'free' && payMode === 'platform';
@@ -108,10 +110,10 @@ export default function ItemScreen() {
   </View> : <View style={{ gap: 4 }}>
     {i.myPurchase && ['requested', 'accepted', 'paid', 'disputed', 'completed'].includes(i.myPurchase.status)
       ? <Button label={`Deine Kaufanfrage: ${PURCHASE_LABEL[i.myPurchase.status]}`} onPress={() => router.push(`/market/purchase/${i.myPurchase!.id}`)} />
-      : <Button label={i.status === 'reserved' ? 'Reserviert' : i.status === 'sold' ? 'Verkauft' : i.priceType === 'free' ? 'Haben wollen' : `Kaufen für ${money(i.myOffer?.status === 'accepted' ? i.myOffer.amount : i.price)}`} disabled={!i.canBuy} onPress={() => { if (!needLogin()) open('buy'); }} />}
+      : <Button label={i.status === 'reserved' ? 'Reserviert' : i.status === 'sold' ? 'Verkauft' : i.priceType === 'free' ? 'Haben wollen' : `Kaufen für ${money(i.myOffer?.status === 'accepted' ? i.myOffer.amount : i.price)}`} disabled={!i.canBuy} onPress={() => { if (!needLogin('Zum Kaufen brauchst du ein Konto. So wissen beide Seiten, mit wem sie es zu tun haben.')) open('buy'); }} />}
     <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 18 }}>
       <LinkBtn label="Nachricht" icon="chat" onPress={contact} />
-      {i.priceType !== 'free' && i.canBuy && <LinkBtn label="Preis vorschlagen" icon="euro" onPress={() => { if (!needLogin()) open('offer'); }} />}
+      {i.priceType !== 'free' && i.canBuy && <LinkBtn label="Preis vorschlagen" icon="euro" onPress={() => { if (!needLogin('Für einen Preisvorschlag brauchst du ein Konto, damit dir geantwortet werden kann.')) open('offer'); }} />}
     </View>
   </View>;
 

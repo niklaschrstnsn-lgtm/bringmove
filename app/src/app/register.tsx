@@ -6,6 +6,7 @@
  * Alles von vorher bleibt: Transportunternehmen (Auswahl unter „Als Kurier“), Vor- und Nachname,
  * Passwortregeln + Auge, Einladungscode (nur mit BETA_CODE), Zustimmung, Datenschutz-Link, „Es fehlt noch …“.
  */
+import { backTo, openAfterLogin } from '@/lib/weiter';
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Image, Platform, Pressable, TextInput, View, type KeyboardTypeOptions } from 'react-native';
@@ -123,7 +124,7 @@ const nameBad = (s: string) => !/\p{L}/u.test(s) || /\d/.test(s);
 
 function RegisterPage() {
   const { model, direct } = useFees();
-  const params = useLocalSearchParams<{ role?: string; google?: string; ziel?: string }>();
+  const params = useLocalSearchParams<{ role?: string; google?: string; ziel?: string; weiter?: string }>(), weiter = backTo(params.weiter);
   const { register, google, apple, showToast } = useSession();
   const termsLive = useTermsLive();
   // Mit Google: kommt vom Login (takePendingGoogle) oder vom Knopf hier – dann ohne E-Mail/Passwort
@@ -166,7 +167,8 @@ function RegisterPage() {
       if (big && kind === 'customer') await patch<Me>('/me', { settings: { easy: true } }).then(next => queryClient.setQueryData(['me'], next)).catch(() => showToast({ title: 'Die große Ansicht ist noch aus', text: 'Du kannst sie im Menü einschalten.' }));
       const ready = kind === 'customer' && 'contactCheck' in me && me.contactCheck === false; // Demo ohne Bestätigung
       const gated = 'contactOpen' in me && !!me.contactOpen; // Eingangssperre sagt selbst, wie es weitergeht
-      if (!gated) showToast({ title: 'Konto erstellt', text: shop ? 'Jetzt kannst du dein Geschäft einrichten.' : ready ? 'Du kannst jetzt Transporte anfragen.' : kind === 'customer' ? 'Bestätige noch deine Handynummer.' : company ? 'Jetzt noch die Daten deines Unternehmens einreichen.' : 'Jetzt noch deine Unterlagen einreichen.' });
+      if (!gated) showToast({ title: 'Konto erstellt', text: shop ? 'Jetzt kannst du dein Geschäft einrichten.' : ready ? (weiter ? 'Jetzt kannst du loslegen.' : 'Du kannst jetzt Transporte anfragen.') : kind === 'customer' ? 'Bestätige noch deine Handynummer.' : company ? 'Jetzt noch die Daten deines Unternehmens einreichen.' : 'Jetzt noch deine Unterlagen einreichen.' });
+      if (weiter && kind === 'customer') { if (ready || gated) openAfterLogin(me as Me, weiter); else router.replace({ pathname: '/customer/verify', params: { weiter } }); return; }
       router.replace(shop ? (params.ziel === 'webseite' ? '/local' : '/shop') as any : kind === 'customer' && (ready || gated) ? '/customer' : kind === 'customer' ? '/customer/verify' : '/driver/onboarding');
     } catch (e) {
       if (e instanceof ApiError && e.code === 'beta_code') setCodeOpen(true);
@@ -181,6 +183,7 @@ function RegisterPage() {
       const r = await google(credential);
       if ('needsSignup' in r) { setGs({ provider: 'google', credential, email: r.email, firstName: r.firstName, lastName: r.lastName }); setF(x => ({ ...x, firstName: x.firstName || r.firstName, lastName: x.lastName || r.lastName })); return; }
       showToast({ title: `Willkommen zurück, ${r.firstName}!`, text: `Zu deinem Google-Konto gibt es schon ein BringMove-Konto.${other(r)}` });
+      if (weiter) { openAfterLogin(r, weiter, params.ziel); return; }
       router.replace(r.role === 'driver' || r.shopAccount || shop || kind === 'customer' ? homePath(r, params.ziel) : '/customer?kurier=1'); // Kurier gewählt, aber es ist ein Kundenkonto: erklären
     } catch (e) { setErr(e instanceof ApiError ? e.message : 'Anmeldung mit Google fehlgeschlagen.'); } finally { setBusy(false); }
   }
@@ -190,6 +193,7 @@ function RegisterPage() {
       const r = await apple(credential, { firstName, lastName });
       if ('needsSignup' in r) { setGs({ provider: 'apple', credential, email: r.email, firstName: r.firstName, lastName: r.lastName }); setF(x => ({ ...x, firstName: x.firstName || r.firstName, lastName: x.lastName || r.lastName })); return; }
       showToast({ title: `Willkommen zurück, ${r.firstName}!`, text: `Zu deinem Apple-Konto gibt es schon ein BringMove-Konto.${other(r)}` });
+      if (weiter) { openAfterLogin(r, weiter, params.ziel); return; }
       router.replace(r.role === 'driver' || r.shopAccount || shop || kind === 'customer' ? homePath(r, params.ziel) : '/customer?kurier=1'); // Kurier gewählt, aber es ist ein Kundenkonto: erklären
     } catch (e) { setErr(e instanceof ApiError ? e.message : 'Anmeldung mit Apple fehlgeschlagen.'); } finally { setBusy(false); }
   }
@@ -279,7 +283,7 @@ function RegisterPage() {
     {!gs && <SocialButtons mode="signup" below onGoogle={withGoogle} onApple={withApple} onError={setErr} />}
     <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 4 }}>
       <T size={15} color={C.muted}>Du hast bereits ein Konto?</T>
-      <LinkBtn label="Einloggen" size={15} onPress={() => router.replace(kind === 'customer' ? '/login?role=customer' : shop && params.ziel === 'webseite' ? '/login?ziel=webseite' as any : '/login?role=driver')} />
+      <LinkBtn label="Einloggen" size={15} onPress={() => router.replace(weiter ? { pathname: '/login', params: { weiter } } : kind === 'customer' ? '/login?role=customer' : shop && params.ziel === 'webseite' ? '/login?ziel=webseite' as any : '/login?role=driver')} />
     </View>
   </>;
   if (deskShop) return <Screen padded={false} gap={0} bg="#F6F8FD" wide errorTick={errorTick}>

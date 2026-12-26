@@ -8,11 +8,12 @@ import { publishDraft, type Req } from '@/lib/draft';
 import { EmailVerifyHint } from '@/components/EmailVerify';
 import { PhoneConfirm } from '@/components/PhoneConfirm';
 import { phoneOpen } from '@/components/ContactCheck';
+import { backTo } from '@/lib/weiter';
 
 export default function Verify() {
   const me = useMe();
   // Gegenstand aus dem Suchfeld der Startseite: nach der Bestätigung geht es damit in die Anfrage
-  const { title, art, ad } = useLocalSearchParams<{ title?: string; art?: string; ad?: string }>();
+  const { title, art, ad, weiter } = useLocalSearchParams<{ title?: string; art?: string; ad?: string; weiter?: string }>(), next = backTo(weiter);
   const { draft, saveDraft, showToast } = useSession();
   const item = (done: boolean, label: string, sub: string) => <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 6 }}><IconFill name={done ? 'ok' : 'pending'} size={26} color={done ? C.green : C.disabled} /><View><T w="bold">{label}</T><T size={13} color={C.muted}>{sub}</T></View></View>;
   const courier = me.role === 'driver';
@@ -25,8 +26,9 @@ export default function Verify() {
     }
     if (me.shopAccount) { showToast({ title: 'Handynummer bestätigt', text: 'Jetzt kannst du deinen Laden einrichten.' }); router.dismissTo('/shop' as any); return; }
     if (draft) { try { await publishDraft(draft as Req); await saveDraft(null); await refreshAll(); showToast({ title: 'Handynummer bestätigt', text: 'Deine gespeicherte Anfrage wurde veröffentlicht.' }); } catch { showToast({ title: 'Handynummer bestätigt', text: 'Bitte veröffentliche deine Anfrage erneut.' }); } }
-    else showToast({ title: 'Handynummer bestätigt', text: 'Du kannst jetzt Transporte anfragen.' });
+    else showToast({ title: 'Handynummer bestätigt', text: next ? 'Jetzt kannst du loslegen.' : 'Du kannst jetzt Transporte anfragen.' });
     router.dismissTo('/customer');
+    if (next) { router.push(next as any); return; }
     if (title || art || ad) router.push({ pathname: '/customer/request', params: ad ? { ad } : title ? { title } : { art } });
   }
   return (
