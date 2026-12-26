@@ -49,15 +49,16 @@ export type Pick = ReturnType<typeof usePick>;
 /** Papierkorb am Ende einer Zeile: für Maus, Vorlesehilfe und alle, die nicht wischen */
 const TrashBtn = ({ label, onPress }: { label: string; onPress: () => void }) => <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => ({ width: 52, minHeight: 48, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}><Icon name="trash" size={20} color={C.muted} /></Pressable>;
 
-export function SwipeRow({ id, name, pick, onPress, trash, onTrash, onSwipe, far = false, children }: {
+export function SwipeRow({ id, name, pick, onPress, trash, onTrash, onSwipe, far = false, fixed = false, children }: {
   id: string; /** Name für die Vorlesehilfe beim Auswählen */ name: string; pick: Pick; onPress: () => void;
   /** Beschriftung des Papierkorbs; ohne lässt sich die Zeile nicht löschen */ trash?: string; onTrash: () => void;
-  /** Antippen von „Löschen“ nach dem Wischen */ onSwipe: () => void; /** Ganz nach links wischen löscht sofort */ far?: boolean; children: ReactNode;
+  /** Antippen von „Löschen“ nach dem Wischen */ onSwipe: () => void; /** Ganz nach links wischen löscht sofort */ far?: boolean; /** Angeheftet: kein Wischen, nicht auswählbar, nur der Papierkorb */ fixed?: boolean; children: ReactNode;
 }) {
   const [swipe] = useState(() => new Swipe()), [shown, setShown] = useState(false);
-  const can = !!trash, selecting = pick.on, on = pick.ids.includes(id);
+  const can = !!trash && !fixed, selecting = pick.on, on = pick.ids.includes(id);
   useEffect(() => { swipe.set(can && !selecting, far, onSwipe, setShown); }, [swipe, can, selecting, far, onSwipe]);
-  useEffect(() => { if (selecting && swipe.isOpen()) swipe.to(0); }, [selecting, swipe]);
+  // Gibt es nichts mehr zu löschen, geht die aufgewischte Zeile wieder zu
+  useEffect(() => { if ((selecting || !can) && swipe.isOpen()) swipe.to(0); }, [selecting, can, swipe]);
   const press = () => {
     if (swipe.justMoved()) return;
     if (swipe.isOpen()) { swipe.to(0); return; }
@@ -71,11 +72,11 @@ export function SwipeRow({ id, name, pick, onPress, trash, onTrash, onSwipe, far
       </View>}
       <Animated.View {...swipe.pan.panHandlers} style={[{ flexDirection: 'row', alignItems: 'center', backgroundColor: on ? C.soft : C.page, transform: [{ translateX: swipe.x }] }, Platform.OS === 'web' && ({ touchAction: 'pan-y' } as object)]}>
         <Pressable {...role} disabled={selecting && !can} onPress={press} onLongPress={can && !selecting ? () => { if (!swipe.justMoved()) pick.start(id); } : undefined}
-          style={{ flex: 1, flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 14, paddingLeft: 20, paddingRight: selecting || !can ? 20 : 0, opacity: selecting && !can ? 0.45 : 1 }}>
+          style={{ flex: 1, flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 14, paddingLeft: 20, paddingRight: selecting || !trash ? 20 : 0, opacity: selecting && !can ? 0.45 : 1 }}>
           {selecting && <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: on ? C.blue : C.lineStrong, backgroundColor: on ? C.fill : C.card, alignItems: 'center', justifyContent: 'center' }}>{on && <Icon name="check" size={16} color="#fff" strokeWidth={3} />}</View>}
           {children}
         </Pressable>
-        {can && !selecting && <TrashBtn label={trash} onPress={onTrash} />}
+        {!!trash && !selecting && <TrashBtn label={trash} onPress={onTrash} />}
       </Animated.View>
     </View>
   );

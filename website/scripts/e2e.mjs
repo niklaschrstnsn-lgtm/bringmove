@@ -445,11 +445,13 @@ try {
     assert.ok(await top('/') > ad, 'ohne Werbe-Link bleibt das Formular unten');
   });
 
-  await t('Marktplatz ist ausgenommen: kein Text, keine Auswahl, alter Link zählt als Kunde; frühere Einträge bleiben bestätigbar', async () => {
+  await t('Marktplatz nur ein Satz „zum Start dabei“, keine Auswahl, alter Link zählt als Kunde; frühere Einträge bleiben bestätigbar', async () => {
     const { page, ctx } = await open('/?rolle=marktplatz&utm_source=fb&utm_campaign=markt');
     assert.equal(await page.locator('input[name="role"][value="market"]').count(), 0);
     assert.ok(await page.locator('input[name="role"][value="customer"]').isChecked());
-    for (const path of ['/', '/fahrer/', '/kontakt/', '/warteliste-bestaetigen/']) assert.doesNotMatch(await (await fetch(BASE + path)).text(), /Marktplatz|App Store|Google Play|Demnächst/, path);
+    const home = await (await fetch(BASE + '/')).text(), soon = 'Zum Start sind auch ein Marktplatz und eine Community mit Gruppen dabei.'; // angekündigt, solange Kunden noch nicht in die App kommen
+    assert.equal(home.split(soon).length, 2); assert.doesNotMatch(home.replace(soon, ''), /Marktplatz|App Store|Google Play|Demnächst/);
+    for (const path of ['/fahrer/', '/kontakt/', '/warteliste-bestaetigen/']) assert.doesNotMatch(await (await fetch(BASE + path)).text(), /Marktplatz|App Store|Google Play|Demnächst/, path);
     await api('/api/waitlist', { role: 'market', email: 'markt@example.de', zip: '64289', consent: true });
     const token = await mailToken('markt@example.de', 'waitlistConfirm');
     await page.goto(`${BASE}/warteliste-bestaetigen/?token=${encodeURIComponent(token)}`, { waitUntil: 'networkidle' });
