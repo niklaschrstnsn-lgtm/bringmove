@@ -52,7 +52,7 @@ const noOverflow = page => page.evaluate(() => document.documentElement.scrollWi
 
 try {
   await t('Seiten liefern Status 200 bzw. 404', async () => {
-    for (const p of ['/', '/fahrer/', '/geschaeft-eintragen/', ...GUIDES, '/kontakt/', '/impressum/', '/datenschutz/', '/datenschutz/app/', ...(WAITLIST || OPEN ? [] : ['/agb/']), '/app-start/', '/e-mail-bestaetigen/', '/passwort-zuruecksetzen/', '/warteliste-bestaetigen/', '/abmelden/', '/robots.txt', '/site.webmanifest']) assert.equal((await fetch(BASE + p)).status, 200, p);
+    for (const p of ['/', '/fahrer/', '/geschaeft-eintragen/', ...GUIDES, '/kontakt/', '/impressum/', '/datenschutz/', '/datenschutz/app/', '/konto-loeschen/', ...(WAITLIST || OPEN ? [] : ['/agb/']), '/app-start/', '/e-mail-bestaetigen/', '/passwort-zuruecksetzen/', '/warteliste-bestaetigen/', '/abmelden/', '/robots.txt', '/site.webmanifest']) assert.equal((await fetch(BASE + p)).status, 200, p);
     assert.equal((await fetch(BASE + '/gibt-es-nicht')).status, 404);
   });
 
