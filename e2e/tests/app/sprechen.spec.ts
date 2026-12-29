@@ -39,11 +39,13 @@ const ENV: Env = { home: { street: 'Rheinstraße 5', zip: '64283', floor: 2, ele
 /** Sätze nacheinander sagen; „Satz“ → erwarteter nächster Schritt */
 const run = (rows: [string, string][], env = ENV) => { let t: Talk = newTalk(); for (const [said, step] of rows) { t = hear(t, said, env).talk; expect(stepOf(t, env), `nach „${said}“`).toBe(step); } return t; };
 
+// echtes Datum in drei Tagen, weil das Gespräch selbst mit dem heutigen Tag rechnet
+const SOON = new Date(Date.now() + 3 * 86400_000), SOON_ISO = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(SOON), SOON_SAID = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long', timeZone: 'Europe/Berlin' }).format(SOON);
 test('Gespräch: von der ersten Frage bis zur Zusammenfassung, mit Verbessern und Zurück', () => {
   const t = run([['Bitte einen Sessel bei meiner Schwester abholen', 'wasOk'], ['ja', 'groesse'], ['mittel', 'montage'], ['nein', 'abholort'], ['Heidelberger Straße 12', 'abholort'], ['64285', 'abholortOk'], ['nein', 'abholort'],
     ['Heidelberger Straße 14, 64285 Darmstadt', 'abholortOk'], ['ja', 'abholstock'], ['dritter Stock', 'abhollift'], ['nein', 'person'], ['Müller', 'nummer'], ['0151 234', 'nummer'], ['0151 23456789', 'nummerOk'], ['ja', 'ziel'],
-    ['zu mir nach Hause', 'tragen'], ['zurück', 'ziel'], ['zu mir', 'tragen'], ['ein Helfer', 'tag'], ['am 28. Dezember um 14 Uhr', 'pruefen'], ['nein', 'falsch'], ['die Größe', 'groesse'], ['groß', 'tragen'], ['zwei', 'pruefen'], ['ja', 'fertig']]);
-  expect(t.d).toMatchObject({ title: 'Sessel', size: 'L', assembly: 'none', pickup: { street: 'Heidelberger Straße 14', zip: '64285', floor: 3, lift: false }, person: 'Müller', phone: '015123456789', drop: { street: 'Rheinstraße 5', zip: '64283', floor: 2, lift: true }, helpers: 2, day: '2026-12-28', slot: '14:00–16:00' });
+    ['zu mir nach Hause', 'tragen'], ['zurück', 'ziel'], ['zu mir', 'tragen'], ['ein Helfer', 'tag'], [`am ${SOON_SAID} um 14 Uhr`, 'pruefen'], ['nein', 'falsch'], ['die Größe', 'groesse'], ['groß', 'tragen'], ['zwei', 'pruefen'], ['ja', 'fertig']], { ...ENV, days: [SOON_ISO] });
+  expect(t.d).toMatchObject({ title: 'Sessel', size: 'L', assembly: 'none', pickup: { street: 'Heidelberger Straße 14', zip: '64285', floor: 3, lift: false }, person: 'Müller', phone: '015123456789', drop: { street: 'Rheinstraße 5', zip: '64283', floor: 2, lift: true }, helpers: 2, day: SOON_ISO, slot: '14:00–16:00' });
 });
 test('Gespräch: Abholung zu Hause fragt nicht nach der Person und nicht dieselbe Adresse als Ziel', () => {
   run([['Karton zu meiner Tochter bringen', 'wasOk'], ['ja', 'groesse'], ['klein', 'abholort'], ['bei mir zu Hause', 'ziel'], ['zu mir', 'ziel'], ['Karlstraße 20 64285', 'zielOk'], ['ja', 'zielstock'], ['Erdgeschoss', 'tag']]);

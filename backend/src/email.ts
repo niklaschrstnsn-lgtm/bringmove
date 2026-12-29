@@ -307,6 +307,11 @@ export const templates = {
  * Sicherheits- und Statusmeldungen (important) immer, alle anderen nur, wenn „Updates“ und E-Mails nicht abbestellt sind. */
 type EventCfg = { kicker: string; tone: Tone; icon: string; button?: string; steps?: string[]; after?: string; warn?: boolean; price?: boolean };
 const EVENT_MAIL: Record<string, EventCfg> = {
+  // Helfer & Handwerker (services.ts)
+  service_offer: { kicker: 'Neues Angebot', tone: 'blue', icon: '€', button: 'Angebote ansehen' },
+  service_booked: { kicker: 'Buchung', tone: 'green', icon: '✓', button: 'Buchung ansehen', steps: ['Adresse und Handynummer stehen jetzt in der App.', 'Sei pünktlich im vereinbarten Zeitfenster da.', 'Melde die Arbeit in der App als fertig. Bezahlt wirst du direkt vor Ort.'] },
+  service_finished: { kicker: 'Bitte bestätigen', tone: 'orange', icon: '✓', button: 'Arbeit ansehen' },
+  service_cancelled: { kicker: 'Abgesagt', tone: 'red', icon: '!', button: 'Ansehen' },
   // Aufträge
   offer_accepted: { kicker: 'Neuer Auftrag', tone: 'green', icon: '✓', button: 'Lieferfahrt öffnen', price: true,
     steps: ['Die genaue Abholadresse steht jetzt in der App unter „Lieferfahrt“.', 'Sei pünktlich im vereinbarten Zeitfenster am Abholort.', 'Lass dir dort den 6-stelligen Abholcode geben und mach die Pflichtfotos.'] },
@@ -357,6 +362,7 @@ export function appUrl(link?: { screen: string; params?: Record<string, string> 
     'customer/delay': `/customer/delay/${p.id}`, 'customer/rate': `/customer/rate/${p.id}`, 'driver/job': `/driver/job/${p.id}`, 'driver/ride': '/driver/ride',
     'driver/earnings': '/driver/earnings', 'driver/team': '/driver/team', 'driver/profile': '/driver/profile', driver: '/driver', 'driver/payout-account': '/driver/payout-account', 'driver/onboarding': '/driver/onboarding', 'driver/selfie': '/driver/selfie', chat: `/chat/${encodeURIComponent(p.thread ?? '')}`, case: `/case/${p.id}`,
     'market/item': `/market/item/${p.id}`, 'market/purchase': `/market/purchase/${p.id}`, 'market/business': '/market/business', 'market/payouts': '/market/payouts', market: '/market', 'market/search': `/market?search=${p.id}`, shop: `/shops/${p.id}`,
+    services: '/helfer', 'services/job': `/helfer/${p.id}`,
     local: '/local', 'local/ads': '/local/ads', 'shops/shop': `/shops/${p.id}`, 'shops/mine': '/shops/mine', 'shops/plan': '/shops/plan', 'shops/desk': '/shops/desk', 'shops/reservations': '/shops/reservations', 'groups/group': `/groups/${p.id}`, 'groups/post': `/groups/post/${p.id}`,
   };
   return `${link && /^local(\/ads)?$/.test(link.screen) && config.local ? shopBase() : appBase()}${(link && map[link.screen]) || fallback}`; // Webseite und Anzeigen: Bereich für Geschäfte

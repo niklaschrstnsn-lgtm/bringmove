@@ -263,6 +263,7 @@
     ['Nachrichten', 'chat', [['#/chats', 'Support-Chat', 'chats.read', 'chat'], ['#/tickets', 'Tickets', 'tickets.read', 'ticket'], ['#/snippets', 'Textbausteine', 'chats.read', 'text']]],
     ['Personen', 'person', [['#/verify', 'Prüfungen', 'drivers.read', 'check'], ['#/users', 'Nutzer', 'users.read', 'person'], ['#/couriers', 'Kuriere', 'users.read', 'truck'], ['#/market/users', 'Gemeldete Nutzer', 'market.read', 'flag'], ['#/reviews', 'Bewertungen', 'tickets.read', 'star'], ['#/waitlist', 'Warteliste', 'contact.read', 'list']]],
     ['Marktplatz', 'bag', [['#/market', 'Marktplatz', 'market.read', 'bag']]],
+    ['Helfer', 'person', [['#/market/helfer', 'Helfer & Handwerker', 'orders.read', 'person']]],
     ['Geschäfte', 'shop', [['#/market/shops', 'Läden', 'market.read', 'shop'], ['#/market/sites', 'Webseiten', 'market.read', 'globe'], ['#/market/ads', 'Anzeigen', 'market.read', 'horn'], ['#/market/business', 'Händler', 'market.read', 'check']]],
     ['Community', 'people', [['#/market/groups', 'Community', 'market.read', 'people']]],
     ['Geld', 'card', [['#/payments', 'Zahlungen', 'payouts.manage', 'card'], ['#/payouts', 'Auszahlungen', 'payouts.manage', 'out'], ['#/claims', 'Rückforderungen', 'payouts.manage', 'back']]],
@@ -324,7 +325,7 @@
   const initials = () => me.name.split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
 
   /* Suche über alles: Seiten sofort, Personen, Tickets und Aufträge nach kurzer Pause – jeweils nur mit Recht */
-  const WORDS = { '#/switches': 'ein aus einschalten ausschalten bereiche community marktplatz werbung webseiten nähe', '#/areas': 'stadt plz ort gebiet pausieren freischalten', '#/konto': 'passwort fingerabdruck zwei-faktor abmelden profil', '#/stats': 'umsatz hintergrundaufgaben storno', '#/verify': 'ausweis selfie identität gewerbe', '#/market': 'inserate gemeldet streitfälle käufe', '#/market/shops': 'abo geschäft', '#/market/groups': 'gruppen beiträge', '#/claims': 'erstattung', '#/audit': 'protokoll verlauf', '#/campaigns': 'kampagne flyer', '#/zahlen': 'übersicht kennzahlen' };
+  const WORDS = { '#/switches': 'ein aus einschalten ausschalten bereiche community marktplatz werbung webseiten nähe helfer', '#/market/helfer': 'handwerker möbelaufbau tragehilfe gartenhilfe montage', '#/areas': 'stadt plz ort gebiet pausieren freischalten', '#/konto': 'passwort fingerabdruck zwei-faktor abmelden profil', '#/stats': 'umsatz hintergrundaufgaben storno', '#/verify': 'ausweis selfie identität gewerbe', '#/market': 'inserate gemeldet streitfälle käufe', '#/market/shops': 'abo geschäft', '#/market/groups': 'gruppen beiträge', '#/claims': 'erstattung', '#/audit': 'protokoll verlauf', '#/campaigns': 'kampagne flyer', '#/zahlen': 'übersicht kennzahlen' };
   function searchBox() {
     const out = el('div', { class: 'panel search-out', hidden: true, 'aria-label': 'Suchergebnisse', role: 'region' });
     let run = 0, timer;
@@ -743,6 +744,7 @@
       if (st === 'sites') return marketSites();
       if (st === 'ads') return marketAds();
       if (st === 'groups') return marketGroups();
+      if (st === 'helfer') return services();
       if (st === 'promotions') return marketPromotions();
       const list = await api('GET', '/staff/market/items?status=' + st);
       const S = { review: ['in Prüfung', 'orange'], active: ['aktiv', 'green'], reserved: ['reserviert', 'blue'], sold: ['verkauft', ''], removed: ['entfernt', 'red'], expired: ['abgelaufen', ''], paused: ['pausiert', ''] };
@@ -1323,7 +1325,7 @@
   }
 
   /** Neues Selfie neben Ausweis-Vorderseite (und dem vorherigen Selfie), mit Anmeldung geladen */
-  const MARKET_TABS = ['review', 'reported', 'active', 'removed', 'all', 'disputes', 'purchases', 'users', 'orders', 'business', 'shops', 'sites', 'ads', 'groups', 'promotions'];
+  const MARKET_TABS = ['review', 'reported', 'active', 'removed', 'all', 'disputes', 'purchases', 'users', 'orders', 'business', 'shops', 'sites', 'ads', 'groups', 'helfer', 'promotions'];
   /** Reiter im Bereich Marktplatz. Läden, Webseiten, Anzeigen, Händler, Community und Meldungen zu Personen und Aufträgen stehen in eigenen Bereichen (AREAS), behalten aber ihre Adressen */
   const MARKET_OWN = ['review', 'reported', 'active', 'removed', 'all', 'disputes', 'purchases', 'promotions'];
   function marketTabs(st) {
@@ -1486,6 +1488,23 @@
           mod && g.ownCover ? [el('a', { href: g.ownCover, target: '_blank', rel: 'noopener' }, 'Titelbild ansehen'), el('button', { class: 'secondary', onclick: () => { if (confirm(`Eigenes Titelbild von „${g.name}“ entfernen?`)) act(() => api('POST', `/staff/groups/${g.id}`, { dropCover: true }), 'Titelbild entfernt'); } }, 'Titelbild entfernen')] : null),
         open === g.id ? (people.length ? el('table', {}, people.map(p => el('tr', {}, el('td', {}, who(p), ' ', p.waiting ? pill('Anfrage', 'orange') : p.admin ? pill('Admin', 'blue') : null), el('td', { class: 'small muted' }, fmt(p.since)), el('td', {}, el('div', { class: 'row' },
           p.waiting ? (mod ? [person(g, p, 'accept', 'Annehmen', ' '), person(g, p, 'decline', 'Ablehnen')] : null) : [boss ? person(g, p, p.admin ? 'member' : 'admin', p.admin ? 'Admin zurückstufen' : 'Zum Admin machen') : null, mod ? person(g, p, 'remove', 'Entfernen', 'danger') : null]))))) : el('p', { class: 'muted small' }, 'Noch keine Mitglieder.')) : null))];
+  }
+  /* Helfer & Handwerker (backend/src/services.ts): Anfragen und eingetragene Helfer, unzulässige Anfragen beenden */
+  async function services() {
+    const d = await api('GET', '/staff/services'), mod = can('market.moderate');
+    const STATE = { open: ['offen', 'orange'], booked: ['gebucht', 'blue'], done: ['erledigt', 'green'], cancelled: ['abgesagt', ''], expired: ['abgelaufen', ''] }, BY = { customer: 'Kunde', helper: 'Helfer', team: 'Team' };
+    const remove = j => { const reason = prompt(`„${j.title}“ beenden? Grund (sehen Kunde und Helfer, mind. 5 Zeichen):`); if (reason && reason.trim().length >= 5) act(() => api('POST', `/staff/services/jobs/${j.id}/remove`, { reason: reason.trim() }), 'Anfrage entfernt'); else if (reason !== null) toast('Bitte einen Grund mit mindestens 5 Zeichen angeben.'); };
+    const person = p => el('a', { href: `#/users/${p.id}` }, p.name);
+    return [d.live ? null : el('div', { class: 'card' }, d.directPay ? 'Der Bereich ist ausgeschaltet. Der Inhaber schaltet ihn unter Einstellungen → Schalter ein.' : 'Der Bereich ist zu, solange Kunden über BringMove bezahlen. Für Helfer gibt es diese Zahlung noch nicht.'),
+      el('p', { class: 'muted' }, `${d.counts.helpers} Helfer aktiv · ${d.counts.open} offen · ${d.counts.booked} gebucht · ${d.counts.done} erledigt`),
+      el('h2', {}, 'Anfragen'), !d.jobs.length ? empty('Noch keine Anfragen.') : null,
+      d.jobs.map(j => el('div', { class: 'card', 'data-job': j.id }, el('div', { class: 'row between' }, el('div', {}, el('h2', { style: 'margin:0' }, j.title), el('div', { class: 'muted small' }, `${j.kindLabel} · ${j.when} · ${j.zip} ${j.place}`)), pill(...STATE[j.status])),
+        j.details ? el('p', { class: 'small' }, j.details) : null, j.photos.length ? el('div', { class: 'row' }, j.photos.map((p, i) => el('a', { href: p, target: '_blank', rel: 'noopener' }, `Foto ${i + 1}`))) : null,
+        el('div', { class: 'small muted' }, 'Kunde: ', person(j.customer), j.helper ? [' · Helfer: ', person(j.helper), j.price != null ? ` · ${euro(j.price)}` : ''] : ` · ${j.offers} ${j.offers === 1 ? 'Angebot' : 'Angebote'}`),
+        j.reason ? el('div', { class: 'small muted' }, `Beendet von ${BY[j.cancelledBy] || '–'}: ${j.reason}`) : null,
+        mod && ['open', 'booked'].includes(j.status) ? el('div', { class: 'row', style: 'margin-top:8px' }, el('button', { class: 'danger', onclick: () => remove(j) }, 'Anfrage entfernen')) : null)),
+      el('h2', {}, 'Helfer'), !d.helpers.length ? empty('Noch hat sich niemand als Helfer eingetragen.') : null,
+      d.helpers.map(h => el('div', { class: 'card' }, el('div', { class: 'row between' }, el('b', {}, person(h)), h.active ? pill('aktiv', 'green') : pill('pausiert', '')), el('div', { class: 'small muted' }, `${h.skills.join(', ') || 'keine Arbeit ausgewählt'} · ${h.done} erledigt${h.rating != null ? ` · ${String(h.rating).replace('.', ',')} Sterne (${h.ratingCount})` : ''}`), h.about ? el('p', { class: 'small' }, h.about) : null))];
   }
   async function marketShops() {
     const list = await api('GET', '/staff/shops').catch(e => { if (e.code === 'not_found') return null; throw e; });

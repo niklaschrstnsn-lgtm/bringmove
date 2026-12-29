@@ -151,7 +151,7 @@ function photoIds(b: Body, uid: string) {
 }
 /** Foto samt Datei löschen, außer es wird noch anderswo gebraucht (Tabellen mit Fremdschlüssel lehnen das Löschen selbst ab) */
 export function dropPhoto(uploadId: string) {
-  const elsewhere = [['users', 'avatar_upload'], ['shops', 'logo_id'], ['shops', 'cover_id'], ['shop_products', 'image_id'], ['shop_posts', 'image_id'], ['business_ads', 'image_id'], ['community_covers', 'upload_id'], ['community_images', 'upload_id']] as const;
+  const elsewhere = [['users', 'avatar_upload'], ['shops', 'logo_id'], ['shops', 'cover_id'], ['shop_products', 'image_id'], ['shop_posts', 'image_id'], ['business_ads', 'image_id'], ['community_covers', 'upload_id'], ['community_images', 'upload_id'], ['service_photos', 'upload_id']] as const;
   if (elsewhere.some(([t, c]) => one(`SELECT 1 FROM ${t} WHERE ${c} = ?`, uploadId))) return;
   const file = one('SELECT file FROM uploads WHERE id = ?', uploadId)?.file as string | undefined;
   try { run('DELETE FROM uploads WHERE id = ?', uploadId); } catch { return; }

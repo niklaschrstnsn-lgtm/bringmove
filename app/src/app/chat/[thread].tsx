@@ -22,6 +22,7 @@ function aboutPath(thread: string, driver: boolean) {
   const [kind, id] = thread.split(':');
   if (kind === 'order') return driver ? `/driver/job/${id}` : `/customer/order/${id}`;
   if (kind === 'listing') return driver ? '/driver/listings' : `/listings/${id}`;
+  if (kind === 'service') return `/helfer/${id}`;
   return kind === 'item' ? `/market/item/${id}` : null;
 }
 const INPUT_MAX = 120; // etwa fünf Zeilen, danach wird im Feld gescrollt

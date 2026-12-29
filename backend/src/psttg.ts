@@ -27,7 +27,9 @@ function deliveries(uid: string) {
     .map(o => {
       const refunded = one('SELECT COALESCE(SUM(price_part_cents), 0) c FROM order_refunds WHERE order_id = ?', o.id)!.c as number;
       return { at: o.delivered_at as number, revenue: Math.max(0, o.price_cents - refunded), fee: orderMoney(o).feeNetCents ?? 0, tip: (o.tip ?? 0) as number };
-    });
+    })
+    // erledigte Arbeiten als Helfer (services.ts), immer direkt bezahlt und ohne Gebühr
+    .concat(all(`SELECT done_at, price_cents FROM service_jobs WHERE provider_id = ? AND status = 'done'`, uid).map(j => ({ at: j.done_at as number, revenue: j.price_cents as number, fee: 0, tip: 0 })));
 }
 export function refreshProvider(uid: string) {
   const sums = new Map<number, { n: number; revenue: number; fee: number; tip: number }>();
@@ -48,7 +50,7 @@ export function rollingTotals(uid: string, t = now()) {
 }
 /** Täglicher Abgleich (Hintergrundaufgabe): fängt Erstattungen und Altbestand ein */
 export function refreshAllProviders() {
-  const ids = all(`SELECT DISTINCT driver_id id FROM orders WHERE status = 'delivered' AND driver_id IS NOT NULL`);
+  const ids = all(`SELECT DISTINCT driver_id id FROM orders WHERE status = 'delivered' AND driver_id IS NOT NULL UNION SELECT provider_id FROM service_jobs WHERE status = 'done'`);
   for (const r of ids) refreshProvider(r.id);
   return { providers: ids.length };
 }

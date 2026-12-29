@@ -1,6 +1,6 @@
 /* Bereiche in der Konsole ein- und ausschalten (Wunsch Eigentümer 25.12.2026), ohne Render und ohne Deploy.
  *  - Nur der Inhaber (Recht system.manage), jede Änderung steht im Audit-Protokoll. Daten werden dabei nie gelöscht.
- *  - Solange hier nichts gewählt wurde, gilt der Wert vom Server (GROUPS, LOCAL, MARKET, ADS, NEARBY). Danach gilt die Wahl aus der Konsole.
+ *  - Solange hier nichts gewählt wurde, gilt der Wert vom Server (GROUPS, LOCAL, MARKET, ADS, NEARBY, SERVICES). Danach gilt die Wahl aus der Konsole.
  *  - Steht auf dem Server ausdrücklich „off“, bleibt der Bereich aus und lässt sich hier nicht einschalten (Notbremse).
  *  - Alle Stellen lesen config.<schlüssel> erst bei der Anfrage, deshalb wirkt eine Änderung sofort. */
 import type { FastifyInstance } from 'fastify';
@@ -9,7 +9,7 @@ import { all, now, run } from './db.ts';
 import { fail } from './domain.ts';
 import { audit, requireStaff } from './staff.ts';
 
-type Key = 'groups' | 'local' | 'market' | 'ads' | 'nearby';
+type Key = 'groups' | 'local' | 'market' | 'ads' | 'nearby' | 'services';
 const SWITCHES: { key: Key; env: string; label: string; text: string; onText: string; offText: string }[] = [
   { key: 'groups', env: 'GROUPS', label: 'Community', text: 'Gruppen, Beiträge und private Nachrichten für Kunden und Kuriere.',
     onText: 'Alle Kunden und Kuriere mit Zugang zur App sehen dann Gruppen, Beiträge und private Nachrichten.',
@@ -26,8 +26,11 @@ const SWITCHES: { key: Key; env: string; label: string; text: string; onText: st
   { key: 'nearby', env: 'NEARBY', label: 'In deiner Nähe', text: 'Liste auf der Startseite der Kunden: neue Inserate, Beiträge und Geschäfte aus der Umgebung, sortiert nach festen Regeln.',
     onText: 'Alle Kunden sehen dann die Liste auf ihrer Startseite. Darin steht nur, was in den eingeschalteten Bereichen wirklich eingestellt wurde.',
     offText: 'Die Liste verschwindet von der Startseite. Die Bereiche selbst ändern sich nicht.' },
+  { key: 'services', env: 'SERVICES', label: 'Helfer & Handwerker', text: 'Möbelaufbau, Tragehilfe und Gartenhilfe: Kunden fragen an, geprüfte Kurierkonten nennen ihren Preis.',
+    onText: 'Kunden können dann Hilfe anfragen, und Kuriere können sich als Helfer eintragen und Angebote abgeben. Bitte erst einschalten, wenn Handwerkskammer und Anwalt die Liste der Arbeiten bestätigt haben und es ein paar Helfer gibt.',
+    offText: 'Niemand kann dann noch Hilfe anfragen oder anbieten. Schon gebuchte Arbeiten laufen zu Ende. Es wird nichts gelöscht.' },
 ];
-const server: Record<Key, boolean> = { groups: config.groups, local: config.local, market: config.market, ads: config.ads, nearby: config.nearby }; // Werte vom Server beim Start
+const server: Record<Key, boolean> = { groups: config.groups, local: config.local, market: config.market, ads: config.ads, nearby: config.nearby, services: config.services }; // Werte vom Server beim Start
 const locked = (env: string) => process.env[env] === 'off';
 const saved = () => new Map(all('SELECT * FROM feature_switches').map(r => [r.key as string, r]));
 

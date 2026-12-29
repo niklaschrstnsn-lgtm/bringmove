@@ -23,6 +23,8 @@ import { useMarketLive } from '@/lib/market';
 import { shopsLive } from '@/lib/shops';
 import { sitesLive } from '@/lib/local';
 import { NearbySection } from '@/components/Nearby';
+import { ServiceNow } from '@/components/ServiceParts';
+import { useServicesLive } from '@/lib/services';
 import { AdSlot } from '@/components/AdSlot';
 import { useNow, useOrders } from '@/lib/hooks';
 import { firstName } from '@/lib/format';
@@ -104,9 +106,10 @@ function Running({ orders }: { orders: Order[] }) {
 /** Weitere Bereiche: nur, was man schon nutzen kann (App-Test 25.12.2026: kein „Bald“ mehr vor dem Start) */
 function Discover() {
   const { me } = useSession();
-  const market = useMarketLive(), shops = shopsLive() || sitesLive(), groups = useGroupsLive() && !!me;
+  const helpers = useServicesLive(), market = useMarketLive(), shops = shopsLive() || sitesLive(), groups = useGroupsLive() && !!me;
   const go = (to: string) => () => router.navigate(to as any);
   return <View><HomeHead title="Entdecken" /><HomeRows rows={[
+    ...(helpers ? [{ icon: 'wrench' as const, label: 'Helfer & Handwerker', text: 'Möbelaufbau, Tragen, Garten', onPress: go('/helfer') }] : []),
     ...(groups ? [{ icon: 'box' as const, label: 'Meine Aufträge', onPress: go('/customer/orders') }] : []), // „Aufträge“ steht dann nicht in der Leiste (TabBar)
     ...(market ? [{ icon: 'store' as const, label: 'Marktplatz', onPress: go(marketPath(me)) }] : []),
     ...(shops ? [{ icon: 'tag' as const, label: 'Läden in deiner Nähe', onPress: go('/shops') }] : []),
@@ -149,7 +152,7 @@ export function CustomerHome() {
 
         <NextTask active={running} unrated={unrated} />
         <HomeTiles items={KINDS.map(k => ({ icon: k.icon, label: k.label, onPress: () => open({ art: k.art }) }))} />
-        <Running orders={running} />
+        <Running orders={running} /><ServiceNow role="customer" />
         <SavedDrafts />
         <AdSlot place="home" />
         <NearbySection />
