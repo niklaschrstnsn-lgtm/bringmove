@@ -6,6 +6,7 @@ import { backupEnabled, backupDatabase } from './backup.ts';
 import { registerBusinessRoutes } from './business.ts';
 import { registerShopRoutes, forgetShops, shopsFor } from './shops.ts';
 import { teamNews } from './teamnews.ts';
+import { forgetServices, registerServiceRoutes, serviceActive, servicesLive, servicesTick, serviceThreadAccess, serviceThreadsOf } from './services.ts';
 import { cleanupNearby, registerNearbyRoutes } from './nearby.ts';
 import { adsTick, forgetAds, registerAdRoutes } from './bizads.ts';
 import { registerLocalRoutes, forgetLocal, forgetLocalFollows, localCount, localFor } from './local.ts';
@@ -127,7 +128,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.get('/api/health', async () => ({ ok: true, time: now(), commit: (process.env.RENDER_GIT_COMMIT ?? '').slice(0, 7) || null }));
   app.get('/api/vehicles', async () => vehicleCatalog());
   app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100, paymentTest: !config.directPay && config.paymentProvider !== 'stripe', paymentMode: config.directPay ? 'direct' : 'platform', // direct = Kunden zahlen direkt an Kurier und Verkäufer, keine Gebühren (directpay.ts)
-    beta: !!config.betaCode, shopSignup: shopSignupOpen(), /* ohne Einladungscode, auch im Vorstart */ shopOpen: config.local || (config.shops && !config.betaCode && !config.appClosed), local: config.local, /* öffentliche Seiten von Geschäften */ localSites: localCount(), groups: config.groups, market: config.market, ads: config.ads, nearby: config.nearby, contactGate: config.contactGate, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || `${appBase()}/login` } : null, webBundle, shopBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null,
+    beta: !!config.betaCode, shopSignup: shopSignupOpen(), /* ohne Einladungscode, auch im Vorstart */ shopOpen: config.local || (config.shops && !config.betaCode && !config.appClosed), local: config.local, /* öffentliche Seiten von Geschäften */ localSites: localCount(), groups: config.groups, market: config.market, ads: config.ads, nearby: config.nearby, services: servicesLive(), contactGate: config.contactGate, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || `${appBase()}/login` } : null, webBundle, shopBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null,
     // Auftraggeber: Lieferpreis + Servicegebühr; Kurier: Lieferpreis − Provision (pricing.ts). costGuide = unverbindlicher Fahrtkosten-Richtwert
     fees: { serviceFee: config.serviceFeeCents / 100, commissionPercent: config.platformFeePercent }, costGuide: { perKm: config.costGuideCentsPerKm / 100 } }));
 
@@ -423,6 +424,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       fail(409, 'staff_account', 'Dieses Konto ist ein Zugang zur BringMove-Konsole und kann nicht in der App gelöscht werden. Ein Inhaber kann es in der Konsole unter „Team“ deaktivieren.');
     const active = one(`SELECT 1 FROM orders WHERE (customer_id = ? OR driver_id = ?) AND status IN ('confirmed','at_pickup','in_transit','at_dropoff')`, a.userId, a.userId);
     if (active) fail(409, 'active_order', 'Konto löschen ist nicht möglich, solange ein Auftrag läuft. Schließe zuerst deinen aktiven Auftrag ab.');
+    if (serviceActive(a.userId)) fail(409, 'active_order', 'Konto löschen ist nicht möglich, solange eine Arbeit bei „Helfer & Handwerker“ gebucht ist. Schließe sie zuerst ab oder sag sie ab.');
     const open = openSellerMoney(a.userId);
     if (open) fail(409, 'open_sales', `Konto löschen ist noch nicht möglich: ${money(open)} aus Verkäufen sind noch nicht bei dir angekommen. Schließe laufende Verkäufe ab und richte dein Auszahlungskonto ein (Marktplatz → Verkaufserlöse).`);
     // Neue (private) Prüfunterlagen werden mit dem Konto gelöscht, Altbestand vorerst nicht (documents.ts) – Dateien erst nach der Transaktion
@@ -430,7 +432,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       run(`UPDATE orders SET status = 'cancelled', cancelled_by = 'customer', cancelled_at = ? WHERE customer_id = ? AND status = 'open'`, now(), a.userId);
       run(`UPDATE offers SET status = 'withdrawn' WHERE driver_id = ? AND status = 'pending'`, a.userId);
       rememberPrivateUsage(a.userId); rememberSuspended(a.userId); forgetWatch(a.userId);
-      onAccountDeleted(a.userId); forgetShops(a.userId); forgetAds(a.userId); run('DELETE FROM nearby_hidden WHERE user_id = ?', a.userId); forgetLocal(a.userId); forgetLocalFollows(a.userId); forgetGroups(a.userId); forgetPeople(a.userId); forgetShopAccount(a.userId);
+      onAccountDeleted(a.userId); forgetServices(a.userId); forgetShops(a.userId); forgetAds(a.userId); run('DELETE FROM nearby_hidden WHERE user_id = ?', a.userId); forgetLocal(a.userId); forgetLocalFollows(a.userId); forgetGroups(a.userId); forgetPeople(a.userId); forgetShopAccount(a.userId);
       onPayeeAccountDeleted(a.userId);
       run(`UPDATE users SET deleted_at = ?, email = ?, first_name = 'Gelöschtes', last_name = 'Konto', phone = NULL, middle_name = NULL, avatar_upload = NULL, bio = NULL, google_sub = NULL, apple_sub = NULL WHERE id = ?`, now(), `deleted-${a.userId}@bringmove.invalid`, a.userId);
       run('UPDATE sessions SET revoked = 1 WHERE user_id = ?', a.userId);
@@ -724,7 +726,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     const list = orders.map(o => ({ thread: `order:${o.id}`, orderId: o.id, title: o.customer_id === uid ? userNameSafe(o.assigned_driver_id ?? o.driver_id) : `${userNameSafe(o.customer_id)} (Kunde)`, subtitle: o.title, image: O.uploadUrl(o.image), canWrite: O.isRide(o.status), other: { id: (o.customer_id === uid ? o.assigned_driver_id ?? o.driver_id : o.customer_id) as string, photo: null as string | null } }));
     list.unshift({ thread: `support:${uid}`, orderId: null as any, title: 'BringMove Support', subtitle: '', image: null, canWrite: true, other: null as any });
     // other = Gesprächspartner für das Bild in der Liste (ohne: Support und Marktplatz, dort zählt der Gegenstand)
-    return [...list, ...listingThreadsOf(uid, userNameSafe), ...itemThreadsOf(uid).map(t => ({ ...t, other: null })), ...personThreadsOf(uid)];
+    return [...list, ...listingThreadsOf(uid, userNameSafe), ...itemThreadsOf(uid).map(t => ({ ...t, other: null })), ...personThreadsOf(uid), ...serviceThreadsOf(uid)];
   }
   const userNameSafe = (uid: string) => { const u = one('SELECT first_name, last_name FROM users WHERE id = ?', uid); return u ? shortName(u.first_name, u.last_name) : '–'; };
   function canAccess(uid: string, thread: string) {
@@ -732,6 +734,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (thread.startsWith('listing:')) { listingThreadAccess(uid, thread); return; }
     if (thread.startsWith('item:')) { itemThreadAccess(uid, thread); return; }
     if (thread.startsWith('person:')) { if (!personThreadAccess(uid, thread)) fail(404, 'not_found', 'Unterhaltung nicht gefunden.'); return; }
+    if (thread.startsWith('service:')) { if (!serviceThreadAccess(uid, thread)) fail(404, 'not_found', 'Unterhaltung nicht gefunden.'); return; }
     const m = thread.match(/^order:(.+)$/);
     const o = m && one('SELECT customer_id, driver_id, assigned_driver_id FROM orders WHERE id = ?', m[1]);
     if (!o || (o.customer_id !== uid && !canDrive(o, uid))) fail(404, 'not_found', 'Unterhaltung nicht gefunden.');
@@ -778,6 +781,12 @@ export async function buildApp(): Promise<FastifyInstance> {
   };
   function assertMessageAllowedIn(uid: string, thread: string, body: string) {
     if (thread.startsWith('support:')) return;
+    const sv = serviceThreadAccess(uid, thread);
+    if (sv) { // Helfer & Handwerker: vor der Buchung keine Kontaktdaten
+      if (!sv.canWrite) fail(409, 'closed', 'Dieser Chat ist abgeschlossen.');
+      assertChatOpen(uid, thread); const bad = messageFindings(body, sv.released); if (bad.length) blockedAttempt(uid, thread, bad, body);
+      return;
+    }
     const role = replyRole(uid, thread);
     if (freeText(thread)) {
       if (isReply(thread, role, body)) return; // Knöpfe gehen immer, auch wenn freier Text gesperrt ist
@@ -815,6 +824,8 @@ export async function buildApp(): Promise<FastifyInstance> {
     }
     const lt = listingThreadAccess(a.userId, thread);
     if (lt) notify(lt.other, { type: 'message', title: userNameSafe(a.userId), body: `Zu „${lt.listing.title}“: ${body.slice(0, 100)}`, link: { screen: 'chat', params: { thread } } });
+    const sv = serviceThreadAccess(a.userId, thread);
+    if (sv) notify(sv.other, { type: 'message', title: userNameSafe(a.userId), body: `Zu „${sv.job.title}“: ${body.slice(0, 100)}`, link: { screen: 'chat', params: { thread } } });
     const it = itemThreadAccess(a.userId, thread);
     if (it) { assertItemMessage(a.userId, it); touchItemThread(thread, it.item); notify(it.other, { type: 'message', title: userNameSafe(a.userId), body: `Marktplatz „${it.item.title}“: ${body.slice(0, 100)}`, link: { screen: 'chat', params: { thread } } }); }
     const m = thread.match(/^order:(.+)$/);
@@ -854,6 +865,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     let other: string | null = null;
     if (thread.startsWith('item:')) other = itemThreadAccess(a.userId, thread)?.other ?? null;
     else if (thread.startsWith('person:')) other = personThreadAccess(a.userId, thread)?.other ?? null;
+    else if (thread.startsWith('service:')) other = serviceThreadAccess(a.userId, thread)?.other ?? null;
     else if (thread.startsWith('listing:')) other = listingThreadAccess(a.userId, thread)?.other ?? null;
     else { const m = thread.match(/^order:(.+)$/); const o = m && O.getOrder(m[1]); if (o) other = o.customer_id === a.userId ? (o.assigned_driver_id ?? o.driver_id) : o.customer_id; }
     if (!other) fail(400, 'validation', 'In diesem Chat kannst du niemanden melden.');
@@ -944,6 +956,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerMarketRoutes(app);
   registerAdRoutes(app);
   registerNearbyRoutes(app);
+  registerServiceRoutes(app);
   registerBusinessRoutes(app);
   registerShopRoutes(app); registerShopExtraRoutes(app);
   registerLocalRoutes(app);
@@ -968,6 +981,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   /* ================= Hintergrundaufgaben (jobs.ts) ================= */
   registerJob('orders.expire', 'Abgelaufene Anfragen schließen', 60_000, () => O.expireOrders());
   registerJob('nearby.cleanup', 'In deiner Nähe: alte Ausblendungen löschen', 24 * 3600_000, () => cleanupNearby());
+  registerJob('services.tick', 'Helfer & Handwerker: Fristen und Löschen', 10 * 60_000, () => { servicesTick(); });
   registerJob('team.news', 'E-Mail an das Team: Neues zu prüfen', 10 * 60_000, () => { teamNews(); });
   registerJob('ads.tick', 'Anzeigen von Geschäften: Zahlungsfrist und Ende', 10 * 60_000, () => adsTick());
   registerJob('market.tick', 'Marktplatz-Fristen (Reservierung, Abschluss, Erinnerungen)', 5 * 60_000, () => marketTick(true));

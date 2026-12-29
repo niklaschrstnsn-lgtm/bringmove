@@ -17,6 +17,7 @@ import { MAX_W, Sheet, T } from './ui';
 import { useDesk } from '@/lib/desk';
 import { useSession } from '@/lib/session';
 import { useMarketLive } from '@/lib/market';
+import { useServicesLive } from '@/lib/services';
 import { useCommunityBar } from '@/lib/groups';
 import { CO } from './Community';
 
@@ -29,8 +30,8 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle, des
   const community = useCommunityBar() && role === 'customer', at = state.routes[state.index]?.name;
   const active = !community ? at : at === 'gruppen' ? 'community' : ['community', 'messages', 'profile'].includes(at) ? at : 'index';
   const [pick, setPick] = useState(false);
-  const choose = (path: '/customer/request' | '/market/sell' | '/market/sell?kind=wanted' | '/listings' | '/groups/write/neu' | '/customer/orders') => { setPick(false); if (path === '/customer/orders') router.navigate(path); else router.push(path as any); };
-  const market = useMarketLive(), slim = useWindowDimensions().width < 350; // sehr schmale Handys: „Nachrichten“ muss ganz hineinpassen
+  const choose = (path: '/customer/request' | '/market/sell' | '/market/sell?kind=wanted' | '/listings' | '/groups/write/neu' | '/helfer' | '/customer/orders') => { setPick(false); if (path === '/customer/orders') router.navigate(path); else router.push(path as any); };
+  const market = useMarketLive(), helpers = useServicesLive(), slim = useWindowDimensions().width < 350; // sehr schmale Handys: „Nachrichten“ muss ganz hineinpassen
   const deskOn = useDesk();
   if (deskOn && role === 'shop') return null; // am Computer steht das Menü oben (DeskBar)
   if (easy.on && role === 'customer') return <EasyBar state={state} navigateToTab={navigateToTab} unread={me?.unreadMessages} bottom={insets.bottom} />;
@@ -103,6 +104,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle, des
         <Choice icon="tag" title="Artikel verkaufen" text="Stell deinen Gegenstand auf den BringMove-Marktplatz – auf Wunsch mit Lieferung." onPress={() => choose('/market/sell')} />
         <Choice icon="search" title="Gesuch aufgeben" text="Du suchst etwas Bestimmtes? Andere können es dir anbieten." onPress={() => choose('/market/sell?kind=wanted')} />
       </>}
+      {helpers && <Choice icon="wrench" title="Helfer anfragen" text="Möbelaufbau, Tragehilfe oder Gartenhilfe: Helfer nennen dir einen festen Preis." onPress={() => choose('/helfer')} />}
       <Choice icon="car" title="Kurier-Angebote durchstöbern" text="Preise von Kurieren direkt buchen oder anschreiben." onPress={() => choose('/listings')} />
       {community && <><Choice icon="pencil" title="Beitrag schreiben" text="Etwas verschenken, anbieten, suchen oder um Hilfe bitten, in einer deiner Gruppen." onPress={() => choose('/groups/write/neu')} />
         <Choice icon="box" title="Meine Aufträge" text="Laufende und frühere Aufträge ansehen." onPress={() => choose('/customer/orders')} /></>}

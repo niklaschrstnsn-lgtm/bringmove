@@ -64,6 +64,7 @@ function targetOf(link?: Link): string | undefined {
     'customer/offers': `/customer/offers/${p.id}`, 'customer/order': `/customer/order/${p.id}`, 'customer/code': `/customer/code/${p.id}`, 'customer/track': `/customer/track/${p.id}`,
     'customer/delay': `/customer/delay/${p.id}`, 'customer/rate': `/customer/rate/${p.id}`, 'driver/job': `/driver/job/${p.id}`, 'driver/ride': '/driver/ride', 'driver/earnings': '/driver/earnings', 'driver/team': '/driver/team', 'driver/profile': '/driver/profile',
     driver: '/driver', 'driver/payout-account': '/driver/payout-account', 'driver/onboarding': '/driver/onboarding', 'driver/selfie': '/driver/selfie', 'driver/private': '/driver/private', identity: '/identity',
+    services: '/helfer', 'services/job': `/helfer/${p.id}`,
     chat: `/chat/${encodeURIComponent(p.thread ?? '')}`, case: `/case/${p.id}`,
     shop: `/shops/${p.id}`, 'shops/shop': `/shops/${p.id}`, 'shops/mine': '/shops/mine', local: '/local', 'local/ads': '/local/ads', 'local/site': `/site/${p.slug}`, 'shops/plan': '/shops/plan', 'shops/desk': '/shops/desk', 'shops/reservations': '/shops/reservations', 'groups/group': `/groups/${p.id}`, 'groups/post': `/groups/post/${p.id}`,
     'market/item': `/market/item/${p.id}`, 'market/purchase': `/market/purchase/${p.id}`, 'market/business': '/market/business', 'market/payouts': '/market/payouts', market: marketPath(queryClient.getQueryData<Me>(['me'])), 'market/search': `${marketPath(queryClient.getQueryData<Me>(['me']))}?search=${p.id}`,
@@ -170,11 +171,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 }
 
 /** Hier wird gerade etwas eingegeben, übergeben oder gelesen: neue Benachrichtigungen nur an der Glocke zählen, nicht einblenden */
-const QUIET = /^\/(login|register|forgot|reset|password|edit|bio|identity|problem|chat|inbox|notifications|help\/(kontakt|assistent)|customer\/(request|requested|verify|rate|reschedule)|driver\/(onboarding|selfie|pickup|drop|complete|issue|listing|vehicle|payout-account)|market\/sell)(\/|$)/;
+const QUIET = /^\/(login|register|forgot|reset|password|edit|bio|identity|problem|chat|inbox|notifications|help\/(kontakt|assistent)|customer\/(request|requested|verify|rate|reschedule)|driver\/(onboarding|selfie|pickup|drop|complete|issue|listing|vehicle|payout-account)|market\/sell|helfer\/(neu|profil))(\/|$)/;
 
 /** Diese Meldungen öffnen ein Fenster (components/LivePopups.tsx). Dort zusätzlich still: Buchen und Bezahlen, Angebot abgeben, Navigation, Übergabe und Formulare */
 export const POPUP_TYPES = ['at_dropoff', 'direct_booking'];
-const POPUP_QUIET = /^\/(address|security|email-confirm|case|withdrawal|privacy|customer\/(code|offers|delay)|driver\/(job|nav|delay|area|availability|location|modes|team|join|welcome)|market\/(purchase|business|payouts|searches|location|item))(\/|$)/;
+const POPUP_QUIET = /^\/(address|security|email-confirm|case|withdrawal|privacy|customer\/(code|offers|delay)|driver\/(job|nav|delay|area|availability|location|modes|team|join|welcome)|helfer|market\/(purchase|business|payouts|searches|location|item))(\/|$)/;
 export const popupQuiet = (path: string) => QUIET.test(path) || POPUP_QUIET.test(path);
 
 /** Der Abholcode steht auf allen Kundenseiten schon als Aufgabe (components/PickupCode.tsx), dort kein Toast mit demselben Text (Nachtest 25.12.2026).

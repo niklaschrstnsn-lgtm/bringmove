@@ -30,6 +30,11 @@ function info(thread: string, t: number): { people: string[]; held: boolean } | 
     const o = one('SELECT * FROM orders WHERE id = ?', a); if (!o) return null;
     return { people: [o.customer_id, o.driver_id, o.assigned_driver_id].filter(Boolean), held: orderHeld(o, t) };
   }
+  if (kind === 'service') { // Helfer & Handwerker: Anfrage und Helfer
+    const j = one('SELECT * FROM service_jobs WHERE id = ?', a); if (!j) return null;
+    const mine = j.provider_id === b; // ohne Buchung kein Nachweis nötig
+    return { people: [j.customer_id, b], held: j.status === 'open' || (mine && (j.status === 'booked' || Math.max(j.done_at ?? 0, j.ended_at ?? 0) > t - KEEP_PROOF_DAYS * DAY)) };
+  }
   if (kind === 'listing') {
     const l = one('SELECT driver_id FROM listings WHERE id = ?', a); if (!l) return null;
     return { people: [l.driver_id, b], held: all('SELECT * FROM orders WHERE listing_id = ? AND customer_id = ?', a, b).some(o => orderHeld(o, t)) };

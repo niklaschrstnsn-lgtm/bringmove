@@ -22,9 +22,10 @@ export const CONFIRMATIONS = {
   insurance: { version: '2026-12-21', text: 'Mir ist bekannt, dass private Kfz- und Privathaftpflichtversicherungen gewerbliche Fahrten bzw. entgeltliche Lieferungen – mit dem Auto, dem Fahrrad oder zu Fuß – in der Regel nicht abdecken und ich selbst für ausreichenden Versicherungsschutz verantwortlich bin.' },
   independent: { version: '2026-12-21', text: 'Mir ist bekannt, dass ich nicht bei BringMove angestellt bin. Ich entscheide selbst, ob, wann und zu welchem Preis ich Aufträge übernehme. Eine Ablehnung hat keine Nachteile.' },
   license: { version: '2026-12-23', text: 'Ich habe einen gültigen Führerschein für das Fahrzeug, mit dem ich Aufträge fahre. Darf ich nicht mehr fahren, nehme ich mit dem Auto keine Aufträge mehr an.' },
+  services: { version: '2026-12-29', text: 'Ich biete nur Arbeiten an, die ich sicher kann und ohne Meisterbrief oder besondere Zulassung ausführen darf. Arbeiten an Strom, Gas und Wasser übernehme ich nicht. Ich arbeite auf eigene Rechnung und kümmere mich selbst um Gewerbe, Steuern und eine Haftpflichtversicherung, die solche Arbeiten abdeckt.' },
   company_insurance: { version: '2026-12-21', text: 'Für mein Unternehmen besteht eine Betriebshaftpflicht- und Güterschadenversicherung.' },
 } as const;
-const LABEL: Record<string, string> = { duties: 'Eigenverantwortung, Gewerbe, Steuern', insurance: 'Versicherungsschutz', independent: 'Keine Anstellung bei BringMove', company_insurance: 'Versicherung des Unternehmens', license: 'Gültiger Führerschein' };
+const LABEL: Record<string, string> = { duties: 'Eigenverantwortung, Gewerbe, Steuern', insurance: 'Versicherungsschutz', independent: 'Keine Anstellung bei BringMove', company_insurance: 'Versicherung des Unternehmens', license: 'Gültiger Führerschein', services: 'Helfer & Handwerker' };
 /** Wortlaut zu einer Textfassung; null = nicht gespeichert ('altbestand' vor Einführung des Protokolls) */
 const textOf = (key: string, version: string): string | null => {
   const cur = CONFIRMATIONS[key as ConfirmationKey];

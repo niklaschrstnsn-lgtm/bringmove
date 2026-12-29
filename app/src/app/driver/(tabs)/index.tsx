@@ -8,7 +8,9 @@ import { useQuery } from '@tanstack/react-query';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { Button, Card, Chip, HeaderMain, Icon, IconFill, Info, LinkBtn, Screen, SectionHeader, Soft, T, Task, Thumb, Toggle } from '@/components/ui';
 import { HomeHero, HomeSheet, homeCard } from '@/components/HomeHero';
-import { HomeHead, HomeNow, HomeNumbers, HomeTiles } from '@/components/HomeParts';
+import { HomeHead, HomeNow, HomeNumbers, HomeRows, HomeTiles } from '@/components/HomeParts';
+import { ServiceNow } from '@/components/ServiceParts';
+import { useServicesLive } from '@/lib/services';
 import { C, F, pen, paint } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
 import { useAction, useNow } from '@/lib/hooks';
@@ -146,7 +148,7 @@ export default function DriverHome() {
     { icon: 'chart', label: 'Einnahmen', onPress: () => router.push('/driver/earnings') },
     own ? { icon: 'tag', label: 'Festpreis-Angebote', name: 'Meine Festpreis-Angebote', onPress: () => router.push('/driver/listings') } : { icon: 'tag', label: 'Festpreis-Angebot', name: 'Festpreis-Angebot erstellen', onPress: () => router.push('/driver/listing') },
   ]} />;
-  const others = useOtherJobs(false, !!ok && !current && !me?.employer);
+  const helpers = useServicesLive(), others = useOtherJobs(false, !!ok && !current && !me?.employer);
   const { run } = useAction();
   const header = <HeaderMain role="driver" />;
   const pushPrompt = <>
@@ -245,7 +247,7 @@ export default function DriverHome() {
   return (
     <Home title={jobs.length ? (jobs.length === 1 ? '1 Auftrag passt zu dir' : `${jobs.length} Aufträge passen zu dir`) : undefined}>
       <OnlineCard online={d.online} onChange={setOnline} notifyOffline={d.workArea?.notifyOffline} />
-      {pushPrompt}{directList}{tiles}{paused}
+      {pushPrompt}{directList}{tiles}{paused}<ServiceNow role="driver" />
       {later.map(o => <HomeNow key={o.id} icon="cal" kicker={o.assignedTo ? `Geplant, fährt: ${o.assignedTo.name}` : 'Als Nächstes'} title={o.title} text={`${o.window.label} · ${o.pickup.district}`} action="Öffnen" name={`Geplante Lieferfahrt ${o.title}`} onPress={() => router.push(`/driver/job/${o.id}`)} />)}
       <View>
         <HomeHead title={none ? 'Aktuell keine neuen Anfragen' : 'Passt zu dir'} action="Alle ansehen" name="Aufträge ansehen" onAction={() => router.push('/driver/orders')} />
@@ -253,6 +255,7 @@ export default function DriverHome() {
         {none && !!others.data?.length && <T size={14} color={C.navySoft} style={{ marginTop: 6 }}>{others.data.length === 1 ? 'Ein weiterer Auftrag passt gerade nicht zu deinem Profil. Ansehen kannst du ihn.' : `${others.data.length} weitere Aufträge passen gerade nicht zu deinem Profil. Ansehen kannst du sie.`}</T>}
         {!!jobs.length && <View style={{ ...homeCard, overflow: 'hidden', marginTop: d.online ? 0 : 10 }}>{jobs.slice(0, 3).map((o, i) => <JobLine key={o.id} o={o} first={!i} />)}</View>}
       </View>
+      {helpers && <HomeRows rows={[{ icon: 'wrench', label: 'Helfer & Handwerker', text: 'Auch mit Aufbauen, Tragen und Garten Geld verdienen', onPress: () => router.push('/helfer' as any) }]} />}
       {stats}
     </Home>
   );

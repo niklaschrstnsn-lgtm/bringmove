@@ -10,6 +10,8 @@
 > | 4 | Weitere Dienstleistungen, Montage und Alltagshilfe | eigenständige Monteure, Reinigung, Garten, Alltagshilfe (`ALL_IN_ONE_GESAMTPLAN.md`) |
 > | 5 | KI-Funktionen für Kunden, schrittweise | KI-Assistent, Fotoerkennung – nur nach dem Codewort VERSCHMELZEN (`VERSCHMELZEN.md`) |
 >
+> **Vorgezogen (Eigentümer, 29.12.2026):** „Helfer & Handwerker“ mit Möbelaufbau, Tragehilfe und Gartenhilfe (`HELFER.md`), live aus bis zum Schalter. Der Rest von Phase 4 bleibt, wo er ist.
+>
 > Eine spätere Phase beginnt nicht auf Kosten einer früheren. Jede Umsetzung braucht eine eigene, ausdrückliche Freigabe des Eigentümers (Freigaberegeln 21.12.2026, `DECISIONS.md`); diese Tabelle ist keine Freigabe.
 >
 > **Markteintritt (21.12.2026):** Warteliste bundesweit, operativer Pilot zunächst nur in Darmstadt. Bundesweite Verfügbarkeit ist nicht beschlossen; Werbung und Anbieterkommunikation nennen die tatsächliche Verfügbarkeit.

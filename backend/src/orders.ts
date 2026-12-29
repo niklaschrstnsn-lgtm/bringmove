@@ -701,7 +701,8 @@ export function upcomingRides(uid: string) { return all(`SELECT * FROM orders WH
 /** Ist der Fahrer (bzw. das ganze Team eines Unternehmens) zu diesem Termin ausgebucht? (keine Doppelbuchung) */
 export function slotTaken(uid: string, date: string, slot: string, exceptOrder?: string) {
   const n = one(`SELECT COUNT(*) n FROM orders WHERE driver_id = ? AND status IN ${RIDE_STATES} AND win_date = ? AND win_slot = ? AND id != ?`, uid, date, slot, exceptOrder ?? '')!.n as number;
-  return n >= teamCapacity(uid);
+  const jobs = one(`SELECT COUNT(*) n FROM service_jobs WHERE provider_id = ? AND status = 'booked' AND day = ? AND slot = ?`, uid, date, slot)!.n as number; // Arbeiten als Helfer (services.ts)
+  return n + jobs >= teamCapacity(uid);
 }
 
 /** So viele Minuten vor Beginn des Zeitfensters geht „Ich bin am Abholort“ ohne Rückfrage (Vorschlag aus dem App-Test 25.12.2026) */

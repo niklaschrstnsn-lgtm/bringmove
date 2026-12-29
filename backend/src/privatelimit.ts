@@ -34,9 +34,11 @@ export function privateUsage(uid: string, t = now()): Usage {
       (SELECT COALESCE(SUM(price_part_cents), 0) FROM order_refunds r WHERE r.order_id = o.id) refunded
     FROM orders o WHERE o.driver_id = ? AND o.status IN ('confirmed','at_pickup','in_transit','at_dropoff','delivered') AND o.confirmed_at IS NOT NULL`, uid)
     .filter(o => yearOf(o.confirmed_at) === year && counts(o.id));
+  // Arbeiten als Helfer (services.ts) zählen in dieselbe Grenze
+  const jobs = all(`SELECT price_cents, booked_at FROM service_jobs WHERE provider_id = ? AND status IN ('booked','done')`, uid).filter(j => yearOf(j.booked_at) === year);
   const phone = one('SELECT phone FROM users WHERE id = ? AND phone_verified = 1', uid)?.phone as string | undefined;
   const old = phone ? one('SELECT rides, cents FROM private_limit_carry WHERE phone_key = ? AND year = ?', phoneKey(phone), year) : null;
-  return { year, rides: list.length + (old?.rides ?? 0), cents: list.reduce((s, o) => s + Math.max(0, o.price_cents - o.refunded) + o.tip, 0) + (old?.cents ?? 0) };
+  return { year, rides: list.length + jobs.length + (old?.rides ?? 0), cents: jobs.reduce((s, j) => s + j.price_cents, 0) + list.reduce((s, o) => s + Math.max(0, o.price_cents - o.refunded) + o.tip, 0) + (old?.cents ?? 0) };
 }
 const reached = (u: Usage) => PRIVATE_LIMIT.cents - u.cents < PRIVATE_LIMIT.minCents;
 const near = (u: Usage) => u.cents >= PRIVATE_LIMIT.warnCents;
