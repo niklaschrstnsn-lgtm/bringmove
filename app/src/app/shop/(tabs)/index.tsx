@@ -45,7 +45,7 @@ export default function ShopHome() {
   const header = <HeaderTitle title={s?.name ?? d?.businessName ?? 'Dein Geschäft'} right={<Bell />} />;
   if (desk && !live && site) return <Redirect href={'/local' as any} />; // am Computer ist die eigene Webseite die Startseite, solange es die Läden noch nicht für alle gibt
   if (live && q.isError) return <Screen header={header}><Empty icon="alert" title="Nicht verfügbar" text="Bitte versuche es später erneut." /></Screen>;
-  if ((live && !d) || saved === undefined) return <Screen header={header}><Loading /></Screen>;
+  if (live && (!d || (!s && saved === undefined))) return <Screen header={header}><Loading /></Screen>;
   // Neu: geführt einrichten. Liegen die Angaben zum Geschäft schon beim Team (oder kamen sie zurück), bleiben die einzelnen Formulare
   const setup = !!d && !s && (!d.business || !!saved);
   const steps = [
