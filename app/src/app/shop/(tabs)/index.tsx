@@ -14,6 +14,7 @@ import { HomeHero, HomeSheet, homeCard } from '@/components/HomeHero';
 import { HomeHead, HomeNow, HomeNumbers, HomeRows, HomeTiles, type HomeTile } from '@/components/HomeParts';
 import { useDesk } from '@/lib/desk';
 import { localLive, STATUS, type LocalMine } from '@/lib/local';
+import { SETUP_STEPS, useSavedSetup } from '@/lib/shopsetup';
 
 function Step({ done, title, text, onPress, first }: { done: boolean; title: string; text: string; onPress: () => void; first?: boolean }) {
   return (
@@ -25,18 +26,30 @@ function Step({ done, title, text, onPress, first }: { done: boolean; title: str
   );
 }
 
+/** Einstieg in die geführte Einrichtung (shop/start), solange noch nichts abgeschickt ist */
+function SetupCard({ step }: { step?: number }) {
+  return <View style={{ gap: 12 }}>
+    <View style={{ gap: 3 }}><T w="bold" size={18} color={C.navy} accessibilityRole="header">{step ? 'Dein Laden ist angefangen' : 'Richte deinen Laden ein'}</T>
+      <T size={15} color={C.muted}>{step ? 'Deine Angaben sind noch da, du machst genau dort weiter.' : 'Name, Adresse, Öffnungszeiten und Impressum, Schritt für Schritt. Du kannst jederzeit aufhören und später weitermachen.'}</T></View>
+    <Button label={step ? `Weitermachen: Schritt ${step} von ${SETUP_STEPS}` : 'Laden einrichten'} onPress={() => router.push('/shop/start' as any)} />
+  </View>;
+}
+
 export default function ShopHome() {
   const desk = useDesk();
   const me = useMe(), live = shopsLive(), site = localLive();
   const q = useMyShop(live), l = useQuery({ queryKey: ['local'], queryFn: () => get<LocalMine>('/local/mine'), enabled: site });
   const ads = useAdsLive(), st = useQuery({ queryKey: ['shop-stats'], queryFn: () => get<ShopStats>('/shop/stats'), enabled: live && !!q.data?.shop && !desk });
+  const saved = useSavedSetup(me.id);
   const d = q.data, s = d?.shop, open = d?.extras?.openReservations ?? 0;
   const header = <HeaderTitle title={s?.name ?? d?.businessName ?? 'Dein Geschäft'} right={<Bell />} />;
   if (desk && !live && site) return <Redirect href={'/local' as any} />; // am Computer ist die eigene Webseite die Startseite, solange es die Läden noch nicht für alle gibt
   if (live && q.isError) return <Screen header={header}><Empty icon="alert" title="Nicht verfügbar" text="Bitte versuche es später erneut." /></Screen>;
-  if (live && !d) return <Screen header={header}><Loading /></Screen>;
+  if ((live && !d) || saved === undefined) return <Screen header={header}><Loading /></Screen>;
+  // Neu: geführt einrichten. Liegen die Angaben zum Geschäft schon beim Team (oder kamen sie zurück), bleiben die einzelnen Formulare
+  const setup = !!d && !s && (!d.business || !!saved);
   const steps = [
-    ...(d ? [
+    ...(d && !setup ? [
       { done: !!d.business && d.business !== 'rejected', title: 'Angaben zum Geschäft', text: d.business === 'approved' ? 'Geprüft und freigegeben' : d.business === 'pending' ? 'Unser Team prüft sie gerade' : d.business === 'rejected' ? 'Bitte korrigieren' : 'Für dein Impressum, unser Team prüft sie', to: '/market/business' },
       { done: !!s, title: 'Laden anlegen', text: 'Name, Kategorie, Beschreibung und Öffnungszeiten', to: d.business ? '/shop/profile' : '/market/business' },
       { done: !!s?.articles.length, title: 'Artikel zeigen (freiwillig)', text: 'Dein Laden ist auch ohne Artikel vollständig', to: '/shop/items' },
@@ -88,12 +101,13 @@ export default function ShopHome() {
     );
   }
   const show = s ? steps.filter(x => !x.done) : steps; // solange der Laden entsteht, bleiben erledigte Schritte als Überblick stehen
-  if (!desk && steps.length) return (
+  if (!desk && (setup || steps.length)) return (
     <Screen bleed padded={false} gap={0} onRefresh={refreshAll} refreshing={q.isRefetching}>
       <HomeHero greeting={`Hallo ${me.firstName}!`} title={d?.businessName ?? 'Bring dein Geschäft zu BringMove'} role="shop" image={d?.coverUrl} />
       <HomeSheet gap={16}>
-        <View style={{ ...homeCard, backgroundColor: C.float, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 2 }}><T w="bold" size={18} color={C.navy} accessibilityRole="header">So geht es los</T>
-          {steps.map((x, i) => <Step key={x.title} first={!i} {...x} onPress={() => router.navigate(x.to as any)} />)}</View>
+        {setup && <View style={{ ...homeCard, backgroundColor: C.float, padding: 16 }}><SetupCard step={saved?.step} /></View>}
+        {!!steps.length && <View style={{ ...homeCard, backgroundColor: C.float, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 2 }}><T w="bold" size={18} color={C.navy} accessibilityRole="header">{setup ? 'Das geht auch' : 'So geht es los'}</T>
+          {steps.map((x, i) => <Step key={x.title} first={!i} {...x} onPress={() => router.navigate(x.to as any)} />)}</View>}
         {d && <ShopNotice d={d} />}
         {me.unreadMessages > 0 && <HomeNow icon="msg" kicker="Nachrichten" title={me.unreadMessages === 1 ? '1 neue Nachricht' : `${me.unreadMessages} neue Nachrichten`} action="Lesen" onPress={() => router.navigate('/shop/messages' as any)} />}
         <PushCard variant="prompt" text="Dein Handy meldet sich bei neuen Reservierungen und Nachrichten, auch wenn BringMove zu ist." />
@@ -110,8 +124,9 @@ export default function ShopHome() {
         {me.unreadMessages > 0 && <Row icon="msg" label={me.unreadMessages === 1 ? '1 neue Nachricht' : `${me.unreadMessages} neue Nachrichten`} onPress={() => router.navigate('/shop/messages' as any)} />}
       </List>}
       {s && <Button label={d!.visible ? 'Laden ansehen' : 'Vorschau ansehen'} kind="outline" icon="eye" onPress={() => router.push(`/shops/${s.id}` as any)} />}
-      {!steps.length && <Empty icon="store" title="Gleich geht es los" text="Der Bereich für Geschäfte wird für dein Konto gerade freigeschaltet. Fragen beantwortet dir unser Support." />}
-      {!!show.length && <View><T w="bold" size={18} color={C.navy} accessibilityRole="header">{s ? 'Das kannst du noch machen' : 'So geht es los'}</T>
+      {setup && <SetupCard step={saved?.step} />}
+      {!steps.length && !setup && <Empty icon="store" title="Gleich geht es los" text="Der Bereich für Geschäfte wird für dein Konto gerade freigeschaltet. Fragen beantwortet dir unser Support." />}
+      {!!show.length && <View><T w="bold" size={18} color={C.navy} accessibilityRole="header">{s ? 'Das kannst du noch machen' : setup ? 'Das geht auch' : 'So geht es los'}</T>
         {show.map((x, i) => <Step key={x.title} first={!i} {...x} onPress={() => router.navigate(x.to as any)} />)}</View>}
       {s && <View><T w="bold" size={18} color={C.navy} accessibilityRole="header" style={{ marginBottom: 10 }}>Schnell erledigt</T>
         <List>

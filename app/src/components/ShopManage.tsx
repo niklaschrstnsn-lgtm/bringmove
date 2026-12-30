@@ -142,10 +142,12 @@ export function ShopNotice({ d }: { d: MyShop }) {
 }
 /** Laden-Bereich, bevor es einen Laden gibt */
 export function NoShopYet({ d, what }: { d?: MyShop; what: string }) {
+  const own = !!useSession().me?.shopAccount;
   if (!d) return <Empty icon="store" title="Noch nicht freigeschaltet" text="Der Bereich für Geschäfte ist für dein Konto noch nicht offen." />;
   return <>
-    <Empty icon="store" title={d.business ? 'Leg zuerst deinen Laden an' : 'Zuerst die Angaben zum Geschäft'} text={d.business ? `${what} gibt es, sobald dein Laden angelegt ist. Das dauert nur ein paar Minuten.`
+    <Empty icon="store" title={d.business ? 'Leg zuerst deinen Laden an' : own ? 'Richte zuerst deinen Laden ein' : 'Zuerst die Angaben zum Geschäft'} text={d.business ? `${what} gibt es, sobald dein Laden angelegt ist. Das dauert nur ein paar Minuten.`
+      : own ? `${what} gibt es, sobald dein Laden eingerichtet ist. Wir führen dich Schritt für Schritt durch.`
       : isDemo() ? 'Wir brauchen sie für dein Impressum. In der Demo sind sie sofort freigegeben, später prüft sie unser Team.' : 'Wir brauchen sie für dein Impressum. Unser Team prüft sie, danach ist dein Laden sichtbar.'} />
-    <Button label={d.business ? 'Laden anlegen' : 'Angaben zum Geschäft machen'} onPress={() => router.push((d.business ? '/shop/profile' : '/market/business') as any)} />
+    <Button label={d.business ? 'Laden anlegen' : own ? 'Laden einrichten' : 'Angaben zum Geschäft machen'} onPress={() => router.push((d.business ? '/shop/profile' : own ? '/shop/start' : '/market/business') as any)} />
   </>;
 }
