@@ -10,6 +10,7 @@ import Constants from 'expo-constants';
 import { router, usePathname } from 'expo-router';
 import { api, get, post, loadToken, setToken, setUnauthorizedHandler, storage, type Me } from './api';
 import { ping } from './sound';
+import { forgetSetup } from './setupstore';
 import { applyEasy, EASY_KEY } from './theme';
 import { disableWebPush, refreshWebPush, useWebPushKey } from './webpush';
 
@@ -132,7 +133,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const apple = useCallback((credential: string, data: Record<string, any> = {}) => api<any>('POST', '/auth/apple', { ...data, credential, device }).then(r => r.token ? finish(r) : r), [device]);
   const switchProfile = useCallback((to: 'customer' | 'driver') => post<{ token: string; user: Me }>('/me/profile', { profile: to }).then(finish), []);
   useEffect(() => { changeProfile = switchProfile; return () => { changeProfile = null; }; }, [switchProfile]);
-  const logout = useCallback(async () => { await disableWebPush().catch(() => {}); try { await post('/auth/logout'); } catch {} await setToken(null); setTok(null); setToast(null); queryClient.clear(); }, []); // Hinweis des alten Kontos nicht beim nächsten zeigen
+  const logout = useCallback(async () => { const id = queryClient.getQueryData<Me>(['me'])?.id; await disableWebPush().catch(() => {}); try { await post('/auth/logout'); } catch {} if (id) await forgetSetup(id); await setToken(null); setTok(null); setToast(null); queryClient.clear(); }, []); // Hinweis des alten Kontos nicht beim nächsten zeigen
   const showToast = useCallback((t: Exclude<Toast, null>) => { setToast(t); if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => setToast(null), 3500); }, []);
   useEffect(() => {
     if (Platform.OS === 'web') return;

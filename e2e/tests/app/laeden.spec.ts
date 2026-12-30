@@ -104,7 +104,7 @@ test('Laden anlegen, Artikel zeigen, folgen, bewerten, antworten und liefern las
   expect(news).toContain('Neues von Blumen Test'); expect(news).toContain('Blumen Test hat geantwortet');
 
   // Laden löschen: erst nach der Rückfrage, danach beginnt es von vorn
-  await asShop(page, shop.token); await tab(page, 'Mein Laden').click(); await btn(page, 'Profil und Öffnungszeiten').click();
+  await asShop(page, shop.token); await tab(page, 'Mein Laden').click(); await btn(page, /^Profil und Öffnungszeiten$/).click();
   await btn(page, 'Laden löschen').click(); await btn(page, 'Behalten').click();
   await btn(page, 'Laden löschen').click(); await btn(page, 'Endgültig löschen').click(); await btn(page, 'Ohne Halten bestätigen').click();
   await expect(btn(page, 'Laden anlegen')).toBeVisible();
@@ -242,28 +242,26 @@ test('Demo: Angaben zum Geschäft sind sofort frei, der Laden ist ohne Konsole z
   const { kunde } = await accounts(page);
   await register(page, 'shop', { first: 'Lena', last: 'Laden', email: email('demoladen'), phone: '0151 77776666' });
   await verifyCustomer(page, '0151 77776666');
-  await btn(page, 'Laden anlegen').or(tab(page, 'Artikel')).last().click();
-  await expect(text(page, /In der Demo sind sie sofort freigegeben/)).toBeVisible();
-  await btn(page, 'Angaben zum Geschäft machen').click();
-  await fill(page, 'Firma', 'Lenas Laden');
-  await btn(page, /Rechtsform/).click();
-  await page.getByText('Einzelunternehmen', { exact: true }).filter({ visible: true }).last().click();
-  await fill(page, 'Straße und Hausnummer', 'Marktplatz 1'); await fill(page, 'PLZ', '64283');
-  await fill(page, 'E-Mail für Kundenanfragen', 'demoladen@e2e.test'); await fill(page, 'Telefon', '06151 112233');
+  await tab(page, 'Artikel').click(); await expect(text(page, 'Richte zuerst deinen Laden ein')).toBeVisible();
+  await btn(page, 'Laden einrichten').click(); await btn(page, 'Los geht’s').click();
+  await fill(page, 'Name des Ladens', 'Lenas Laden'); await btn(page, /^Kategorie/).click(); await btn(page, 'Blumen & Pflanzen').click(); await btn(page, /^Weiter$/).click();
+  await fill(page, 'Straße und Hausnummer', 'Marktplatz 1'); await fill(page, 'PLZ', '64283'); await fill(page, 'Ort', 'Darmstadt');
+  await fill(page, 'Telefon', '06151 112233'); await fill(page, 'E-Mail für Kundenanfragen', 'demoladen@e2e.test'); await btn(page, /^Weiter$/).click();
+  await btn(page, /^Weiter$/).click();
+  await btn(page, /^Rechtsform/).click(); await btn(page, 'Einzelunternehmen').click();
   await fill(page, 'Vertretungsberechtigte Person', 'Lena Laden (Inhaberin)');
   await page.getByRole('checkbox', { name: /Kleinunternehmer/ }).filter({ visible: true }).click();
-  await fill(page, 'Widerrufsbelehrung', 'Widerrufsrecht: Sie haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen.');
+  await fill(page, 'Widerrufsbelehrung', 'Widerrufsrecht: Sie haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen.'); await btn(page, /^Weiter$/).click();
   await page.getByRole('checkbox', { name: /Ich verkaufe gewerblich/ }).filter({ visible: true }).click();
   await btn(page, 'Zur Prüfung senden').click();
-  await expect(page.getByText('Freigegeben', { exact: true }).filter({ visible: true })).toBeVisible();
-
-  const own = await page.evaluate(() => localStorage.getItem('bringmove.token')) as string;
-  await asShop(page, own);
+  await expect(text(page, 'Dein Laden ist sichtbar')).toBeVisible();
+  await btn(page, 'Zu meinem Laden').click();
   await expect(text(page, /prüft noch deine Angaben/)).toHaveCount(0);
-  await btn(page, 'Laden anlegen').click();
-  await btn(page, /^Kategorie/).click(); await btn(page, 'Blumen & Pflanzen').click();
-  await btn(page, 'Laden anlegen').click();
   await expect(btn(page, 'Laden ansehen')).toBeVisible();
+  // Später ändern geht weiter über das einzelne Formular
+  await tab(page, 'Mein Laden').click(); await btn(page, /^Adresse und Impressum/).click(); await btn(page, 'Angaben ändern').click();
+  await fill(page, 'Telefon', '06151 445566'); await page.getByRole('checkbox', { name: /Ich verkaufe gewerblich/ }).filter({ visible: true }).click(); await btn(page, 'Zur Prüfung senden').click();
+  await expect(page.getByText('Freigegeben', { exact: true }).filter({ visible: true })).toBeVisible(); await expect(text(page, /445566/)).toBeVisible();
 
   await as(page, kunde.token);
   await btn(page, 'Laden Lenas Laden').click();
