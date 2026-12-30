@@ -98,7 +98,7 @@ Diese Zahlen sieht nur, wer Zugang zur Search Console hat. Geschäfte sehen in i
 ## Einschalten
 **Eigener Eingang für Geschäfte (24.12.2026):** Mit `LOCAL=on` kommen Geschäfte schon im Vorstart hinein, ohne Zugangscode. Kunden und Kuriere bleiben auf der Warteliste.
 - `backend/src/appgate.ts` lässt ohne Code nur Anmeldung, Registrierung als Geschäft und den Bereich für Geschäfte durch. `/app` zeigt weiter „Die App startet bald“, dazu einen Link für Geschäfte.
-- QR-Code eines Ladens (`/app/shops/<id>`): führt solange auf die Webseite des Geschäfts, ohne Webseite auf eine einfache Seite mit Adresse und Öffnungszeiten (`shopLanding` in `local.ts`).
+- QR-Code eines Ladens (`/app/shops/<id>`): führt solange auf die Webseite des Geschäfts, ohne Webseite auf eine Seite im selben Design, gefüllt aus dem Laden-Profil (Farben, Schrift und Symbolbild der Branche; eigenes Logo und Titelbild nur mit passendem Tarif; `shopLanding` und `profileDoc` in `local.ts`).
 - Das Cookie `bm_laden` sagt der App, dass nur dieser Bereich offen ist (`app/src/lib/door.ts`, `components/ShopDoor.tsx`). Wer sich mit einem Kunden- oder Kurierkonto anmeldet, bekommt das erklärt und kommt nicht weiter. Es ist kein Zugangsrecht, die Rechte prüft der Server.
 - Neue Kunden- und Kurierkonten brauchen weiter den Einladungscode; ohne `BETA_CODE` gibt es im Vorstart keine.
 - `/api/meta` `shopOpen` = Geschäfte kommen ohne Code hinein. Dann führt `/geschaeft-eintragen/` direkt zu „Als Geschäft“ (`/app/register?role=shop&ziel=webseite`, danach `/app/local`), sonst bleibt die Warteliste.
