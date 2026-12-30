@@ -7,7 +7,7 @@ test('Kunde fügt Kleinanzeigen-Link ein → Bezeichnung, Kategorie und Größe 
   await open(page);
   await register(page, 'customer', { first: 'Lia', last: 'Link', email: email('link') });
   await verifyCustomer(page);
-  await tap(page, 'Transport anfragen');
+  await btn(page, 'Anfrage starten').click();
   await btn(page, 'Online gekauft? Link einfügen').click();
   await fill(page, 'Link zur Anzeige (optional)', 'https://www.kleinanzeigen.de/s-anzeige/ecksofa-grau-mit-schlaffunktion/2934567890-88-4973');
   await expect(page.getByText(/^Ausgefüllt: Bezeichnung, Kategorie, Größe, Gewicht \(schwer\), 1 Helfer\. Bitte prüfen\.$/).filter({ visible: true })).toBeVisible();

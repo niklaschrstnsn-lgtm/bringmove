@@ -12,12 +12,21 @@ import { useGroupsLive } from '@/lib/groups';
 import { useMarketLive } from '@/lib/market';
 import { marketPath, useSession } from '@/lib/session';
 
-const ITEMS: Record<'customer' | 'driver', { icon: IconName; label: string; to: string }[]> = {
+const ITEMS: Record<'customer' | 'driver' | 'shop', { icon: IconName; label: string; to: string }[]> = {
   customer: [
     { icon: 'box', label: 'Meine Aufträge', to: '/customer/orders' },
     { icon: 'msg', label: 'Nachrichten', to: '/customer/messages' },
     { icon: 'truck', label: 'Kurier-Angebote', to: '/listings' },
     { icon: 'user', label: 'Profil und Einstellungen', to: '/customer/profile' },
+    { icon: 'shield', label: 'Sicherheit und Vertrauen', to: '/help/thema/sicherheit' },
+    { icon: 'help', label: 'Hilfe', to: '/help' },
+    { icon: 'car', label: 'Selbst Kurier werden', to: '/customer?kurier=neu' },
+  ],
+  shop: [
+    { icon: 'tag', label: 'Artikel und Neuigkeiten', to: '/shop/items' },
+    { icon: 'inbox', label: 'Reservierungen', to: '/shop/desk' },
+    { icon: 'msg', label: 'Nachrichten', to: '/shop/messages' },
+    { icon: 'store', label: 'Mein Laden und Einstellungen', to: '/shop/mine' },
     { icon: 'shield', label: 'Sicherheit und Vertrauen', to: '/help/thema/sicherheit' },
     { icon: 'help', label: 'Hilfe', to: '/help' },
   ],
@@ -31,7 +40,7 @@ const ITEMS: Record<'customer' | 'driver', { icon: IconName; label: string; to: 
   ],
 };
 
-export function HomeMenu({ role }: { role: 'customer' | 'driver' }) {
+export function HomeMenu({ role }: { role: 'customer' | 'driver' | 'shop' }) {
   const [open, setOpen] = useState(false), [look, setLook] = useState(false), { me } = useSession(), groups = useGroupsLive(), market = useMarketLive();
   return <>
     <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel="Menü öffnen" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="menu" size={26} color={C.navy} /></Pressable>
@@ -45,6 +54,7 @@ export function HomeMenu({ role }: { role: 'customer' | 'driver' }) {
           style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, borderTopWidth: 1, borderTopColor: C.line, opacity: pressed ? 0.6 : 1 })}>
           <Icon name="expand" size={24} color={C.blue} /><View style={{ flex: 1 }}><T w="medium" size={16} color={C.navy}>{EASY_LABEL}</T><T size={13.5} color={C.muted}>Große Schrift und einfache Seiten</T></View><Icon name="right" size={18} color={C.navySoft} />
         </Pressable>}</View>
+      {role !== 'shop' && <T size={13.5} color={C.muted}>Start-Region: Darmstadt. Weitere Städte folgen.</T>}
     </Sheet>
     <EasySheet visible={look} onClose={() => setLook(false)} />
   </>;

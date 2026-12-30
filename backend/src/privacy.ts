@@ -37,6 +37,7 @@ import { shopExport } from './shops.ts';
 import { isShopAccount, phoneOf } from './shopaccount.ts';
 import { groupsExport } from './groups.ts';
 import { peopleExport } from './people.ts';
+import { servicesExport } from './services.ts';
 import { nearbyExport } from './nearby.ts';
 import { adsExport } from './bizads.ts';
 import { localExport, localFollowsExport } from './local.ts';
@@ -154,6 +155,7 @@ export function exportUserData(uid: string) {
     kontoFuerGeschaeft: isShopAccount(uid),
     laeden: shopExport(uid),
     webseite: localExport(uid), anzeigen: adsExport(uid), ausgeblendetInDerNaehe: nearbyExport(uid),
+    helferUndHandwerker: servicesExport(uid),
     gefolgteGeschaefte: localFollowsExport(uid),
     gruppen: { ...groupsExport(uid), ...peopleExport(uid) },
     hochgeladeneDateien: all('SELECT id, mime, created_at FROM uploads WHERE user_id = ? ORDER BY created_at', uid).map(f => ({ id: f.id, typ: f.mime, am: iso(f.created_at) })),

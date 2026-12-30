@@ -231,7 +231,7 @@ test('Live-Zustand, Läden aus: kein Eintrag für Geschäfte', async ({ page }) 
   await open(page);
   const { kunde } = await accounts(page);
   await login(page, kunde.email);
-  await expect(page.getByText('Was möchtest du transportieren?').filter({ visible: true }).last()).toBeVisible();
+  await expect(page.getByText('Was soll transportiert werden?').filter({ visible: true }).last()).toBeVisible();
   await expect(page.getByText(/^Shops|bald verfügbar/i).filter({ visible: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Läden in deiner Nähe' })).toHaveCount(0);
 });

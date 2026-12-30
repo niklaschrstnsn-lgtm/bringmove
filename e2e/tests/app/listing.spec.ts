@@ -16,7 +16,7 @@ test('Festpreis-Angebot: Fahrer legt an, Kunde schreibt an, bucht direkt, Fahrer
   await fill(page, 'Festpreis', '40');
   await expect(page.getByText(/Du bekommst 36,80\s€ nach 8 % Provision/)).toBeVisible();
   await btn(page, 'Veröffentlichen').click();
-  await expect(page.getByText('Meine Festpreis-Angebote').filter({ visible: true }).first()).toBeVisible();
+  await expect(btn(page, 'Meine Festpreis-Angebote')).toBeVisible();
   await logout(page);
 
   // Kunde: Angebot finden, Fahrer anschreiben

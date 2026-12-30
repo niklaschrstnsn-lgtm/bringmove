@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { T } from '@/components/ui';
-import { CLASSIC as C } from '@/lib/theme';
+import { C } from '@/lib/theme';
 import { get, isDemo } from '@/lib/api';
 import Svg, { Path } from 'react-native-svg';
 import { AppleButton, DEMO_HINT, isAppleDevice, useAppleConfig, type AppleResult } from './AppleButton';
@@ -84,7 +84,7 @@ function DemoGoogle({ mode, onPress }: { mode: 'signin' | 'signup'; onPress: () 
   const label = mode === 'signup' ? 'Mit Google registrieren' : 'Mit Google anmelden';
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label}
-      style={({ pressed }) => [{ minHeight: 44, borderRadius: 8, borderWidth: 1, borderColor: '#DADCE0', backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, alignSelf: 'center', width: '100%', maxWidth: 400 }, pressed && { backgroundColor: '#F6F8FC' }]}>
+      style={({ pressed }) => [{ minHeight: 44, borderRadius: 22, borderWidth: 1, borderColor: '#DADCE0', backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, alignSelf: 'center', width: '100%', maxWidth: 400 }, pressed && { backgroundColor: '#F6F8FC' }]}>
       <Svg width={18} height={18} viewBox="0 0 48 48">
         <Path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.7 17.7 9.5 24 9.5z" />
         <Path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 7.1-10.3 6.9-17.7z" />

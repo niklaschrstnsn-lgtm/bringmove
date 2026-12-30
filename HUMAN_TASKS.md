@@ -155,6 +155,12 @@ Status: Offen · In Bearbeitung · Wartet auf Eigentümer · Erledigt · Nicht m
 ### H-25 · AGB und Datenschutz prüfen lassen
 Entwürfe und 13 Fragen für Anwalt und Steuerberater liegen in `docs/recht/` und im Dokument aus `docs/UEBERGABE.md`. Vorher selbst entscheiden: Wer zahlt bei vergeblicher Anfahrt oder wenn niemand annimmt? Soll es eine Transportversicherung geben?
 
+### H-26 · „Helfer & Handwerker“ vor dem Einschalten
+1. Handwerkskammer fragen: Dürfen Möbelaufbau, Tragehilfe und Gartenhilfe ohne Meister und nur mit Gewerbe angeboten werden? Was gilt für Helfer ohne Gewerbe bis 250 € im Jahr?
+2. Anwalt fragen: Bestätigung des Helfers (`CONFIRMATIONS.services` in `backend/src/trade.ts`), Widerrufshinweis und Vermittlerrolle bei diesen Arbeiten.
+3. Datenschutzerklärung der App ergänzen (Adresse, Beschreibung und Fotos der Anfrage, Löschung nach 180 Tagen). Den Text zeigt dir Claude vorher.
+4. Einige Helfer in Darmstadt finden, dann Konsole → Einstellungen → Schalter → „Helfer & Handwerker“.
+
 ### Erledigt
 - 06.12.2026: Masterplan freigegeben; Provision 10 %, Marktplatz-Käufergebühr 5 % (mind. 0,50 €), gemeinsame Zahlung, keine Warenwert-Obergrenze (Haftung in AGB → H-08).
 - Provision, Kundengebühr, Mindestauszahlung, Domain, Kontakt-E-Mail festgelegt (siehe `docs/DECISIONS.md`).

@@ -931,6 +931,24 @@ export const MIGRATIONS: Migration[] = [
     id: '2026-12-25-09-market-gallery',
     up: db => { addCols(db, 'items', ['gallery_until INTEGER']); },
   },
+  {
+    // Helfer & Handwerker (services.ts)
+    id: '2026-12-29-01-services',
+    up(db) {
+      db.exec('CREATE TABLE service_providers (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, skills TEXT NOT NULL, about TEXT NOT NULL DEFAULT \'\', active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)');
+      db.exec(`CREATE TABLE service_jobs (id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES users(id), kind TEXT NOT NULL, title TEXT NOT NULL, details TEXT NOT NULL, people INTEGER NOT NULL DEFAULT 1, street TEXT NOT NULL, zip TEXT NOT NULL,
+        day TEXT NOT NULL, slot TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('open','booked','done','cancelled','expired')), provider_id TEXT REFERENCES users(id), price_cents INTEGER, created_at INTEGER NOT NULL, booked_at INTEGER, consent_at INTEGER,
+        finished_at INTEGER, done_at INTEGER, ended_at INTEGER, cancelled_by TEXT, cancel_reason TEXT, wiped INTEGER NOT NULL DEFAULT 0)`);
+      db.exec('CREATE INDEX service_jobs_status ON service_jobs(status, created_at)'); db.exec('CREATE INDEX service_jobs_customer ON service_jobs(customer_id, created_at)'); db.exec('CREATE INDEX service_jobs_provider ON service_jobs(provider_id, status)');
+      db.exec('CREATE TABLE service_photos (job_id TEXT NOT NULL REFERENCES service_jobs(id) ON DELETE CASCADE, upload_id TEXT NOT NULL REFERENCES uploads(id), position INTEGER NOT NULL, PRIMARY KEY (job_id, position))');
+      db.exec('CREATE INDEX service_photos_upload ON service_photos(upload_id)');
+      db.exec(`CREATE TABLE service_offers (id TEXT PRIMARY KEY, job_id TEXT NOT NULL REFERENCES service_jobs(id) ON DELETE CASCADE, provider_id TEXT NOT NULL REFERENCES users(id), price_cents INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL CHECK (status IN ('pending','accepted','declined','withdrawn')), created_at INTEGER NOT NULL, UNIQUE (job_id, provider_id))`);
+      db.exec('CREATE INDEX service_offers_provider ON service_offers(provider_id, status)');
+      db.exec('CREATE TABLE service_ratings (job_id TEXT PRIMARY KEY REFERENCES service_jobs(id) ON DELETE CASCADE, provider_id TEXT NOT NULL REFERENCES users(id), stars INTEGER NOT NULL, comment TEXT NOT NULL DEFAULT \'\', created_at INTEGER NOT NULL)');
+      db.exec('CREATE INDEX service_ratings_provider ON service_ratings(provider_id)');
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

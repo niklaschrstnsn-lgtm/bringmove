@@ -75,7 +75,7 @@ test('Anfrage: Waffeleisen geht, Waffe nicht; „Weiter“ springt in jedem Schr
   await open(page);
   await register(page, 'customer', { first: 'Kim', last: 'Kunde', email: email('kunde') });
   await verifyCustomer(page);
-  await btn(page, 'Transport anfragen').click();
+  await btn(page, 'Anfrage starten').click();
   const step = (n: number) => expect(seen(page, `Schritt ${n} von 4`)).toBeVisible();
   const next = () => btn(page, /Weiter$/).click();
   /** Seite ganz nach unten, dann „Weiter“: die Meldung muss danach im Bild sein */

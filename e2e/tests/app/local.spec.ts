@@ -57,7 +57,7 @@ test('Eigene Seite von null: Vorlage, Vorschläge, Bild, fehlende Angaben, Prüf
   await btn(page, 'Adresse und Kontakt bearbeiten').click(); await fill(page, 'Straße und Hausnummer', 'Musterweg 1'); await fill(page, 'Telefon', '06151 1234567'); await fill(page, 'E-Mail', 'rad@test.de'); await btn(page, 'Zurück zur Übersicht').click();
   await btn(page, 'Impressum bearbeiten').click(); await fill(page, 'Firma oder Inhaber', 'Radwerk Test'); await page.getByRole('button', { name: /^Rechtsform/ }).filter({ visible: true }).last().click(); await page.getByText('Einzelunternehmen', { exact: true }).filter({ visible: true }).last().click(); await fill(page, 'Vertreten durch (Vor- und Nachname)', 'Erika Muster'); await saved(page);
   await btn(page, 'Veröffentlichen').click(); await page.getByText('Meine Angaben stimmen, und ich darf alle Texte und Bilder verwenden.').click(); await btn(page, 'Zur Prüfung senden').click();
-  await expect(btn(page, 'Zur Prüfung senden')).toBeHidden(); await btn(page, 'Zurück zur Übersicht').click(); await btn(page, 'Zurück').click(); await expect(page.getByText('Wird geprüft', { exact: true })).toBeVisible();
+  await expect(btn(page, 'Zur Prüfung senden')).toBeHidden(); await btn(page, 'Zurück zur Übersicht').click(); await btn(page, 'Zurück').click(); await expect(page.getByText('Wird geprüft', { exact: true }).filter({ visible: true }).first()).toBeVisible();
 });
 
 test('Geschäft kommt von der Website: registrieren im Browser führt direkt zur eigenen Seite, später anmelden auch', async ({ page }) => {

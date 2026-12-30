@@ -90,9 +90,9 @@ export function PayoutBreakdown({ price, payment }: { price: number; /** direkte
 
 export const WITHDRAWAL_TEXT = 'Ich stimme ausdrücklich zu, dass BringMove vor Ablauf der Widerrufsfrist mit der Vermittlung beginnt, und weiß, dass mein Widerrufsrecht bei vollständiger Erbringung der Vermittlungsleistung erlischt.';
 /** Direkt über „Zahlungspflichtig buchen“, immer sichtbar: Vertragshinweis + Pflicht-Häkchen */
-export function WithdrawalCheck({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+export function WithdrawalCheck({ on, onChange, contract = CONTRACT_SENTENCE }: { on: boolean; onChange: (v: boolean) => void; /** wer mit wem einen Vertrag schließt, Standard: Lieferung */ contract?: string }) {
   return (<View style={{ gap: 8 }}>
-    <T w="semibold" size={13} color={C.navy}>{CONTRACT_SENTENCE}</T>
+    <T w="semibold" size={13} color={C.navy}>{contract}</T>
     <Pressable onPress={() => onChange(!on)} accessibilityRole="checkbox" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={WITHDRAWAL_TEXT}
       style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingVertical: 4 }}>
       <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: on ? C.blue : C.field, backgroundColor: on ? C.fill : C.card, alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>

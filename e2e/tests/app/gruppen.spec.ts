@@ -100,5 +100,5 @@ test('Community: Beitrag in der Nähe, privat schreiben, Foto, gelesen, blockier
 test('Ausgeschaltet: kein Einstieg, die Seite sagt „Bald verfügbar“', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('bringmove.preview.groups', '0'));
   await open(page, { contact: false }); await register(page, 'customer', { first: 'Cora', last: 'Test', email: email('cora') });
-  await see(page, 'Mehr bei BringMove'); await gone(page, 'Gruppen aus deinem Ort'); await expect(page.getByRole('tab', { name: 'Community' })).toHaveCount(0); await expect(bar(page, 'Aufträge')).toBeVisible(); await btn(page, 'Menü öffnen').click(); await see(page, 'Meine Aufträge'); await gone(page, /^Gruppen$/);
+  await see(page, 'Entdecken'); await gone(page, 'Gruppen aus deinem Ort'); await expect(page.getByRole('tab', { name: 'Community' })).toHaveCount(0); await expect(bar(page, 'Aufträge')).toBeVisible(); await btn(page, 'Menü öffnen').click(); await see(page, 'Meine Aufträge'); await gone(page, /^Gruppen$/);
 });

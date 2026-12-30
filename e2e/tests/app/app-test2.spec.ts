@@ -62,7 +62,7 @@ test('Ähnlichen Transport erneut anfragen übernimmt Möbelart und Größe', as
   await btn(page, 'Anfrage zurückziehen').click();
   await btn(page, /^Zurückziehen$/).click();
   await expect(seen(page, 'Anfrage zurückgezogen').first()).toBeVisible();
-  await expect(seen(page, 'Was möchtest du transportieren?').first()).toBeVisible(); // erst wieder auf der Startseite, dann weiter
+  await expect(seen(page, 'Was soll transportiert werden?').first()).toBeVisible(); // erst wieder auf der Startseite, dann weiter
   await orders(page);
   await btn(page, 'Vergangen').click();
   await seen(page, 'Ecksofa').last().click();

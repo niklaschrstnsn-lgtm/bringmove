@@ -14,8 +14,7 @@ import { T, ToastView, MAX_W } from './ui';
 import { Logo } from './Start';
 import { Fade, WHITE } from './Fade';
 import { StartVideo } from './StartVideo';
-import { CLASSIC as C } from '@/lib/theme';
-import { Classic } from '@/lib/look';
+import { C } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { useMarketLive } from '@/lib/market';
 import { Icon } from './Icon';
@@ -29,7 +28,7 @@ const NAVY = '10,30,92'; // C.navy
  */
 const installedOnAndroid = () => Platform.OS === 'web' && typeof window !== 'undefined' && /Android/i.test(navigator.userAgent) && window.matchMedia('(display-mode: standalone)').matches;
 
-function StartPagePage() {
+export function StartPage() {
   const { draft } = useSession(), market = useMarketLive();
   const insets = useSafeAreaInsets();
   const { width: winW } = useWindowDimensions();
@@ -104,6 +103,3 @@ function StartPagePage() {
     </View>
   );
 }
-
-/** Behält die bisherige Gestaltung (lib/look.ts) */
-export function StartPage() { return <Classic><StartPagePage /></Classic>; }

@@ -43,7 +43,7 @@ const OLD = {
   fill: '#0346AE', fillDark: '#02357F', greenFill: '#1C8A45', redFill: '#D0342C', orangeFill: '#D9661F', deep: '#08123F', deepSoft: '#2B3553',
 };
 /** Gestaltung der Community für die ganze App (Wunsch Eigentümer, 25.12.2026): kräftiges Blau, helle Kanten, runde Karten.
- *  OLD gilt weiter für Start, Anmeldung und Registrierung (CLASSIC, lib/look.ts) und als Grundlage der einfachen Ansicht. */
+ *  OLD ist nur noch die Grundlage der einfachen Ansicht. */
 const NORMAL: typeof OLD = { ...OLD, blue: '#0A4AE8', blueDark: '#0839B8', iconBlue: '#0A4AE8', line: '#E3E8F2', lineStrong: '#D5DCEA', soft: '#E4ECFC', fill: '#0A4AE8', fillDark: '#0839B8' };
 /** Ansicht „Einfach & groß“ (Vorlage des Eigentümers, 24.12.2026): cremefarbener Grund, Petrol, Grün, Mint */
 const EASY: Partial<typeof OLD> = {
@@ -86,7 +86,6 @@ export const PALETTES: Record<Design, typeof OLD> = { blau: NORMAL, dunkel: DARK
 export const swatch = (d: Design): object => (d === 'glas' ? (typeof document !== 'undefined' ? { backgroundColor: '#EDEEFF', backgroundImage: GLASS_BG } : { backgroundColor: '#DDE2FF' }) : { backgroundColor: PALETTES[d].page });
 
 export const C = { ...NORMAL };
-export const CLASSIC = { ...OLD };
 
 export const F = {
   regular: 'InstrumentSans_400Regular',
@@ -97,9 +96,8 @@ export const F = {
   logo: 'Montserrat_700Bold', // nur Schriftzug BRINGMOVE (Logo)
 };
 
-const OLD_R = { card: 10, field: 8, pill: 8, chip: 6 }, NORMAL_R = { card: 18, field: 14, pill: 16, chip: 10 }, EASY_R = { card: 18, field: 14, pill: 30, chip: 12 };
+const NORMAL_R = { card: 18, field: 14, pill: 16, chip: 10 }, EASY_R = { card: 18, field: 14, pill: 30, chip: 12 };
 export const R = { ...NORMAL_R };
-export const CLASSIC_R = { ...OLD_R };
 
 export const shadow = {
   shadowColor: '#0B1F5B',
@@ -129,8 +127,8 @@ const listeners = new Set<() => void>();
 export const watchEasy = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
 function refresh() {
   const on = easy.on;
-  Object.assign(C, on ? { ...OLD, ...EASY } : PALETTES[design.name]); Object.assign(CLASSIC, OLD, on ? EASY : {});
-  Object.assign(R, on ? EASY_R : NORMAL_R); Object.assign(CLASSIC_R, on ? EASY_R : OLD_R);
+  Object.assign(C, on ? { ...OLD, ...EASY } : PALETTES[design.name]);
+  Object.assign(R, on ? EASY_R : NORMAL_R);
   rebuild.forEach(f => f());
   listeners.forEach(f => f());
 }

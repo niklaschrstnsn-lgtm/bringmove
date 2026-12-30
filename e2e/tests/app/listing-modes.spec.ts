@@ -16,7 +16,7 @@ test('Festpreis zu Fuß: kein Fahrzeugfoto, Grenzen vor dem Buchen sichtbar', as
   await fill(page, 'Festpreis', '8');
   await page.screenshot({ path: test.info().outputPath('formular-fuss.png') });
   await btn(page, 'Veröffentlichen').click();
-  await expect(page.getByText('Meine Festpreis-Angebote').filter({ visible: true }).first()).toBeVisible();
+  await expect(btn(page, 'Meine Festpreis-Angebote')).toBeVisible();
   await logout(page);
 
   await register(page, 'customer', { first: 'Kim', last: 'Kunde', email: email('kunde') });
@@ -64,7 +64,7 @@ test('Auto gewechselt: Festpreis pausiert bis zum neuen Foto, Fahrrad-Angebot oh
   await fill(page, 'Marke und Modell', 'Neuer Testwagen');
   await btn(page, 'Speichern').click();
   await expect(page.getByText('Festpreis-Angebot pausiert').filter({ visible: true }).first()).toBeVisible();
-  await tap(page, 'Meine Festpreis-Angebote');
+  await btn(page, 'Meine Festpreis-Angebote').click();
   await expect(page.getByText('Anderes Fahrzeug: bitte neues Foto aufnehmen').filter({ visible: true })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('pausiert.png') });
   await tap(page, 'Kleintransport Darmstadt');
@@ -106,7 +106,7 @@ test('Festpreis: Profilbild ist als Foto schon eingesetzt; Nachrichten zeigen de
   await fill(page, 'Titel', 'Botengang mit Bild');
   await fill(page, 'Festpreis', '8');
   await btn(page, 'Veröffentlichen').click();
-  await expect(page.getByText('Meine Festpreis-Angebote').filter({ visible: true }).first()).toBeVisible();
+  await expect(btn(page, 'Meine Festpreis-Angebote')).toBeVisible();
   await logout(page);
 
   await register(page, 'customer', { first: 'Kim', last: 'Kunde', email: email('bild-k') });
@@ -116,7 +116,7 @@ test('Festpreis: Profilbild ist als Foto schon eingesetzt; Nachrichten zeigen de
   await btn(page, 'Frage stellen').click();
   await btn(page, 'Ist morgen noch frei?').click();
   await expect(page.getByText('Ist morgen noch frei?').filter({ visible: true }).first()).toBeVisible();
-  await back(page); await back(page);
+  await back(page); await back(page); await back(page); // Chat, Angebot, Liste
   await tap(page, 'Nachrichten');
   await expect(btn(page, /Paula P\..*Botengang/).getByLabel('Profilbild')).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('nachrichten-kunde.png') });
