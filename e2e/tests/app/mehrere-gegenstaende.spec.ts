@@ -83,7 +83,7 @@ test('Kunde fragt Sessel, 3 Stühle und 2 Kartons in einem Transport an; Fahrer 
   await consentWithdrawal(page);
   await btn(page, 'Zahlungspflichtig buchen').click();
   await expect(page.getByText('Gebucht', { exact: true }).filter({ visible: true }).first()).toBeVisible();
-  const code = await readCode(page, 'Abholcode für den Verkäufer');
+  const code = await readCode(page, 'DEIN ABHOLCODE');
   await back(page);
   await logout(page);
 

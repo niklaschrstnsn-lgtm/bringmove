@@ -47,7 +47,7 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
 
   // Kunde: Abholcode für den Verkäufer (ohne Verkäufer-Handynummer zeigt die App den Code)
   await expect(page.getByText('1 Helfer zum Tragen', { exact: false }).first()).toBeVisible();
-  const pickupCode = await readCode(page, 'Abholcode für den Verkäufer');
+  const pickupCode = await readCode(page, 'DEIN ABHOLCODE');
   await back(page);
   await logout(page);
 
