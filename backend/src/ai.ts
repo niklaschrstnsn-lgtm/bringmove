@@ -5,7 +5,10 @@
  *  - Im Protokoll steht nie der Text. Löschung nach KEEP_DAYS und mit dem Konto.
  *  - Nichts in Buchung, Zahlung oder Storno darf dieses Modul benutzen. */
 import type { FastifyInstance } from 'fastify';
-import { AI_MODEL, ASKING, MAX_ANSWER_TOKENS, MAX_CHAT_TOKENS, chat, costMicros, suggest, type ChatFields, type ChatLine } from './assistant.ts';
+import { readFileSync } from 'node:fs';
+import { AI_MODEL, ASKING, MAX_ANSWER_TOKENS, MAX_CHAT_TOKENS, PHOTO_ANSWER_TOKENS, PHOTO_TOKENS, chat, costMicros, describe, suggest, type ChatFields, type ChatLine } from './assistant.ts';
+import { filePath, isPrivateFile } from './files.ts';
+import { MARKET_CATEGORIES } from './market.ts';
 import { requireAuth } from './auth.ts';
 import { config } from './config.ts';
 import { all, id, now, one, run } from './db.ts';
@@ -42,10 +45,26 @@ export function aiAvailable(uid: string): boolean {
   const u = one('SELECT email, email_verified FROM users WHERE id = ? AND deleted_at IS NULL', uid);
   return !!u?.email_verified && config.aiPreviewEmails.includes(String(u.email).toLowerCase());
 }
-const consentRow = (uid: string) => one('SELECT * FROM ai_consents WHERE user_id = ? AND revoked_at IS NULL ORDER BY granted_at DESC LIMIT 1', uid);
+const consentRow = (uid: string) => one("SELECT * FROM ai_consents WHERE user_id = ? AND revoked_at IS NULL AND version NOT LIKE 'foto-%' ORDER BY granted_at DESC LIMIT 1", uid);
+/* Fotos brauchen eine eigene Zustimmung. Wortlaut vom Eigentümer freigegeben am 31.12.2026; Änderungen ihm vorher zeigen. */
+export const PHOTO_CONSENT = { version: 'foto-2026-12-31', text: [
+  'Die KI schaut sich dein Foto an und schlägt Titel, Beschreibung und Kategorie vor. Dafür geht das Foto an Mistral AI in Frankreich.',
+  'Fotografiere nur den Gegenstand. Auf dem Bild sollten keine Personen, Kennzeichen, Adressen, Briefe oder Ausweise zu sehen sein. So etwas kann die KI nicht vorher unkenntlich machen.',
+  'Die KI kann sich irren. Prüfe alle Angaben, vor allem Marke, Zustand und Maße. Den Preis legst du selbst fest. Veröffentlicht wird erst, wenn du es bestätigst.',
+  'Ohne Zustimmung kannst du deine Anzeige wie gewohnt selbst schreiben. Du kannst die Zustimmung jederzeit zurücknehmen.'] };
+export const PHOTO_PER_DAY = 10;
+const PHOTO_REASON = 'Die KI kann das Foto gerade nicht ansehen. Schreib deine Anzeige bitte selbst.';
+/** Bis die Datenschutzerklärung die Fotos nennt, nur für Testkonten (AI_PHOTO=on öffnet es für alle mit KI-Hilfe) */
+export function photoAvailable(uid: string): boolean {
+  if (!aiAvailable(uid)) return false;
+  if (config.aiPhoto) return true;
+  const u = one('SELECT email, email_verified FROM users WHERE id = ? AND deleted_at IS NULL', uid);
+  return !!u?.email_verified && config.aiPreviewEmails.includes(String(u.email).toLowerCase());
+}
+const photoConsent = (uid: string) => !!one('SELECT 1 FROM ai_consents WHERE user_id = ? AND revoked_at IS NULL AND version = ?', uid, PHOTO_CONSENT.version);
 export const aiConsent = (uid: string) => consentRow(uid)?.version === CONSENT.version;
 /** Für /api/me. null = weder verfügbar noch eingeschaltet, dann zeigt die App nichts */
-export const aiOut = (uid: string) => { const available = aiAvailable(uid), on = !!consentRow(uid); return available || on ? { available, on: on && aiConsent(uid), given: on } : null; };
+export const aiOut = (uid: string) => { const available = aiAvailable(uid), on = !!consentRow(uid), photoOn = photoConsent(uid); return available || on || photoOn ? { available, on: on && aiConsent(uid), given: on, photo: photoAvailable(uid), photoOn } : null; };
 
 /** Monatsanfang in deutscher Zeit, eine Stunde früher gerechnet (Sommerzeit): zählt eher zu viel als zu wenig */
 const monthStart = () => Date.parse(berlinDate().slice(0, 7) + '-01T00:00:00Z') - 2 * 3600_000;
@@ -105,7 +124,8 @@ export function registerAiRoutes(app: FastifyInstance) {
     if (on && !aiAvailable(a.userId)) fail(503, 'ai_off', REASON);
     if (on && (req.body as { version?: unknown }).version !== CONSENT.version) fail(409, 'consent_changed', 'Der Text hat sich geändert. Bitte lies ihn noch einmal.');
     if (!on || !aiConsent(a.userId)) {
-      run('UPDATE ai_consents SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL', now(), a.userId);
+      // Ausschalten nimmt auch die Zustimmung für Fotos zurück; Einschalten lässt sie, wie sie ist
+      run(`UPDATE ai_consents SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL${on ? " AND version NOT LIKE 'foto-%'" : ''}`, now(), a.userId);
       if (on) run('INSERT INTO ai_consents (id, user_id, version, granted_at) VALUES (?,?,?,?)', id('aico'), a.userId, CONSENT.version, now());
     }
     return { ...CONSENT, state: aiOut(a.userId) };
@@ -175,6 +195,39 @@ export function registerAiRoutes(app: FastifyInstance) {
     }
     if (done) reply = wants && priceReady ? `${reply} ${DONE}` : DONE;
     return { reply, fields, priceWanted: wants && !priceReady, asking: done ? null : r.answer.asking ?? (ASKING as readonly string[]).find(x => x === missing[0]) ?? null, missing, done };
+  });
+  app.get('/api/ai/photo-consent', async req => { requireAuth(req); return PHOTO_CONSENT; });
+  app.put('/api/ai/photo-consent', async req => {
+    const a = requireAuth(req), b = (req.body ?? {}) as { on?: unknown; version?: unknown };
+    if (typeof b.on !== 'boolean') fail(400, 'validation', 'Bitte wähle „ein“ oder „aus“.');
+    if (b.on && !photoAvailable(a.userId)) fail(503, 'ai_off', PHOTO_REASON);
+    if (b.on && b.version !== PHOTO_CONSENT.version) fail(409, 'consent_changed', 'Der Text hat sich geändert. Bitte lies ihn noch einmal.');
+    if (!b.on) run("UPDATE ai_consents SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL AND version LIKE 'foto-%'", now(), a.userId);
+    else if (!photoConsent(a.userId)) run('INSERT INTO ai_consents (id, user_id, version, granted_at) VALUES (?,?,?,?)', id('aico'), a.userId, PHOTO_CONSENT.version, now());
+    return aiOut(a.userId);
+  });
+  /** Ein eigenes, öffentliches Foto → Vorschlag für die Anzeige. idea null = selbst schreiben */
+  app.post('/api/ai/photo', async req => {
+    const a = requireAuth(req), imageId = (req.body as { imageId?: unknown } | null)?.imageId;
+    if (!photoAvailable(a.userId)) fail(503, 'ai_off', PHOTO_REASON);
+    if (!photoConsent(a.userId)) fail(403, 'ai_consent', 'Bitte erlaube der KI zuerst, dein Foto anzusehen.');
+    const up = typeof imageId === 'string' ? one('SELECT file, mime FROM uploads WHERE id = ? AND user_id = ?', imageId, a.userId) : undefined;
+    // Prüfunterlagen (private Ablage) gehen nie an die KI
+    if (!up || isPrivateFile(up.file as string) || !/^image\/(jpeg|png|webp)$/.test(up.mime as string)) fail(400, 'validation', 'Dieses Foto kann die KI nicht ansehen.');
+    if (one("SELECT COUNT(*) n FROM ai_calls WHERE user_id = ? AND at > ? AND purpose = 'foto'", a.userId, now() - DAY)!.n >= PHOTO_PER_DAY) fail(429, 'ai_limit', 'Für heute ist die KI-Hilfe für Fotos aufgebraucht. Schreib deine Anzeige bitte selbst.');
+    const reserve = costMicros(PHOTO_TOKENS, PHOTO_ANSWER_TOKENS);
+    if (spent() + reserve > config.aiMonthlyEuro * 1e6) fail(503, 'ai_budget', PHOTO_REASON);
+    throttle('aifoto:' + a.userId, 4, 60_000, 'Einen Moment bitte, dann geht es weiter.');
+    let image = '';
+    try { const raw = readFileSync(filePath(up!.file as string)) as Buffer | string; image = typeof raw === 'string' ? raw : `data:${up!.mime};base64,${raw.toString('base64')}`; } catch { /* Datei fehlt */ }
+    if (!image || image.length > 6_000_000) fail(400, 'validation', 'Dieses Foto ist zu groß oder nicht mehr da. Lade es bitte noch einmal hoch.');
+    const cid = id('aic');
+    run('INSERT INTO ai_calls (id, user_id, at, purpose, model, input_tokens, output_tokens, cost_micros, result) VALUES (?,?,?,?,?,0,0,?,?)', cid, a.userId, now(), 'foto', AI_MODEL, reserve, 'running');
+    const r = await describe({ image, categories: MARKET_CATEGORIES.map(c => ({ id: c.id, name: c.name })), key: config.mistralKey, fetcher: provider.fetcher });
+    const cost = r.ok || r.reason !== 'timeout' ? r.costMicros : reserve;
+    run('UPDATE ai_calls SET input_tokens = ?, output_tokens = ?, cost_micros = ?, result = ? WHERE id = ?', r.input, r.output, cost, r.ok ? 'ok' : r.reason, cid);
+    if (!photoConsent(a.userId)) fail(403, 'ai_consent', 'Die Zustimmung wurde zurückgenommen.');
+    return r.ok && r.idea.title ? { idea: r.idea, message: null } : { idea: null, message: r.ok ? 'Auf dem Foto erkenne ich keinen Gegenstand. Schreib deine Anzeige bitte selbst.' : PHOTO_REASON };
   });
   app.get('/api/staff/ai', async req => { requireStaff(req, 'stats.read'); return aiStats(); });
 }

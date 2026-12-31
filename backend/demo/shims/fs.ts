@@ -2,7 +2,8 @@
 const g = globalThis as any;
 export const existsSync = () => false;
 export const mkdirSync = () => undefined;
-export const readFileSync = () => '';
+/** Fotos liegen hier als data:-Adresse (nur ai.ts liest sie; alles andere bekommt wie bisher einen leeren Text) */
+export const readFileSync = (path?: string) => (path && g.__BM_FILES?.[path.split('/').pop()!]) || '';
 export const writeFileSync = () => undefined;
 export const copyFileSync = () => undefined;
 export const readdirSync = (): string[] => [];

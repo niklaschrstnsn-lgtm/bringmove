@@ -52,7 +52,7 @@ test('Ohne Zustimmung kein Aufruf, Widerruf wirkt sofort und geht immer', async 
 });
 test('Neue Fassung des Textes: alte Zustimmung reicht nicht', async () => {
   live(); const u = await user(); await on(u.t); run("UPDATE ai_consents SET version = 'alt' WHERE user_id = ?", u.id);
-  assert.equal((await ask(u.t)).status, 403); assert.deepEqual((await call('GET', '/me', u.t)).body.ai, { available: true, on: false, given: true });
+  assert.equal((await ask(u.t)).status, 403); assert.deepEqual((await call('GET', '/me', u.t)).body.ai, { available: true, on: false, given: true, photo: false, photoOn: false });
 });
 test('Widerruf während des Aufrufs: Antwort wird verworfen', async () => {
   live(); const u = await user(); await on(u.t); answer = async () => { await call('PUT', '/ai/consent', u.t, { on: false }); return good(); };
@@ -86,4 +86,31 @@ test('Datenauskunft, Löschen nach 90 Tagen und mit dem Konto', async () => {
   run("INSERT INTO ai_calls VALUES ('alt',?,?,'anfrage','m',1,1,1,'ok')", u.id, now() - 91 * 86400_000); cleanupAi(); assert.equal(one("SELECT 1 FROM ai_calls WHERE id = 'alt'"), undefined);
   assert.equal((await call('DELETE', '/me', u.t)).status, 200);
   assert.equal(all('SELECT 1 FROM ai_consents WHERE user_id = ?', u.id).length + all('SELECT 1 FROM ai_calls WHERE user_id = ?', u.id).length, 0);
+});
+
+async function upload(token: string, purpose = '') {
+  const b = 'x123', body = Buffer.concat([Buffer.from(`--${b}\r\nContent-Disposition: form-data; name="file"; filename="a.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`), Buffer.from([0xff, 0xd8, 0xff, 0xd9]), Buffer.from(`\r\n--${b}--\r\n`)]);
+  return (await app.inject({ method: 'POST', url: `/api/uploads${purpose}`, payload: body, headers: { authorization: `Bearer ${token}`, 'content-type': `multipart/form-data; boundary=${b}` } })).json().id as string;
+}
+test('Anzeige aus Foto: nur Testkonten, eigene Zustimmung, nur eigene öffentliche Fotos, keine Preise oder Kontaktdaten', async () => {
+  const { PHOTO_CONSENT } = await import('../src/ai.ts');
+  live(); const u = await user(), other = await user(), mine = await upload(u.t), doc = await upload(u.t, '?purpose=document'), foreign = await upload(other.t);
+  const look = (imageId: string) => { clearAllHits(); return call('POST', '/ai/photo', u.t, { imageId }); }, allow = () => call('PUT', '/ai/photo-consent', u.t, { on: true, version: PHOTO_CONSENT.version });
+  // Ohne AI_PHOTO nur Testkonten
+  assert.equal((await look(mine)).status, 503); assert.equal((await allow()).status, 503); config.aiPreviewEmails = [u.email];
+  assert.equal((await call('GET', '/me', u.t)).body.ai.photo, true);
+  // Die Zustimmung zum Gespräch gilt nicht für Fotos und umgekehrt
+  await on(u.t); assert.equal((await look(mine)).status, 403); assert.equal(sent.length, 0);
+  assert.equal((await allow()).status, 200); let me = (await call('GET', '/me', u.t)).body.ai; assert.equal(me.on, true); assert.equal(me.photoOn, true);
+  answer = async () => new Response(JSON.stringify({ usage: { prompt_tokens: 3000, completion_tokens: 80 }, choices: [{ message: { content: JSON.stringify({ title: 'Graues Sofa', description: 'Ein graues Sofa. Ruf an: 0151 23456789', category: 'gibtsnicht', price: 80 }) } }] }));
+  const r = await look(mine); assert.deepEqual(r.body.idea, { title: 'Graues Sofa', description: null, category: null });
+  const req = JSON.parse(sent[0]); assert.ok(req.messages[1].content[1].image_url.startsWith('data:image/jpeg;base64,'), 'Foto liegt bei');
+  assert.ok(!sent[0].includes(u.email) && !sent[0].includes('Muster'), 'keine Angaben zum Konto');
+  assert.equal((await look(doc)).status, 400); assert.equal((await look(foreign)).status, 400); assert.equal(sent.length, 1);
+  assert.equal(one("SELECT result FROM ai_calls WHERE user_id = ? AND purpose = 'foto'", u.id)!.result, 'ok');
+  // Zurücknehmen wirkt sofort; KI-Hilfe ausschalten nimmt auch die Fotos zurück
+  await call('PUT', '/ai/photo-consent', u.t, { on: false }); assert.equal((await look(mine)).status, 403);
+  me = (await call('GET', '/me', u.t)).body.ai; assert.equal(me.on, true); assert.equal(me.photoOn, false);
+  await allow(); await call('PUT', '/ai/consent', u.t, { on: false }); assert.equal((await look(mine)).status, 403);
+  config.aiPreviewEmails = [];
 });
