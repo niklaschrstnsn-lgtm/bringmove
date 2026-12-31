@@ -47,7 +47,7 @@ Object.assign(g.process.env, {
   // Bezahlen: direkt (Standard) oder wie vorher über BringMove; Klicktests schalten mit bringmove.preview.paymode = platform um
   PAYMENT_MODE: g.__BM_PAYMODE ?? g.localStorage?.getItem('bringmove.preview.paymode') ?? 'direct',
   // KI-Hilfe: in der Demo immer aus. Klicktests sehen damit nur die Zustimmung, einen Anbieter gibt es hier nicht
-  ASSISTANT_ENABLED: g.localStorage?.getItem('bringmove.preview.ki') === '1' ? 'on' : '', MISTRAL_API_KEY: g.localStorage?.getItem('bringmove.preview.ki') === '1' ? 'nur-vorschau' : '',
+  ASSISTANT_ENABLED: g.localStorage?.getItem('bringmove.preview.ki') === '1' ? 'on' : '', MISTRAL_API_KEY: g.localStorage?.getItem('bringmove.preview.ki') === '1' ? 'nur-vorschau' : '', AI_PHOTO: g.localStorage?.getItem('bringmove.preview.ki') === '1' ? 'on' : '',
   ORS_API_KEY: g.localStorage?.getItem('bringmove.preview.ors') ?? '', // Wegbeschreibung: nur für Klicktests
   // Beispielangaben für die Abo-Bestellung (keine echte Bankverbindung)
   INVOICE_NAME: 'Beispiel Inhaber', INVOICE_ADDRESS: 'Musterstraße 1, 64283 Darmstadt', INVOICE_IBAN: 'DE89370400440532013000', INVOICE_TAX_ID: '00 000 00000', INVOICE_VAT: 'klein',

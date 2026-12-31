@@ -7,6 +7,7 @@ import { Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Check, ChoiceChips, ErrorText, Field, HeaderSub, Info, Loading, Screen, Segmented, Select, T, Photo, PhotoBusy } from '@/components/ui';
 import { PhotoEditor, type EditablePhoto } from '@/components/PhotoEditor';
+import { PhotoAi } from '@/components/PhotoAi';
 import { Icon } from '@/components/Icon';
 import { C, R, line } from '@/lib/theme';
 import { useSession } from '@/lib/session';
@@ -179,6 +180,8 @@ function SellForm({ item, draft, startKind }: { item?: MarketItem; draft?: Marke
       </View>
       <T size={13} color={C.muted}>Du kannst mehrere Fotos auf einmal auswählen. Tippe ein Foto an, um es zu drehen, zuzuschneiden, zum Titelbild zu machen oder zu verschieben. Nur den Artikel fotografieren – keine Personen, Hausnummern oder Kennzeichen.</T>
 
+      {!item && !wanted && photos[0]?.id && !uploading && <PhotoAi imageId={photos[0].id} onIdea={idea => setF(x => ({ ...x, // eigene Eingaben bleiben immer stehen
+        title: x.title.trim() ? x.title : idea.title?.slice(0, TITLE_MAX) ?? '', description: x.description.trim() ? x.description : idea.description ?? '', category: x.category || idea.category || '' }))} />}
       <Field label="Titel" value={f.title} onChangeText={v => set('title')(v.slice(0, TITLE_MAX))} placeholder={wanted ? 'z. B. Suche Kinderbett 70 × 140' : 'z. B. Marke + Gegenstand + Zustand'} />
       <T size={12.5} color={f.title.length >= TITLE_MAX ? C.orange : C.muted} style={{ marginTop: -8, alignSelf: 'flex-end' }}>{f.title.length}/{TITLE_MAX}</T>
       <Select label="Kategorie" value={f.category} options={(meta.data?.categories ?? []).map(c => ({ value: c.id, label: c.name }))} onChange={set('category')} />

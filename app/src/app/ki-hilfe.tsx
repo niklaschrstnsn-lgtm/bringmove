@@ -22,6 +22,8 @@ export default function AiHelp() {
     <StepTitle t={on ? 'Die KI-Hilfe ist an' : 'Die KI-Hilfe ist aus'} s="Freiwillig. BringMove funktioniert ohne sie genauso." />
     {!available && given ? <T>Die KI-Hilfe wird gerade nicht angeboten. Deine Zustimmung kannst du trotzdem zurücknehmen.</T> : null}
     {!q.data ? <LoadState q={q} what="Text" /> : <Card padded style={{ gap: 10 }}>{q.data.text.map(t => <T key={t}>{t}</T>)}<T>Du kannst sie jederzeit hier im Profil ausschalten.</T></Card>}
+    {me.ai.photoOn && <Card padded style={{ gap: 10 }}><T w="bold">Anzeige aus Foto</T><T>Du hast erlaubt, dass die KI dein ausgewähltes Foto ansieht. Es geht dafür an Mistral AI in Frankreich.</T>
+      <Button small kind="outline" label="Fotos nicht mehr erlauben" loading={busy} onPress={() => void run(async () => { const r = await put('/ai/photo-consent', { on: false }); await refreshAll(); return r; }, { title: 'Fotos sind nicht mehr erlaubt' })} /></Card>}
     <LinkBtn label="Datenschutzerklärung lesen" onPress={() => openLegal('datenschutz')} />
   </Screen>;
 }
