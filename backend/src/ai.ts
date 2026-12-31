@@ -6,6 +6,7 @@
  *  - Nichts in Buchung, Zahlung oder Storno darf dieses Modul benutzen. */
 import type { FastifyInstance } from 'fastify';
 import { readFileSync } from 'node:fs';
+import { dayFrom, timeFrom } from './kizeit.ts';
 import { AI_MODEL, ASKING, MAX_ANSWER_TOKENS, MAX_CHAT_TOKENS, PHOTO_ANSWER_TOKENS, PHOTO_TOKENS, chat, costMicros, describe, recognize, suggest, type ChatFields, type ChatLine } from './assistant.ts';
 import { filePath, isPrivateFile } from './files.ts';
 import { MARKET_CATEGORIES } from './market.ts';
@@ -117,6 +118,17 @@ function fieldsFrom(raw: unknown): ChatFields {
   for (const k of FIELD_KEYS) { const v = r[k]; if ((typeof v === 'string' && v.length <= 80) || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) out[k] = v; }
   return out as ChatFields;
 }
+/** Die nächste Frage, wenn die KI keine brauchbare stellt: immer nach dem, was wirklich noch fehlt */
+function ask(missing: string[], have: { pickupStreet?: boolean; dropStreet?: boolean }): string {
+  const k = missing[0], street = k === 'pickupAddress' ? have.pickupStreet : have.dropStreet, at = k === 'pickupAddress' ? 'Abholadresse' : 'Lieferadresse';
+  if (k === 'pickupAddress' || k === 'dropAddress') return street ? `Mir fehlt noch die Postleitzahl der ${at}. Wie lautet sie?` : `Wie lautet die ${at} mit Straße, Hausnummer und Postleitzahl?`;
+  return ({ item: 'Was soll transportiert werden?', size: 'Wie groß ist es ungefähr?', pickupTown: 'Wo soll abgeholt werden?', dropTown: 'Wohin soll es gehen?', day: 'An welchem Tag soll abgeholt werden?',
+    slot: 'Um wie viel Uhr soll abgeholt werden?', pickupFloor: 'In welchem Stockwerk wird abgeholt, und gibt es einen Aufzug?', dropFloor: 'In welches Stockwerk soll es, und gibt es einen Aufzug?' } as Record<string, string>)[k];
+}
+/** „Brauchst du noch etwas?“, obwohl noch etwas fehlt, oder Helfer und Aufbau bei etwas Kleinem: Das ersetzt die nächste echte Frage */
+const EMPTY_ASK = /brauchst du (?:sonst )?noch (?:etwas|irgendetwas|irgendwas|was)\b|noch etwas besonderes/i, HELP_ASK = /(?:helfer|auf- oder abbau|aufbau\w*|abbau\w*)[^.!]*\?/i;
+const FOUND = /\b(?:kurier|fahrer)\w*\b[^?]*\b(?:gefunden|in sicht|unterwegs)\b|\b(?:hast|gibt es|ist)\b[^?]*\bschon (?:einen |ein |jemand)/i;
+const NOT_YET = 'Noch nicht: Die Anfrage ist noch nicht abgeschickt. Erst nach deinem Tipp sehen passende Kuriere sie und schicken dir Angebote.';
 const DONE = 'Super, ich habe alles. Ich öffne dir jetzt die Übersicht. Schau noch einmal drüber, abgeschickt wird erst mit deinem Tipp.';
 
 const PHOTO_CHAT_REASON = 'Die KI kann das Foto gerade nicht ansehen. Sag mir bitte, was transportiert werden soll.';
@@ -187,7 +199,7 @@ export function registerAiRoutes(app: FastifyInstance) {
     if (spent() + CHAT_RESERVE > config.aiMonthlyEuro * 1e6) fail(503, 'ai_budget', REASON);
     throttle('aichat:' + a.userId, CHAT_PER_MINUTE, 60_000, 'Einen Moment bitte, dann geht es weiter.');
     const zipOf = (v: unknown) => typeof v === 'string' && /^\d{5}$/.test(v) ? v : undefined;
-    const have = { pickupAddress: b.have?.pickupAddress === true, dropAddress: b.have?.dropAddress === true, pickupZip: zipOf(b.have?.pickupZip), dropZip: zipOf(b.have?.dropZip) };
+    const have = { pickupAddress: b.have?.pickupAddress === true, dropAddress: b.have?.dropAddress === true, pickupZip: zipOf(b.have?.pickupZip), dropZip: zipOf(b.have?.dropZip), pickupStreet: (b.have as { pickupStreet?: unknown } | undefined)?.pickupStreet === true, dropStreet: (b.have as { dropStreet?: unknown } | undefined)?.dropStreet === true };
     const before = fieldsFrom(b.fields), today = berlinDate(), days = Array.from({ length: AHEAD_DAYS + 1 }, (_, i) => addDays(today, i));
     // Postleitzahl außerhalb: gar nicht erst fragen, sondern gleich sagen
     for (const k of ['pickupZip', 'dropZip'] as const) { const z = have[k]; if (z && !isServiced(z)) return { reply: notStarted(`der Postleitzahl ${z}`), fields: before, asking: null, missing: missingOf(before, have), done: false, clear: [k === 'pickupZip' ? 'pickupAddress' : 'dropAddress'] }; }
@@ -202,6 +214,12 @@ export function registerAiRoutes(app: FastifyInstance) {
     if (!r.ok) return { reply: null, message: r.reason === 'private' ? 'In deiner Nachricht steht etwas Persönliches, das ich nicht weitergeben darf. Schreib es bitte ohne Namen und Nummern.' : REASON };
     const fields: ChatFields = { ...before, ...r.answer.fields };
     let reply = r.answer.reply;
+    // Tag und Uhrzeit nur aus den Worten des Kunden (kizeit.ts): nichts raten, eine genannte Uhrzeit nie verschieben
+    const said = String(lines.at(-1)!.text), prior = String(lines.at(-2)?.text ?? '');
+    const day = dayFrom(said, today, days), time = timeFrom(said, /uhr|zeit|wann/i.test(prior));
+    if (day.day) fields.day = day.day; else if (!day.named || day.ask) { if (before.day) fields.day = before.day; else delete fields.day; }
+    if (time.slot) fields.slot = time.slot; else if (!time.named || time.ask) { if (before.slot) fields.slot = before.slot; else delete fields.slot; }
+    const unclear = day.ask ?? time.ask;
     // Orte prüft der Server: Wo wir noch nicht fahren, sagt er es sofort und vergisst den Ort
     for (const k of ['pickupTown', 'dropTown'] as const) {
       if (!fields[k] || fields[k] === before[k]) continue;
@@ -218,8 +236,18 @@ export function registerAiRoutes(app: FastifyInstance) {
         pickupZip: zip('pickup'), dropZip: zip('drop'), weight: fields.weight, assembly: fields.assembly, category: fields.assembly ? 'Möbel' : undefined }, serviceCents());
       reply = `Grob kannst du mit ${euro(est.min)} bis ${euro(est.max)} € rechnen, das ist nur ein Richtwert. Den endgültigen Preis nennt dir der Kurier. ${done ? '' : reply}`.trim();
     }
-    if (done) reply = wants && priceReady ? `${reply} ${DONE}` : DONE;
-    return { reply, fields, priceWanted: wants && !priceReady, asking: done ? null : r.answer.asking ?? (ASKING as readonly string[]).find(x => x === missing[0]) ?? null, missing, done };
+    const small = fields.size === 'XS' || fields.size === 'S';
+    // Fehlt nur noch die Adresse, fragt die App selbst danach (die KI sieht sie nicht und drehte sich im Kreis)
+    const onlyAddress = !done && missing.every(m => m === 'pickupAddress' || m === 'dropAddress');
+    let asking: string | null = done ? null : r.answer.asking ?? (ASKING as readonly string[]).find(x => x === missing[0]) ?? null;
+    const next = (text: string) => { reply = text; asking = missing[0]; };
+    if (!done && !(wants && priceReady)) {
+      if (unclear) reply = unclear;
+      else if (FOUND.test(said)) next(`${NOT_YET} ${ask(missing, have)}`);
+      else if (onlyAddress || EMPTY_ASK.test(reply) || (small && HELP_ASK.test(reply)) || !reply.includes('?') && !have.pickupAddress && !have.dropAddress && !r.answer.asking) next(ask(missing, have));
+    }
+    if (done) reply = FOUND.test(said) ? `${NOT_YET} ${DONE}` : wants && priceReady ? `${reply} ${DONE}` : DONE;
+    return { reply, fields, priceWanted: wants && !priceReady, asking, missing, done };
   });
   app.get('/api/ai/photo-consent', async req => { requireAuth(req); return PHOTO_CONSENT; });
   app.put('/api/ai/photo-consent', async req => {

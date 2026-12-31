@@ -69,7 +69,7 @@ export function readPlaces(said: string, before: Places, asking: string | null |
   }
   return next;
 }
-export const haveOf = (p: Places) => ({ pickupAddress: full(p.pickup), dropAddress: full(p.drop), pickupZip: p.pickup.zip, dropZip: p.drop.zip });
+export const haveOf = (p: Places) => ({ pickupAddress: full(p.pickup), dropAddress: full(p.drop), pickupZip: p.pickup.zip, dropZip: p.drop.zip, pickupStreet: !!p.pickup.street, dropStreet: !!p.drop.street });
 
 /** Stand für die Übersicht (request.tsx ?step=4&ki=1) */
 export const dataOf = (f: ChatFields, p: Places): Data => ({ title: f.title, titleOk: !!f.title, size: f.size, assembly: f.assembly, helpers: f.helpers ?? (f.size === 'L' || f.weight === 'heavy' ? 1 : undefined),
