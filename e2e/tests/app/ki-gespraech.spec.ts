@@ -9,7 +9,7 @@ const F = { title: null, size: null, measure: null, weight: null, pickupTown: nu
 type Say = (days: string[]) => { reply: string; fields?: Partial<typeof F>; asking?: string | null; wantsPrice?: boolean };
 /** Antworten der KI der Reihe nach; null = Mistral antwortet mit einem Fehler */
 async function mistral(page: Page, script: (Say | null)[]) {
-  const sent: string[] = []; await page.addInitScript(() => localStorage.setItem('bringmove.preview.ki', '1'));
+  const sent: string[] = []; await page.addInitScript(() => { localStorage.setItem('bringmove.preview.ki', '1'); if (!localStorage.getItem('bringmove.kiask')) localStorage.setItem('bringmove.kiask', 'no'); });
   await page.route('https://api.eu.mistral.ai/**', r => {
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
     const body = r.request().postData() ?? '', next = script[sent.length]; sent.push(body);

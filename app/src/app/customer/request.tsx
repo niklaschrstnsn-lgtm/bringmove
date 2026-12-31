@@ -10,6 +10,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Check, ChoiceChips, Field, HeaderSub, Icon, IconFill, Info, Label, Lines, RadioList, Screen, Select, Sheet, Soft, StepTitle, T, Thumb, TileChoice, ErrorText, Photo, PhotoBusy } from '@/components/ui';
 import { Glyph, type IconName } from '@/components/Icon';
 import { AiFill } from '@/components/AiFill';
+import { KiAsk } from '@/components/KiAsk';
 import type { AiSuggestion } from '@/lib/ai';
 import { fillFrom, readAd, splitAd, type AdInfo } from '@/lib/adfill';
 import { QuickTiles, QUICK, autoTitle, FURNITURE_SIZE, More, FurnitureChips, Handling, handlingLine, PickupDetails, DropDetails, detailErrors, detailsLine, type Details } from '@/components/RequestDetails';
@@ -378,6 +379,7 @@ function Wizard({ ki, edit, step0, saved, from, listing, item, purchase, ad, tit
         <StepTitle t={purchase ? 'Gegenstand' : 'Was soll transportiert werden?'} s={purchase ? 'Das holt der Kurier für dich ab.' : undefined} />
         {purchase ? <Lines><Sum big icon="box" label="Artikel aus deinem Kauf" value={`${r.title} · ${r.category} · Größe ${r.size}`} /></Lines> : <>
         {!listing && !r.multi && !edit && <AiFill onFill={applyAi} />}
+        {!listing && !edit && !ki && !saved && !from && !item && !purchase && !store && step0 === 1 && <KiAsk />}
         <TileChoice value={kind} onChange={setKind} options={KIND_TILES} />
         <More title="Online gekauft? Link einfügen" summary={r.adUrl?.trim() || 'Wir füllen die Anfrage aus der Anzeige für dich aus'} start={!!r.adUrl || kind === 'waren'} force={!!errs.adUrl}>
           <Field icon="send" label="Link zur Anzeige (optional)" value={r.adUrl ?? ''} onChangeText={(v: string) => applyAd(v, adText)} autoCapitalize="none" keyboardType="url" placeholder="z. B. kleinanzeigen.de/s-anzeige/…" error={errs.adUrl} />

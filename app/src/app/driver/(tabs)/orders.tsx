@@ -4,7 +4,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Bell, Card, Chip, Empty, HeaderTitle, Icon, Info, Screen, Segmented, Stars, T, Thumb } from '@/components/ui';
 import { FilterChips } from '@/components/PastList';
-import { C } from '@/lib/theme';
+import { C, R } from '@/lib/theme';
+import { navyBg } from '@/components/PickupCode';
 import { useSession, refreshAll } from '@/lib/session';
 import { get, type Case, type Order } from '@/lib/api';
 import { ago, dmy, money, short, carryShort, sizeName, twoLines } from '@/lib/format';
@@ -53,7 +54,10 @@ export default function DriverOrders() {
         {!!o.detailTags?.length && <T size={13} color={C.navy}>{o.detailTags.join(' · ')}</T>}
         {o.express && <T w="semibold" size={13} color={C.orange}>{o.express.offersOpen ? `Sofort · ${o.express.offerLabel}` : o.express.label}</T>}
         {o.why ? <T w="semibold" size={13} color={C.muted}>{o.why.text}</T> : o.fitsSchedule === false && <T w="semibold" size={13} color={C.muted}>Außerhalb deiner Zeiten</T>}
-        <T size={13} color={C.muted}>{ago(o.createdAt)} · {o.offerCount} Angebot{o.offerCount === 1 ? '' : 'e'}{o.myOffer?.status === 'pending' ? ' · Dein Angebot' : ''}</T></View>
+        <T size={13} color={C.muted}>{ago(o.createdAt)} · {o.offerCount} Angebot{o.offerCount === 1 ? '' : 'e'}{o.myOffer?.status === 'pending' ? ' · Dein Angebot' : ''}</T>
+        {!o.myOffer && !o.why && o.status === 'open' && <Pressable accessibilityRole="button" accessibilityLabel={`Angebot abgeben: ${o.title}`} onPress={() => router.push(`/driver/job/${o.id}`)}
+          style={({ pressed }) => ({ marginTop: 8, minHeight: 42, borderRadius: R.pill, backgroundColor: navyBg(), opacity: pressed ? 0.85 : 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 })}>
+          <T w="semibold" size={14.5} color="#fff" numberOfLines={1} style={{ flexShrink: 1 }}>Angebot abgeben</T><Icon name="right" size={18} color="#fff" /></Pressable>}</View>
       {now - o.createdAt < 20 * 60_000 && !o.myOffer && !o.why && <View style={{ alignSelf: 'flex-start', backgroundColor: C.orangeBg, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 }}><T w="bold" size={13} color={C.orange}>Neu</T></View>}
     </Card>
   );

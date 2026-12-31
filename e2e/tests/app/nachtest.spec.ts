@@ -119,7 +119,7 @@ test('Nach der Buchung in der normalen Ansicht: Abholcode steht als Aufgabe da, 
   await page.waitForTimeout(800); await page.reload();
   await seen(page, 'Angebote vergleichen').first().click();
   await btn(page, 'Angebot wählen').click(); await consentWithdrawal(page); await btn(page, 'Zahlungspflichtig buchen').click();
-  await expect(seen(page, 'Abholcode an den Verkäufer schicken').last()).toBeVisible();
+  await expect(seen(page, 'Abholcode teilen').last()).toBeVisible();
   await page.waitForTimeout(6500);
   await expect(seen(page, 'Abholcode an den Verkäufer weitergeben')).toHaveCount(0);
   expect(errors).toEqual([]);
