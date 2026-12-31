@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { open, register, verifyCustomer, onboardDriver, email, watchErrors, btn, back, tap, logout, account, newRequest } from './helpers';
+import { open, register, verifyCustomer, onboardDriver, email, watchErrors, btn, back, tap, logout, account } from './helpers';
 
 // Startseiten nach dem Entwurf des Eigentümers (21.12.2026)
 test('Kunde: Suchfeld der Startseite öffnet die Anfrage mit dem Gegenstand', async ({ page }) => {
@@ -91,7 +91,7 @@ test('Kunde: Liste „Transport anfragen“ öffnet dieselbe Anfrage, passend vo
   await expect(page.getByText('Gegenstand 2').filter({ visible: true })).toBeVisible();
   await back(page);
   // Einzeln: Kategorie wählt der Kunde selbst
-  await newRequest(page); await step1();
+  await btn(page, 'Einzelner Gegenstand').click(); await step1();
   await expect(radio('Einzelner Gegenstand')).toBeChecked();
   await expect(radio('Kategorie Möbel')).not.toBeChecked();
   await back(page);
