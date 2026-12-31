@@ -4,7 +4,9 @@ type Route = { method: string; re: RegExp; keys: string[]; handler: Handler };
 export default function Fastify(_opts?: any) {
   const routes: Route[] = [];
   let onError: (err: any, req: any, reply: any) => any = (e) => { throw e; };
-  const add = (method: string) => (path: string, handler: Handler) => {
+  // Wie bei Fastify darf zwischen Adresse und Funktion ein Optionen-Objekt stehen (hier ohne Wirkung)
+  const add = (method: string) => (path: string, a: Handler | object, b?: Handler) => {
+    const handler = b ?? a as Handler;
     const keys: string[] = [];
     const re = new RegExp('^' + path.replace(/[.]/g, '\\.').replace(/:(\w+)/g, (_, k) => { keys.push(k); return '([^/]+)'; }) + '$');
     // Wie bei Fastify: feste Adressen gehen vor Adressen mit Platzhalter (/shops/reservations vor /shops/:sid)

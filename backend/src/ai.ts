@@ -6,9 +6,10 @@
  *  - Nichts in Buchung, Zahlung oder Storno darf dieses Modul benutzen. */
 import type { FastifyInstance } from 'fastify';
 import { readFileSync } from 'node:fs';
-import { AI_MODEL, ASKING, MAX_ANSWER_TOKENS, MAX_CHAT_TOKENS, PHOTO_ANSWER_TOKENS, PHOTO_TOKENS, chat, costMicros, describe, suggest, type ChatFields, type ChatLine } from './assistant.ts';
+import { AI_MODEL, ASKING, MAX_ANSWER_TOKENS, MAX_CHAT_TOKENS, PHOTO_ANSWER_TOKENS, PHOTO_TOKENS, chat, costMicros, describe, recognize, suggest, type ChatFields, type ChatLine } from './assistant.ts';
 import { filePath, isPrivateFile } from './files.ts';
 import { MARKET_CATEGORIES } from './market.ts';
+import { stripMetadata } from './images.ts';
 import { requireAuth } from './auth.ts';
 import { config } from './config.ts';
 import { all, id, now, one, run } from './db.ts';
@@ -47,11 +48,16 @@ export function aiAvailable(uid: string): boolean {
 }
 const consentRow = (uid: string) => one("SELECT * FROM ai_consents WHERE user_id = ? AND revoked_at IS NULL AND version NOT LIKE 'foto-%' ORDER BY granted_at DESC LIMIT 1", uid);
 /* Fotos brauchen eine eigene Zustimmung. Wortlaut vom Eigentümer freigegeben am 31.12.2026; Änderungen ihm vorher zeigen. */
-export const PHOTO_CONSENT = { version: 'foto-2026-12-31', text: [
+export const PHOTO_CONSENT = { version: 'foto-2026-12-31-chat', text: [
+  'Die KI schaut sich dein Foto an. Beim Inserieren schlägt sie Titel, Beschreibung und Kategorie vor, im Chat den Gegenstand und die ungefähre Größe. Dafür geht das Foto an Mistral AI in Frankreich.',
+  'Fotografiere nur den Gegenstand. Auf dem Bild sollten keine Personen, Kennzeichen, Adressen, Briefe oder Ausweise zu sehen sein. So etwas kann die KI nicht vorher unkenntlich machen.',
+  'Die KI kann sich irren. Prüfe alle Angaben, vor allem Größe, Marke, Zustand und Maße. Abgeschickt oder veröffentlicht wird erst, wenn du es bestätigst.',
+  'Ohne Zustimmung kannst du alles wie gewohnt selbst eingeben. Du kannst die Zustimmung jederzeit zurücknehmen.'] };
+export const PHOTO_CONSENT_ARCHIVE = [{ version: 'foto-2026-12-31', text: [
   'Die KI schaut sich dein Foto an und schlägt Titel, Beschreibung und Kategorie vor. Dafür geht das Foto an Mistral AI in Frankreich.',
   'Fotografiere nur den Gegenstand. Auf dem Bild sollten keine Personen, Kennzeichen, Adressen, Briefe oder Ausweise zu sehen sein. So etwas kann die KI nicht vorher unkenntlich machen.',
   'Die KI kann sich irren. Prüfe alle Angaben, vor allem Marke, Zustand und Maße. Den Preis legst du selbst fest. Veröffentlicht wird erst, wenn du es bestätigst.',
-  'Ohne Zustimmung kannst du deine Anzeige wie gewohnt selbst schreiben. Du kannst die Zustimmung jederzeit zurücknehmen.'] };
+  'Ohne Zustimmung kannst du deine Anzeige wie gewohnt selbst schreiben. Du kannst die Zustimmung jederzeit zurücknehmen.'] }];
 export const PHOTO_PER_DAY = 10;
 const PHOTO_REASON = 'Die KI kann das Foto gerade nicht ansehen. Schreib deine Anzeige bitte selbst.';
 /** Bis die Datenschutzerklärung die Fotos nennt, nur für Testkonten (AI_PHOTO=on öffnet es für alle mit KI-Hilfe) */
@@ -112,6 +118,25 @@ function fieldsFrom(raw: unknown): ChatFields {
   return out as ChatFields;
 }
 const DONE = 'Super, ich habe alles. Ich öffne dir jetzt die Übersicht. Schau noch einmal drüber, abgeschickt wird erst mit deinem Tipp.';
+
+const PHOTO_CHAT_REASON = 'Die KI kann das Foto gerade nicht ansehen. Sag mir bitte, was transportiert werden soll.';
+/** Grenzen vor jedem Foto; gibt den vorzumerkenden Höchstbetrag zurück */
+function photoBudget(uid: string) {
+  if (one("SELECT COUNT(*) n FROM ai_calls WHERE user_id = ? AND at > ? AND purpose = 'foto'", uid, now() - DAY)!.n >= PHOTO_PER_DAY) fail(429, 'ai_limit', 'Für heute ist die KI-Hilfe für Fotos aufgebraucht.');
+  const reserve = costMicros(PHOTO_TOKENS, PHOTO_ANSWER_TOKENS);
+  if (spent() + reserve > config.aiMonthlyEuro * 1e6) fail(503, 'ai_budget', PHOTO_REASON);
+  throttle('aifoto:' + uid, 4, 60_000, 'Einen Moment bitte, dann geht es weiter.');
+  return reserve;
+}
+/** Protokoll ohne Inhalt; während des Aufrufs widerrufen → Antwort verwerfen */
+async function photoCall<R extends { ok: boolean; reason?: string; input: number; output: number; costMicros: number }>(uid: string, reserve: number, call: () => Promise<R>): Promise<R> {
+  const cid = id('aic');
+  run('INSERT INTO ai_calls (id, user_id, at, purpose, model, input_tokens, output_tokens, cost_micros, result) VALUES (?,?,?,?,?,0,0,?,?)', cid, uid, now(), 'foto', AI_MODEL, reserve, 'running');
+  const r = await call();
+  run('UPDATE ai_calls SET input_tokens = ?, output_tokens = ?, cost_micros = ?, result = ? WHERE id = ?', r.input, r.output, r.ok || r.reason !== 'timeout' ? r.costMicros : reserve, r.ok ? 'ok' : r.reason!, cid);
+  if (!photoConsent(uid)) fail(403, 'ai_consent', 'Die Zustimmung wurde zurückgenommen.');
+  return r;
+}
 
 /** Für Tests austauschbar */
 export const provider: { fetcher?: typeof fetch } = {};
@@ -214,20 +239,25 @@ export function registerAiRoutes(app: FastifyInstance) {
     const up = typeof imageId === 'string' ? one('SELECT file, mime FROM uploads WHERE id = ? AND user_id = ?', imageId, a.userId) : undefined;
     // Prüfunterlagen (private Ablage) gehen nie an die KI
     if (!up || isPrivateFile(up.file as string) || !/^image\/(jpeg|png|webp)$/.test(up.mime as string)) fail(400, 'validation', 'Dieses Foto kann die KI nicht ansehen.');
-    if (one("SELECT COUNT(*) n FROM ai_calls WHERE user_id = ? AND at > ? AND purpose = 'foto'", a.userId, now() - DAY)!.n >= PHOTO_PER_DAY) fail(429, 'ai_limit', 'Für heute ist die KI-Hilfe für Fotos aufgebraucht. Schreib deine Anzeige bitte selbst.');
-    const reserve = costMicros(PHOTO_TOKENS, PHOTO_ANSWER_TOKENS);
-    if (spent() + reserve > config.aiMonthlyEuro * 1e6) fail(503, 'ai_budget', PHOTO_REASON);
-    throttle('aifoto:' + a.userId, 4, 60_000, 'Einen Moment bitte, dann geht es weiter.');
+    const reserve = photoBudget(a.userId);
     let image = '';
     try { const raw = readFileSync(filePath(up!.file as string)) as Buffer | string; image = typeof raw === 'string' ? raw : `data:${up!.mime};base64,${raw.toString('base64')}`; } catch { /* Datei fehlt */ }
     if (!image || image.length > 6_000_000) fail(400, 'validation', 'Dieses Foto ist zu groß oder nicht mehr da. Lade es bitte noch einmal hoch.');
-    const cid = id('aic');
-    run('INSERT INTO ai_calls (id, user_id, at, purpose, model, input_tokens, output_tokens, cost_micros, result) VALUES (?,?,?,?,?,0,0,?,?)', cid, a.userId, now(), 'foto', AI_MODEL, reserve, 'running');
-    const r = await describe({ image, categories: MARKET_CATEGORIES.map(c => ({ id: c.id, name: c.name })), key: config.mistralKey, fetcher: provider.fetcher });
-    const cost = r.ok || r.reason !== 'timeout' ? r.costMicros : reserve;
-    run('UPDATE ai_calls SET input_tokens = ?, output_tokens = ?, cost_micros = ?, result = ? WHERE id = ?', r.input, r.output, cost, r.ok ? 'ok' : r.reason, cid);
-    if (!photoConsent(a.userId)) fail(403, 'ai_consent', 'Die Zustimmung wurde zurückgenommen.');
+    const r = await photoCall(a.userId, reserve, () => describe({ image, categories: MARKET_CATEGORIES.map(c => ({ id: c.id, name: c.name })), key: config.mistralKey, fetcher: provider.fetcher }));
     return r.ok && r.idea.title ? { idea: r.idea, message: null } : { idea: null, message: r.ok ? 'Auf dem Foto erkenne ich keinen Gegenstand. Schreib deine Anzeige bitte selbst.' : PHOTO_REASON };
+  });
+  /** Foto aus dem KI-Chat → Gegenstand und Größe. Das Foto kommt direkt in der Anfrage und wird nirgends gespeichert */
+  app.post('/api/ai/photo-chat', { bodyLimit: 6_500_000 }, async req => {
+    const a = requireAuth(req, 'customer'), sent = (req.body as { image?: unknown } | null)?.image;
+    if (!photoAvailable(a.userId)) fail(503, 'ai_off', PHOTO_CHAT_REASON);
+    if (!photoConsent(a.userId)) fail(403, 'ai_consent', 'Bitte erlaube der KI zuerst, dein Foto anzusehen.');
+    const m = typeof sent === 'string' && sent.length <= 6_000_000 ? /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(sent) : null;
+    if (!m) fail(400, 'validation', 'Dieses Foto kann die KI nicht ansehen.');
+    const reserve = photoBudget(a.userId);
+    // Standort und Aufnahmedaten auch hier entfernen
+    const image = `data:${m![1]};base64,${Buffer.from(stripMetadata(Buffer.from(m![2], 'base64'))).toString('base64')}`;
+    const r = await photoCall(a.userId, reserve, () => recognize({ image, key: config.mistralKey, fetcher: provider.fetcher }));
+    return r.ok && r.idea.title ? { idea: r.idea, message: null } : { idea: null, message: r.ok ? 'Auf dem Foto erkenne ich keinen Gegenstand. Sag mir bitte, was es ist.' : PHOTO_CHAT_REASON };
   });
   app.get('/api/staff/ai', async req => { requireStaff(req, 'stats.read'); return aiStats(); });
 }

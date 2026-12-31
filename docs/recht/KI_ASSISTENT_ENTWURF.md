@@ -71,3 +71,6 @@ Text der Zustimmung: vom Eigentümer am 31.12.2026 freigegeben, Wortlaut in `bac
 > **Anzeige aus Foto:** Wenn du es erlaubst und auf „Anzeige aus dem Titelbild ausfüllen“ tippst, senden wir dieses eine Foto an Mistral AI. Die KI schlägt Titel, Beschreibung und Kategorie vor. Standort und Aufnahmedaten entfernen wir beim Hochladen aus dem Foto. Was auf dem Bild zu sehen ist, können wir nicht unkenntlich machen. Mistral speichert Foto und Antwort bis zu 30 Tage, um Missbrauch zu erkennen. Für das Training haben wir die Nutzung abgeschaltet. Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), die du jederzeit in der App zurücknehmen kannst.
 
 Offen: echter Aufruf mit Schlüssel (Bildformat aus dem offiziellen Paket `@mistralai/mistralai` übernommen, docs.mistral.ai aus der Cloud-Umgebung gesperrt); tatsächliche Kosten je Foto danach in Konsole → Statistik ablesen.
+
+## Zustimmung Foto, Fassung 2 (vom Eigentümer am 31.12.2026 freigegeben)
+Gilt für Inserieren und KI-Chat. Wortlaut in `backend/src/ai.ts` (`PHOTO_CONSENT`).
