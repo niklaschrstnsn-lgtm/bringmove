@@ -201,7 +201,7 @@ function orderState(o: Row, forDriver: boolean): { text: string[]; actions: BotA
       return { text: [`„${o.title}“ ist noch eine offene Anfrage – es ist noch kein Kurier gebucht.`, n ? `Du hast ${n === 1 ? 'ein Angebot' : `${n} Angebote`}. Wähle eins aus, dann steht dein Kurier fest.` : 'Bisher gibt es noch keine Angebote. Sobald ein Kurier ein Angebot macht, bekommst du eine Benachrichtigung.'],
         actions: [n ? { label: 'Angebote ansehen', kind: 'open', to: `/customer/offers/${o.id}` } : open] };
     }
-    case 'confirmed': return { text: [forDriver ? `Abholung von „${o.title}“: ${when}.` : `${who} holt „${o.title}“ ${when} ab.`, ...delayText], actions: [open] };
+    case 'confirmed': return { text: [forDriver ? `Abholung von „${o.title}“: ${when}.` : o.set_off_at ? `${who} ist auf dem Weg zur Abholung von „${o.title}“.` : `${who} holt „${o.title}“ ${when} ab.`, ...delayText], actions: [open] };
     case 'at_pickup': return { text: [forDriver ? 'Du bist am Abholort. Lass dir den Abholcode nennen.' : `${who} ist gerade am Abholort von „${o.title}“.`, ...delayText], actions: [open] };
     case 'in_transit': return { text: [forDriver ? `„${o.title}“ ist unterwegs zum Lieferort.` : `„${o.title}“ ist unterwegs zu dir. ${who} fährt gerade zum Lieferort.`, ...delayText],
       actions: forDriver ? [open] : [{ label: 'Lieferung verfolgen', kind: 'open', to: `/customer/track/${o.id}` }, open] };

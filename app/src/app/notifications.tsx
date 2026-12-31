@@ -14,7 +14,7 @@ import { ago } from '@/lib/format';
 /** Symbol je Art der Meldung; Unbekanntes bekommt die Glocke */
 const ICON: Record<string, IconName> = {
   new_request: 'box', express_expired: 'clock', new_offer: 'handshake', offer_accepted: 'handshake', offer_rejected: 'x', direct_booking: 'cal', direct_confirmed: 'check', direct_declined: 'x',
-  at_pickup: 'pin', in_transit: 'truck', at_dropoff: 'home', delivered: 'check', delay: 'clock', delay_accepted: 'check', delay_declined: 'x', rescheduled: 'cal', issue: 'warn', cancelled: 'x', driver_cancelled: 'x',
+  on_way: 'truck', at_pickup: 'pin', in_transit: 'truck', at_dropoff: 'home', delivered: 'check', delay: 'clock', delay_accepted: 'check', delay_declined: 'x', rescheduled: 'cal', issue: 'warn', cancelled: 'x', driver_cancelled: 'x',
   pickup_code: 'lock', code_locked: 'lock', code_unlocked: 'lock', message: 'chat', hint: 'doc', market: 'tag', shop: 'store', case_question: 'headset', case_closed: 'headset',
   selfie_due: 'camera', selfie_ok: 'check', listing_paused: 'camera', verified: 'shield', rejected: 'warn', suspended: 'warn', identity_ok: 'shield', identity_rejected: 'warn',
   private_limit: 'info', trade_ok: 'check', trade_rejected: 'warn', identity_request: 'id',

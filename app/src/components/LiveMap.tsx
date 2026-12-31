@@ -20,8 +20,8 @@ const STREET = 16, MIN = 9, MAX = 18;
 type Mid = { x: number; y: number };
 
 /** `follow`: startet nah am Kurier und wandert mit; sonst (und ohne Kurier) die ganze Strecke */
-export function LiveMap({ pickup, drop, driver, heading, route = [], target = 'drop', height = 360, follow = false }: {
-  pickup: Pt; drop: Pt; driver?: Pt | null; heading?: number | null; route?: [number, number][]; target?: 'pickup' | 'drop'; height?: number; follow?: boolean;
+export function LiveMap({ pickup, drop, driver, heading, route = [], target = 'drop', height = 360, follow = false, solid = false }: {
+  pickup: Pt; drop: Pt; driver?: Pt | null; heading?: number | null; route?: [number, number][]; target?: 'pickup' | 'drop'; height?: number; follow?: boolean; /** Wegbeschreibung: durchgezogene, kräftige Linie */ solid?: boolean;
 }) {
   const [width, setWidth] = useState(0);
   const [mode, setMode] = useState<'follow' | 'all' | 'free'>(follow ? 'follow' : 'all');
@@ -69,7 +69,7 @@ export function LiveMap({ pickup, drop, driver, heading, route = [], target = 'd
         onResponderRelease={endDrag} onResponderTerminate={endDrag}>
         {tiles.map(t => <Image key={`${z}-${t.x}-${t.y}`} source={{ uri: `https://tile.openstreetmap.org/${z}/${t.x}/${t.y}.png` }} style={{ position: 'absolute', left: t.x * TILE - left, top: t.y * TILE - top, width: TILE, height: TILE }} />)}
         {!!width && <Svg width={width} height={height} style={{ position: 'absolute', left: 0, top: 0 }}>
-          {route.length > 1 && <Polyline points={line(route)} fill="none" stroke={C.fill} strokeOpacity={0.45} strokeWidth={5} strokeDasharray="2 9" strokeLinecap="round" />}
+          {route.length > 1 && <Polyline points={line(route)} fill="none" stroke={C.fill} strokeOpacity={solid ? 0.8 : 0.45} strokeWidth={solid ? 7 : 5} strokeDasharray={solid ? undefined : '2 9'} strokeLinecap="round" strokeLinejoin="round" />}
           {/* Abholung (grün) und Ziel (dunkelblau, Fahne) */}
           <Circle cx={P.x} cy={P.y} r={9} fill={C.green} stroke="#fff" strokeWidth={3} opacity={target === 'drop' ? 0.85 : 1} />
           <G x={D.x} y={D.y}><Circle r={12} fill={C.deep} stroke="#fff" strokeWidth={3} /><Path d="M-3 5 V-6 L5 -3 L-3 0" stroke="#fff" strokeWidth={2} fill="#fff" strokeLinejoin="round" /></G>
@@ -86,7 +86,7 @@ export function LiveMap({ pickup, drop, driver, heading, route = [], target = 'd
         <MapBtn label="Karte verkleinern" text="−" off={z <= MIN} onPress={() => zoom(-1)} />
       </View>
       <View style={{ position: 'absolute', left: 10, top: 28, gap: 8, alignItems: 'flex-start' }}>
-        {!!driver && view !== 'follow' && <MapPill label="Kurier zeigen" onPress={() => { setNear(STREET); setMode('follow'); }} />}
+        {!!driver && view !== 'follow' && <MapPill label={solid ? 'Zu meiner Position' : 'Kurier zeigen'} onPress={() => { setNear(STREET); setMode('follow'); }} />}
         {view !== 'all' && <MapPill label="Ganze Strecke" onPress={() => setMode('all')} />}
       </View>
       <Pressable onPress={() => Linking.openURL('https://www.openstreetmap.org/copyright')} style={{ position: 'absolute', right: 0, top: 0, backgroundColor: 'rgba(255,255,255,0.85)', paddingHorizontal: 6, paddingVertical: 2, borderBottomLeftRadius: 6 }} accessibilityRole="link">

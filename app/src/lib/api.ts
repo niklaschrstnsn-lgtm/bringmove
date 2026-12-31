@@ -159,7 +159,7 @@ export type Order = {
   carryWanted?: boolean; carryAgreed?: CarryPledge | null;
   payment?: Payment | null;
   issue?: { stage: 'pickup' | 'delivery'; reason: string; label: string; note: string | null; at: number; resolved: boolean; caseId: string | null } | null; distanceKm?: number | null; fitsSchedule?: boolean; /** Was dem Kurier für diesen Auftrag fehlt, null = passt */ fitWhy?: string | null; /** „Weitere Aufträge“: warum er nicht unter „Passt zu dir“ steht */ why?: { kind: 'mode' | 'area' | 'schedule' | 'withdrawn'; text: string }; modes?: ('car' | 'cargobike' | 'bike' | 'foot')[]; mode?: 'car' | 'cargobike' | 'bike' | 'foot' | null; km?: number | null; fitModes?: ('car' | 'cargobike' | 'bike' | 'foot')[];
-  times: { confirmed?: number; atPickup?: number; pickup?: number; atDropoff?: number; delivered?: number; cancelled?: number };
+  times: { confirmed?: number; /** Kurier ist zur Abholung losgefahren */ setOff?: number | null; atPickup?: number; pickup?: number; atDropoff?: number; delivered?: number; cancelled?: number };
   delay: { time: string; reason: string; status: 'pending' | 'accepted' | 'declined' | 'expired' | 'replaced'; at: number } | null;
   cancelledBy: string | null;
   /** Unterwegs: teilt der Kurier seinen Live-Standort für diesen Auftrag? */

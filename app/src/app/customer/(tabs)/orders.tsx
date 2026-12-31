@@ -8,8 +8,9 @@ import { PastList } from '@/components/PastList';
 import { C, easy } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
 import { useOrders } from '@/lib/hooks';
+import { onWay } from '@/components/Start';
 
-const LABEL: Record<string, string> = { confirmed: 'Bestätigt', at_pickup: 'Abholung', in_transit: 'Unterwegs', at_dropoff: 'Übergabe' };
+const LABEL: Record<string, string> = { confirmed: 'Bestätigt', at_pickup: 'Kurier am Abholort', in_transit: 'Unterwegs', at_dropoff: 'Übergabe' };
 export default function Orders() {
   const { token } = useSession();
   const active = useOrders('active', !!token);
@@ -24,7 +25,7 @@ export default function Orders() {
       {seg === 'active' && active.data?.map(o => (
         <Card key={o.id} onPress={() => router.push(o.status === 'open' && o.offerCount ? `/customer/offers/${o.id}` : `/customer/order/${o.id}`)} style={{ flexDirection: 'row', gap: 14, padding: 12, alignItems: 'center' }}>
           <Thumb uri={o.image} size={88} />
-          <View style={{ flex: 1, gap: 6 }}><Chip label={o.status === 'open' ? (o.offerCount ? (o.offerCount === 1 ? '1 Angebot' : `${o.offerCount} Angebote`) : 'Warte auf Angebote') : LABEL[o.status]} tone="blue" dot />
+          <View style={{ flex: 1, gap: 6 }}><Chip label={o.status === 'open' ? (o.offerCount ? (o.offerCount === 1 ? '1 Angebot' : `${o.offerCount} Angebote`) : 'Warte auf Angebote') : onWay(o) ? 'Kurier auf dem Weg' : LABEL[o.status]} tone="blue" dot />
             <T w="bold" size={18} color={C.navy}>{o.title}</T><T size={14}>{o.pickup.district} →{'\n'}{o.drop.district}</T></View>
           <Icon name="right" size={20} />
         </Card>

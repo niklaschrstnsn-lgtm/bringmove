@@ -45,7 +45,7 @@ import { setMethods } from './directpay.ts';
 import { registerStaffRoutes, audit, requireStaff } from './staff.ts';
 import { registerReceiptRoutes } from './receipts.ts';
 import { registerRefundRoutes } from './refunds.ts';
-import { liveTrack } from './tracking.ts';
+import { liveTrack, navRoute } from './tracking.ts';
 import { cleanupSharing, currentShare, endOnLogout, endSharingOf, recordPosition, setSharing, sharingOut } from './location.ts';
 import { setArea, areaOf, RADIUS_OPTIONS } from './area.ts';
 import { setAvailability, availabilityOut, availabilityOf, availabilitySummary } from './availability.ts';
@@ -128,7 +128,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.get('/api/health', async () => ({ ok: true, time: now(), commit: (process.env.RENDER_GIT_COMMIT ?? '').slice(0, 7) || null }));
   app.get('/api/vehicles', async () => vehicleCatalog());
   app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100, paymentTest: !config.directPay && config.paymentProvider !== 'stripe', paymentMode: config.directPay ? 'direct' : 'platform', // direct = Kunden zahlen direkt an Kurier und Verkäufer, keine Gebühren (directpay.ts)
-    beta: !!config.betaCode, shopSignup: shopSignupOpen(), /* ohne Einladungscode, auch im Vorstart */ shopOpen: config.local || (config.shops && !config.betaCode && !config.appClosed), local: config.local, /* öffentliche Seiten von Geschäften */ localSites: localCount(), groups: config.groups, market: config.market, ads: config.ads, nearby: config.nearby, services: servicesLive(), contactGate: config.contactGate, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || `${appBase()}/login` } : null, webBundle, shopBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null,
+    beta: !!config.betaCode, shopSignup: shopSignupOpen(), /* ohne Einladungscode, auch im Vorstart */ shopOpen: config.local || (config.shops && !config.betaCode && !config.appClosed), local: config.local, /* öffentliche Seiten von Geschäften */ localSites: localCount(), groups: config.groups, market: config.market, ads: config.ads, nearby: config.nearby, services: servicesLive(), /* Wegbeschreibung in der App */ navigation: !!config.orsKey, contactGate: config.contactGate, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || `${appBase()}/login` } : null, webBundle, shopBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null,
     // Auftraggeber: Lieferpreis + Servicegebühr; Kurier: Lieferpreis − Provision (pricing.ts). costGuide = unverbindlicher Fahrtkosten-Richtwert
     fees: { serviceFee: config.serviceFeeCents / 100, commissionPercent: config.platformFeePercent }, costGuide: { perKm: config.costGuideCentsPerKm / 100 } }));
 
@@ -527,6 +527,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (o.customer_id !== a.userId && !canDrive(o, a.userId)) fail(404, 'not_found', 'Auftrag nicht gefunden.');
     return liveTrack(o, a.userId);
   });
+  app.post('/api/orders/:oid/route', async req => { const a = requireAuth(req, 'driver'); return navRoute(O.getOrder((req.params as any).oid)!, a.userId, B(req)); });
 
   /* ================= Fahrer ================= */
   app.get('/api/driver/market', async req => O.market(requireAuth(req, 'driver'), (req.query as any).sort, (req.query as any).all === '1'));
@@ -651,6 +652,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.delete('/api/orders/:oid/offer', async req => { const a = requireAuth(req, 'driver'); O.withdrawOffer(a, (req.params as any).oid); return { ok: true }; });
   const rideAction = (path: string, fn: (a: Auth, oid: string, b: any) => any) =>
     app.post(`/api/orders/:oid/${path}`, async req => { const a = requireAuth(req, 'driver'); return O.orderView(fn(a, (req.params as any).oid, B(req)), a); });
+  rideAction('set-off', (a, o) => O.setOff(a, o));
   rideAction('arrive-pickup', (a, o, b) => O.arrivePickup(a, o, b));
   rideAction('confirm-pickup', (a, o, b) => O.confirmPickup(a, o, b));
   rideAction('arrive-dropoff', (a, o) => O.arriveDropoff(a, o));

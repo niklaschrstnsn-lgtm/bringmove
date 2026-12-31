@@ -3,12 +3,12 @@ import { ActivityIndicator, Pressable, ScrollView, TextInput, View, KeyboardAvoi
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, ErrorText, Field, HeaderSub, Icon, MAX_W, Radio, Sheet, T, Thumb, ToastView, Photo, PhotoBusy } from '@/components/ui';
+import { Button, CopyBtn, ErrorText, Field, HeaderSub, Icon, MAX_W, Radio, Sheet, T, Thumb, ToastView, Photo, PhotoBusy } from '@/components/ui';
 import { LoadState } from '@/components/LoadState';
 import { C, F, ground, isGlass, line, paint, pen } from '@/lib/theme';
 import { refreshAll, useSession } from '@/lib/session';
 import { ApiError, get, post, type Message, type Replies, type Thread } from '@/lib/api';
-import { useAction } from '@/lib/hooks';
+import { useAction, useOrder } from '@/lib/hooks';
 import { ping } from '@/lib/sound';
 import { pickPhotos, preparePhoto } from '@/lib/photos';
 import { PersonBubble, PersonHead, RoundButton, Smileys } from '@/components/PersonChat';
@@ -24,6 +24,18 @@ function aboutPath(thread: string, driver: boolean) {
   if (kind === 'listing') return driver ? '/driver/listings' : `/listings/${id}`;
   if (kind === 'service') return `/helfer/${id}`;
   return kind === 'item' ? `/market/item/${id}` : null;
+}
+/** Kurier: Abholcode aus dem Chat kopieren oder gleich eintragen (Wunsch Eigentümer 31.12.2026) */
+function CodeFromChat({ orderId, body }: { orderId: string; body: string }) {
+  const { showToast } = useSession(), o = useOrder(orderId).data, code = o?.sharedPickupCode;
+  if (!o || !code || !body.includes(code)) return null;
+  const here = o.status === 'at_pickup';
+  return <View style={{ alignSelf: 'flex-start', maxWidth: '90%', gap: 4 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+      <Button small label={here ? 'Code eintragen' : 'Zur Abholung'} onPress={() => router.push(here ? { pathname: '/driver/pickup/[id]', params: { id: orderId, chat: '1' } } : `/driver/nav/${orderId}`)} />
+      <CopyBtn text={code} label="Code kopieren" what="Abholcode" onFail={() => showToast({ title: 'Kopieren nicht möglich', text: `Abholcode: ${code}` })} /></View>
+    {!here && <T size={13} color={C.muted}>Eintragen geht, sobald du am Abholort bist.</T>}
+  </View>;
 }
 const INPUT_MAX = 120; // etwa fünf Zeilen, danach wird im Feld gescrollt
 
@@ -99,6 +111,7 @@ export default function Chat() {
           : <View style={{ maxWidth: '80%', alignSelf: m.mine ? 'flex-end' : 'flex-start', backgroundColor: m.mine ? C.fill : paint('#F0F2F7'), borderRadius: 12, borderBottomRightRadius: m.mine ? 4 : 12, borderBottomLeftRadius: m.mine ? 12 : 4, paddingHorizontal: 13, paddingVertical: 9 }}>
               {m.bot && <T w="bold" size={12.5} color={C.blue}>BringMove-Assistent</T>}
               <T raw={m.mine || !m.bot && !(isSupport && m.body.startsWith('Willkommen bei BringMove!'))} color={m.mine ? '#fff' : C.ink}>{m.body}</T><T size={11} color={m.mine ? pen('#CDDAFC') : C.muted} style={{ textAlign: 'right' }}>{hm(m.at)}</T></View>}
+          {isOrder && me?.role === 'driver' && !m.mine && !m.system && /\d{6}/.test(m.body) && <CodeFromChat orderId={key.slice(6)} body={m.body} />}
         </Fragment>)}
         {!!helper?.links.length && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{helper.links.map(l => <Button key={l.to + l.label} small kind="outline" label={l.label} onPress={() => router.push(l.to as any)} />)}</View>}
         {msgs.data && !msgs.data.length && <T size={13} color={C.muted} center>{transport ? 'Wähle unten eine Nachricht aus.' : 'Schreib die erste Nachricht.'}</T>}

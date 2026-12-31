@@ -2,7 +2,7 @@
  * Dazu: Kunde schickt den Abholcode in den Chat, beide schreiben frei. */
 import { test, expect } from '@playwright/test';
 import { open, login, btn, fill, watchErrors, withPhoto } from './helpers.ts';
-import { reload, seen, setup, shot, toPickup } from './abholung.ts';
+import { go, reload, seen, setup, shot, toPickup } from './abholung.ts';
 
 test('Seite lädt während der Abholung neu: Code und Foto sind noch da', async ({ page }) => {
   const errors = watchErrors(page);
@@ -53,7 +53,17 @@ test('Kunde schickt den Abholcode in den Chat, der Kurier übernimmt ihn; beide 
   await expect(seen(page, /Nicht gesendet/)).toBeVisible();
   await page.waitForTimeout(600); // die Demo speichert erst 250 ms nach der letzten Aktion, sonst fehlt die Nachricht nach dem Neuladen
   await page.evaluate(() => localStorage.removeItem('bringmove.token')); await page.goto('/');
-  await login(page, a.driver); await toPickup(page, a.id);
+  await login(page, a.driver);
+  // Im Chat: Code kopieren oder antippen, dann ist er schon eingetragen
+  await expect(page.getByText('Abholung bestätigen').first()).toBeVisible();
+  await go(page, `/chat/${encodeURIComponent(`order:${a.id}`)}`);
+  await expect(btn(page, 'Abholcode kopieren')).toBeVisible(); await shot(page, '4-kurier-chat');
+  await btn(page, 'Code eintragen').click();
+  await expect(seen(page, /Der Code aus dem Chat ist eingetragen/)).toBeVisible();
+  await expect(page.getByLabel(/6-stelliger Code/).filter({ visible: true }).last()).toHaveValue(a.code);
+  await expect(page.getByLabel(/6-stelliger Code/).filter({ visible: true }).last()).toHaveCSS('outline-style', 'none'); await shot(page, '5-eingetragen');
+  // Der andere Weg über „Lieferfahrt“ bleibt
+  await page.getByLabel(/6-stelliger Code/).filter({ visible: true }).last().fill('');
   await expect(seen(page, 'Mona hat dir den Code geschickt')).toBeVisible(); await shot(page, '4-kurier-code');
   await btn(page, 'Code übernehmen').click();
   await expect(seen(page, 'Mach noch beide Fotos.')).toBeVisible();
