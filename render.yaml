@@ -9,7 +9,7 @@ services:
     buildCommand: bash scripts/build-prod.sh
     startCommand: cd backend && npm start
     healthCheckPath: /api/health
-    autoDeploy: false        # Updates bewusst per „Manual Deploy“
+    autoDeployTrigger: checksPass  # main geht nach grünen GitHub-Prüfungen von selbst online (Eigentümer 31.12.2026); aus: "off"
     disk:
       name: bringmove-data
       mountPath: /var/data   # Datenbank + hochgeladene Fotos
