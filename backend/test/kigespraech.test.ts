@@ -98,3 +98,14 @@ test('Ohne Zustimmung kein Aufruf; eigene Tagesgrenze; Protokoll ohne Text', asy
   for (let i = 0; i < CHAT_PER_DAY; i++) run("INSERT INTO ai_calls (id, user_id, at, purpose, model, input_tokens, output_tokens, cost_micros, result) VALUES (?,?,?,'gespraech','m',0,0,0,'ok')", `x${n}_${i}`, u.id, now());
   assert.equal((await talk(u.t, [[true, 'Sofa']])).status, 429);
 });
+
+test('Gespräch über mehrere Nachrichten: 15 Uhr bleibt 14–16, auch wenn die KI etwas anderes schreibt', async () => {
+  const u = await user();
+  says('Alles klar, zwischen 16 und 18 Uhr. Was soll transportiert werden?', { slot: '16:00–18:00' }, { asking: 'item' });
+  const a = await talk(u.t, [[true, 'Am Mittwoch um 15 Uhr']]);
+  assert.equal(a.body.fields.slot, '14:00–16:00'); assert.equal(a.body.fields.time, '15:00'); assert.equal(new Date(a.body.fields.day + 'T12:00:00Z').getUTCDay(), 3);
+  assert.ok(!/16 und 18/.test(a.body.reply), a.body.reply); assert.match(a.body.reply, /14:00–16:00/);
+  says('Ein Sofa also. Wo holen wir es ab?', { title: 'Sofa', size: 'L', slot: '18:00–20:00', day: null }, { asking: 'pickupTown' });
+  const b = await talk(u.t, [[true, 'Am Mittwoch um 15 Uhr'], [false, a.body.reply], [true, 'Ein Sofa']], { fields: a.body.fields });
+  assert.deepEqual([b.body.fields.day, b.body.fields.slot, b.body.fields.time], [a.body.fields.day, '14:00–16:00', '15:00']);
+});

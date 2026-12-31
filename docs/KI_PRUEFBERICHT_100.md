@@ -22,7 +22,7 @@ Neu erzeugen: `cd backend && node --experimental-strip-types scripts/ki-kunden10
 
 - **Bestanden:** Die erwartete Funktion wurde ganz ausgeführt (Backend-Test oder Regel der App).
 - **Teilweise:** Ein Teil wurde ausgeführt, der Rest hängt am Modell oder fehlt noch (Spalte „Offen“).
-- Backend-Tests in diesem Lauf: 610 bestanden, 0 nicht bestanden.
+- Backend-Tests in diesem Lauf: 611 bestanden, 0 nicht bestanden.
 
 ## Qualität der App- und Serverlogik
 Gut belegt sind Buchen, Bearbeiten, Sichtbarkeit von Adressen, Fahrzeugpassung, Zahlung und Suche im Marktplatz: dort bestehen echte Tests. Schwach ist alles, was mehrere Schritte verbindet: Vergleichen von Angeboten, Planen (Umzug, Feier), Budget, wiederkehrende Hilfe, mehrere Abholorte. Der KI-Chat hilft fast nur bei Transporten und verweist selten gezielt auf Helfer, Läden, „Einfach & groß“ oder das Inserieren, obwohl es diese Funktionen gibt.
