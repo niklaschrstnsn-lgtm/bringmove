@@ -28,7 +28,7 @@ Offen: Liste der Unterauftragnehmer (Trust Center) ansehen; mit dem Schlüssel p
 ## Text für die Zustimmung in der App
 > **KI-Hilfe einschalten?**
 > Die KI versteht, was du schreibst oder sagst, und füllt die Anfrage für dich aus. Dein Text geht dafür an Mistral AI in Frankreich. Adressen, Telefonnummern und E-Mail-Adressen nehmen wir vorher heraus, soweit unser Filter sie erkennt. Bitte nenne nichts Vertrauliches, zum Beispiel zu deiner Gesundheit.
-> Die KI kann sich irren. Prüfe die Angaben, bevor du sie abschickst. Sie bucht und bezahlt nie für dich.
+> Die KI kann sich irren. Prüfe die Angaben, bevor du sie abschickst. Die KI bucht und bezahlt nie für dich.
 > Du kannst sie jederzeit im Profil ausschalten.
 > [KI-Hilfe einschalten] [Ohne KI weiter]
 
@@ -52,7 +52,9 @@ Offen: Liste der Unterauftragnehmer (Trust Center) ansehen; mit dem Schlüssel p
 - Sicherungspunkt: `main` = `c278ec8`, Prototyp `prototype/all-in-one` = `486e123` (nur gelesen). Der Tag `vor-verschmelzen-2026-12-31` ließ sich aus der Cloud-Umgebung nicht hochladen (403).
 - Teil a: Schalter `ASSISTANT_ENABLED` (leer = aus, `test` = nur Konten aus `AI_PREVIEW_EMAILS` bzw. `PHONE_EXEMPT_EMAILS`, `on` = alle Kunden), Zustimmung und Seite `app/src/app/ki-hilfe.tsx` im Profil.
 - Teil b: `backend/src/assistant.ts` (Filter, Aufruf beim EU-Server, Prüfung der Antwort) und `backend/src/ai.ts` (Zustimmung, Grenzen, Protokoll, `POST /api/ai/request`), Konsole Statistik → Betrieb → „KI-Hilfe“.
-- Noch offen: Teil c (Anfrage ausfüllen) und d (Angebote erklären), echter Aufruf mit Schlüssel, Freigabe des Zustimmungstextes, Datenschutzabschnitt auf der Website.
+- Teil c: `AiFill.tsx` („Beschreib es in einem Satz“ in Schritt 1 der Anfrage) und `withAi` in `lib/gespraech.ts` (erste Antwort beim Sprechen in „Einfach & groß“). Eigene Eingaben werden nie überschrieben, Notfall und Betrug prüfen vorher feste Regeln.
+- Mistral (Bericht 31.12.2026): Training und Labs aus, Grenze 10 im Monat, `MISTRAL_API_KEY` auf Render, Guthaben noch 0.
+- Noch offen: Teil d (Angebote erklären), echter Aufruf mit Schlüssel, Freigabe des Zustimmungstextes, Datenschutzabschnitt auf der Website.
 
 ## Datenbank: Migration `2026-12-31-02-ai` (vom Eigentümer am 31.12.2026 freigegeben)
 1. `ai_consents`: Konto, Fassung des Zustimmungstextes, zugestimmt am, widerrufen am. Wird mit dem Konto gelöscht.

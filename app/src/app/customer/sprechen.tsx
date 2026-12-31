@@ -11,7 +11,8 @@ import { get } from '@/lib/api';
 import { MAX_DAYS } from '@/lib/draft';
 import { DISTRICTS, addDays, availableSlots, isoDate } from '@/lib/format';
 import { zipOk, zipProblem, type Place } from '@/lib/places';
-import { aloud, hear, keepSpoken, newTalk, question, stepOf, type Env, type Heard, type Talk } from '@/lib/gespraech';
+import { askAi } from '@/lib/ai';
+import { aloud, hear, keepSpoken, newTalk, question, stepOf, withAi, type Env, type Heard, type Talk } from '@/lib/gespraech';
 import type { Way } from '@/lib/wegweiser';
 import { useSession } from '@/lib/session';
 
@@ -80,6 +81,12 @@ export default function Talking() {
       if (id !== run.current) return;
       h = look();
     }
+    // KI-Hilfe (nur mit Zustimmung): versteht den ganzen ersten Satz. Notfall, Betrug und Verbotenes hat hear() vorher schon erkannt
+    const before = now.current;
+    if (me.ai?.available && me.ai.on && stepOf(before, env) === 'was' && !h.way && !h.bye && (h.talk.d.title || h.talk.misses > before.misses)) {
+      const ai = await askAi(words, 8000); if (id !== run.current) return;
+      if (ai.suggestion) h = withAi(before, h, ai.suggestion, env);
+    }
     if (h.bye) { setPhase('end'); return; }
     if (h.way) { setWay(h.way); speak(h.way.say, () => setPhase('way')); return; }
     next(h.talk, h.lead);
@@ -97,7 +104,8 @@ export default function Talking() {
       <T size={17} center>{phase === 'end' ? 'Das Gespräch ist beendet. Es wurde nichts abgeschickt.' : 'Ich stelle Ihnen Fragen, und Sie antworten einfach. Am Ende sehen Sie alles noch einmal.'}</T></View>
     <Button icon="phone" label={phase === 'end' ? 'Neues Gespräch beginnen' : 'Gespräch beginnen'} onPress={begin} />
     <Button kind="outline" icon="keyboard" label="Lieber schreiben" onPress={() => router.replace('/customer/anfrage?art=wunsch' as any)} />
-    <Info>Hier antwortet ein Computer mit festen Fragen, kein Mensch. Es ist kein Telefonanruf.</Info>
+    {me.ai?.available && !me.ai.on && <Button kind="outline" icon="chat" label="KI-Hilfe ansehen" onPress={() => router.push('/ki-hilfe' as any)} />}
+    <Info>{me.ai?.available && me.ai.on ? 'Hier antwortet ein Computer, kein Mensch. Eine KI hilft, Ihren ersten Satz zu verstehen. Es ist kein Telefonanruf.' : 'Hier antwortet ein Computer mit festen Fragen, kein Mensch. Es ist kein Telefonanruf.'}</Info>
     <T size={15} color={C.muted}>{can ? 'Ihre Stimme wird vom Sprachdienst Ihres Browsers in Text umgewandelt, zum Beispiel von Google oder Apple. BringMove speichert keine Aufnahme.' : 'Zuhören geht mit diesem Browser leider nicht. Sie können Ihre Antworten antippen oder schreiben.'}</T>
   </Screen>;
 

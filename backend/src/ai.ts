@@ -20,7 +20,7 @@ export const KEEP_DAYS = 90, PER_DAY = 30, AHEAD_DAYS = 14;
 export const CONSENT = { version: '2026-12-31', text: [
   'Die KI versteht, was du schreibst oder sagst, und füllt die Anfrage für dich aus. Dein Text geht dafür an Mistral AI in Frankreich. Adressen, Telefonnummern und E-Mail-Adressen nehmen wir vorher heraus, soweit unser Filter sie erkennt.',
   'Bitte nenne nichts Vertrauliches, zum Beispiel zu deiner Gesundheit.',
-  'Die KI kann sich irren. Prüfe die Angaben, bevor du sie abschickst. Sie bucht und bezahlt nie für dich.'] };
+  'Die KI kann sich irren. Prüfe die Angaben, bevor du sie abschickst. Die KI bucht und bezahlt nie für dich.'] };
 /** Obergrenze für einen Aufruf: Anweisung, Antwortformat und Text bleiben sicher unter 2.500 Token */
 const RESERVE = costMicros(2500, MAX_ANSWER_TOKENS);
 const REASON = 'Die KI-Hilfe ist gerade nicht verfügbar. Füll die Anfrage bitte selbst aus.';
