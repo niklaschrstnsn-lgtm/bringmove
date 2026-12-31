@@ -10,7 +10,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Empty, HeaderSub, LinkBtn, Loading, Screen, Segmented, T, Photo } from '@/components/ui';
 import { useSession } from '@/lib/session';
 import { Icon } from '@/components/Icon';
-import { Badge, ItemGrid, priceLabel, PURCHASE_LABEL } from '@/components/ItemCard';
+import { Badge, ItemList, priceLabel, PURCHASE_LABEL } from '@/components/ItemCard';
 import { C } from '@/lib/theme';
 import { del, get, type MarketCard, type MarketDraft, type Purchase } from '@/lib/api';
 import { dmy, money } from '@/lib/format';
@@ -100,7 +100,7 @@ function Mine() {
         {drafts.data!.map(d => <DraftRow key={d.id} d={d} onDelete={() => removeDraft(d)} />)}
       </View>}
       {tab === 'items' && (!running ? <Loading /> : running.length
-        ? <><ItemGrid items={running} onOpen={open} showStatus />{running.some(i => (i.openRequests ?? 0) + (i.openOffers ?? 0) > 0) && <T size={13.5} color={C.orange}>Du hast offene Kaufanfragen oder Preisvorschläge – öffne das Inserat, um zu antworten.</T>}</>
+        ? <><ItemList items={running} onOpen={open} />{running.some(i => (i.openRequests ?? 0) + (i.openOffers ?? 0) > 0) && <T size={13.5} color={C.orange}>Du hast offene Kaufanfragen oder Preisvorschläge – öffne das Inserat, um zu antworten.</T>}</>
         : drafts.data?.length ? null : items.data!.length ? <Empty icon="tag" title="Gerade nichts online" text="Deine verkauften Artikel stehen unter „Verkäufe“." /> : <Empty icon="tag" title="Noch nichts eingestellt" text="Verkaufe, was du nicht mehr brauchst – Käufer können es sich auf Wunsch von BringMove liefern lassen." />)}
       {tab === 'buying' && (!buying.data ? <Loading /> : buying.data.length ? buying.data.map(p => <PurchaseRow key={p.id} p={p} />)
         : <Empty icon="cart" title="Noch keine Käufe" text="Deine Kaufanfragen erscheinen hier." />)}
@@ -109,7 +109,7 @@ function Mine() {
         {sold > 0 && <T w="bold" size={16} color={C.navy}>{`Verkauft (${sold})`}</T>}
         {done.map(p => <PurchaseRow key={p.id} p={p} />)}{elsewhere.map(i => <SoldRow key={i.id} i={i} />)}</>
         : <Empty icon="euro" title="Noch keine Verkäufe" text="Kaufanfragen und verkaufte Artikel erscheinen hier." />)}
-      {tab === 'favorites' && (!favs.data ? <Loading /> : favs.data.length ? <ItemGrid items={favs.data} onOpen={open} />
+      {tab === 'favorites' && (!favs.data ? <Loading /> : favs.data.length ? <ItemList items={favs.data} onOpen={open} />
         : <Empty icon="heart" title="Merkliste ist leer" text="Tippe auf das Herz bei einem Inserat, um es zu merken." />)}
     </Screen>
   );

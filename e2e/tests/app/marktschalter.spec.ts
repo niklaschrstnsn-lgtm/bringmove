@@ -7,12 +7,15 @@ const text = (page: Page, t: string | RegExp) => page.getByText(t).filter({ visi
 const shot = async (page: Page, name: string) => { if (process.env.MARKT_SHOTS) { await page.waitForTimeout(700); await page.screenshot({ path: `${process.env.MARKT_SHOTS}/${name}.png` }); } };
 const tab = (page: Page, name: string | RegExp) => page.getByRole('tab', { name }).filter({ visible: true });
 
-test('Marktplatz und Community zusammen: Leiste bleibt, einstellen über das Plus, finden über Start und Menü', async ({ page }) => {
+test('Marktplatz und Community zusammen: beides in der Leiste, einstellen über das Plus, finden über Start und Menü', async ({ page }) => {
   const errors = watchErrors(page);
   await marketPreview(page, { groups: true }); await open(page, { paymode: 'direct' });
   await register(page, 'customer', { first: 'Vera', last: 'Verkauf', email: email('mv') }); await verifyCustomer(page, '0151 33336666');
-  // Die Leiste der Community bleibt, „Markt“ verdrängt sie nicht
-  await expect(tab(page, 'Community')).toBeVisible(); await expect(tab(page, 'Marktplatz')).toHaveCount(0); await shot(page, '1-start');
+  // „Markt“ steht neben „Community“ in der Leiste, auch auf schmalen Handys passt jedes Wort
+  await expect(tab(page, 'Community')).toBeVisible(); await tab(page, 'Marktplatz').click(); await expect(text(page, 'Noch keine Inserate')).toBeVisible(); await expect(tab(page, 'Marktplatz')).toHaveAttribute('aria-selected', 'true'); await tab(page, 'Start').click();
+  const size = page.viewportSize()!; await page.setViewportSize({ width: 320, height: size.height }); await shot(page, '1-schmal');
+  for (const w of ['Start', 'Community', 'Markt', 'Nachrichten', 'Profil']) expect(await page.getByRole('tablist').getByText(w, { exact: true }).filter({ visible: true }).last().evaluate(e => e.scrollWidth <= e.clientWidth + 1), w).toBe(true);
+  await page.setViewportSize(size); await shot(page, '1-start');
   await tab(page, /^Anfragen:/).click(); await shot(page, '2-plus'); await btn(page, 'Artikel verkaufen').click();
   await withPhoto(page, () => btn(page, 'Fotos hinzufügen').click()); await expect(text(page, 'Titelbild')).toBeVisible();
   await fill(page, 'Titel', 'Bücherregal aus Buche');

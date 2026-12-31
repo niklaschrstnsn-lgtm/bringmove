@@ -7,7 +7,7 @@ import { Avatar, Button, Card, Empty, ErrorText, Field, HeaderSub, LinkBtn, Load
 import { useSession } from '@/lib/session';
 import { useAction } from '@/lib/hooks';
 import { useMarketMeta } from '@/lib/market';
-import { ItemGrid } from '@/components/ItemCard';
+import { ItemList } from '@/components/ItemCard';
 import { TrustBadges, TrustFacts } from '@/components/Trust';
 import { C } from '@/lib/theme';
 import { get, post, type BusinessInfo, type MarketCard, type MarketSeller } from '@/lib/api';
@@ -43,7 +43,7 @@ export default function SellerScreen() {
       </Card>
       {q.data.businessInfo && <Impressum b={q.data.businessInfo} />}
       <T w="bold" size={18} color={C.navy}>Aktive Inserate ({items.length})</T>
-      {items.length ? <ItemGrid items={items} onOpen={i => router.push(`/market/item/${i.id}`)} /> : <Empty icon="tag" title="Keine aktiven Inserate" text="Gerade bietet diese Person nichts an." />}
+      {items.length ? <ItemList items={items} onOpen={i => router.push(`/market/item/${i.id}`)} /> : <Empty icon="tag" title="Keine aktiven Inserate" text="Gerade bietet diese Person nichts an." />}
       {reviews.length > 0 && <T w="bold" size={18} color={C.navy}>Bewertungen</T>}
       {reviews.map((r, n) => <Card key={n} padded style={{ gap: 4 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Stars value={r.stars} size={14} /><T size={13} color={C.muted}>{r.name} ({r.as}) · {dmy(r.at)}</T></View>

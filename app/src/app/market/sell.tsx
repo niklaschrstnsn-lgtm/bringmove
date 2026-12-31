@@ -169,7 +169,7 @@ function SellForm({ item, draft, startKind }: { item?: MarketItem; draft?: Marke
         {uploading > 0 && <PhotoBusy style={{ width: 96, height: 96, borderRadius: 13 }} />}
         {photos.length + uploading < MAX_PHOTOS && <Pressable onPress={() => addPhotos('library')} disabled={uploading > 0} accessibilityRole="button" accessibilityLabel="Fotos hinzufügen"
           style={{ width: 96, height: 96, borderRadius: 13, borderWidth: 1.5, borderStyle: 'dashed', borderColor: line('#B8C3DC'), alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-          <Icon name="plus" size={24} color={C.blue} /><T w="semibold" size={12.5} color={C.blue} center>Fotos{'\n'}auswählen</T>
+          <Icon name="plus" size={24} color={C.blue} /><T w="semibold" size={12.5} color={C.blue} center>Mehrere Fotos auswählen</T>
         </Pressable>}
         {photos.length + uploading < MAX_PHOTOS && <Pressable onPress={() => addPhotos('camera')} disabled={uploading > 0} accessibilityRole="button" accessibilityLabel="Foto aufnehmen"
           style={{ width: 96, height: 96, borderRadius: 13, borderWidth: 1.5, borderStyle: 'dashed', borderColor: line('#B8C3DC'), alignItems: 'center', justifyContent: 'center', gap: 4 }}>

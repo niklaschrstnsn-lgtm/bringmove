@@ -27,7 +27,8 @@ export function useDesign(path: string): Design {
   // Seitenrand im Browser (Überziehen am Handy) und helle oder dunkle Bedienelemente
   useLayoutEffect(() => {
     if (typeof document === 'undefined') return;
-    const css = document.documentElement.style; css.colorScheme = now === 'dunkel' ? 'dark' : 'light'; css.backgroundColor = now === 'dunkel' ? '#0E1424' : '';
+    const css = document.documentElement.style; css.colorScheme = now === 'dunkel' ? 'dark' : 'light'; css.backgroundColor = now === 'dunkel' ? '#0E1424' : now === 'glas' ? '#EDEEFF' : ''; document.body.style.backgroundColor = now === 'glas' ? '#EDEEFF' : ''; // iPhone: Rand unter der Leiste
+
   }, [now]);
   return now;
 }

@@ -69,6 +69,7 @@ test('höchstens vier je Platz, stündlicher Wechsel, danach ausgebucht', async 
   const shops = []; for (let i = 0; i < 3; i++) { const s = await shop(`Laden ${i}`); shops.push(s); assert.equal((await book(s.token)).status, 200); const a = last(s.id); await staff(a.id, 'accept'); assert.equal((await staff(a.id, 'paid')).status, 200); }
   const five = await shop('Laden 5'), r = await book(five.token); assert.equal(r.body.error, 'full'); assert.ok((await call('GET', '/biz-ads', five.token)).body.places[0].fullUntil > now());
   assert.equal((await book(five.token, { place: 'community', size: 'small', amount: 7.9, text: 'Zehn Stück für fünf Euro.' })).status, 200);
+  assert.equal((await book(five.token, { place: 'market', amount: 14.9 })).status, 200); // dritter Platz: Marktplatz
   const t = now(), seen = [0, 1, 2, 3].map(h => currentAd('home', t + h * 3600_000)!.owner_id); assert.equal(new Set(seen).size, 4);
   const nos = all('SELECT invoice_no FROM business_ads WHERE invoice_no IS NOT NULL ORDER BY invoice_no').map(x => Number(x.invoice_no.slice(-4))); assert.deepEqual(nos, [1, 2, 3, 4]); // lückenlos
   // ablehnen, zurückziehen, Zahlungsfrist

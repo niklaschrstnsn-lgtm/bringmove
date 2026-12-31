@@ -44,7 +44,7 @@ function Mine({ a, onAgain }: { a: MyAd; onAgain: (a: MyAd) => void }) {
   </View>;
 }
 
-function Option({ name, text, right, sub, icon, on, off, onPress }: { name: string; text: string; right: string; sub?: string; icon?: 'home' | 'team'; on: boolean; off: boolean; onPress: () => void }) {
+function Option({ name, text, right, sub, icon, on, off, onPress }: { name: string; text: string; right: string; sub?: string; icon?: 'home' | 'team' | 'store'; on: boolean; off: boolean; onPress: () => void }) {
   return <Pressable disabled={off} onPress={onPress} accessibilityRole="radio" aria-checked={on} accessibilityState={{ checked: on, disabled: off }} accessibilityLabel={`${name}, ${right}`}
     style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: R.card, borderWidth: on ? 2 : 1, borderColor: on ? C.blue : C.line, margin: on ? 0 : 1, backgroundColor: on ? C.soft2 : C.card, opacity: off ? 0.6 : 1 }}>
     {icon && <Icon name={icon} size={24} color={C.blue} />}
@@ -66,7 +66,7 @@ function Ads({ d }: { d: MyAds }) {
     : !d.open ? <Empty icon="megaphone" title="Bald verfügbar" text="Anzeigen lassen sich noch nicht bestellen. Wir sagen dir Bescheid, sobald es losgeht." />
     : <View style={{ gap: 16 }}>
       <View style={{ gap: 4 }}><T w="bold" size={20} color={C.navy} accessibilityRole="header">Neue Anzeige</T><T color={C.muted}>Kunden aus Darmstadt und Umgebung sehen dein Geschäft direkt in der App. Ein Tipp führt auf deine Seite.</T></View>
-      <View accessibilityRole="radiogroup" accessibilityLabel="Platz" style={{ gap: 8 }}>{d.places.map(x => <Option key={x.id} icon={x.id === 'home' ? 'home' : 'team'} name={x.name} text={x.fullUntil === null ? x.text : x.fullUntil ? `Ausgebucht, frei ab ${dmy(x.fullUntil)}` : 'Zurzeit ausgebucht'} right={from(x)} sub={`${x.days} Tage`} off={x.fullUntil !== null} on={place === x.id} onPress={() => { setError(null); setPlace(x.id); }} />)}</View>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Platz" style={{ gap: 8 }}>{d.places.map(x => <Option key={x.id} icon={x.id === 'home' ? 'home' : x.id === 'market' ? 'store' : 'team'} name={x.name} text={x.fullUntil === null ? x.text : x.fullUntil ? `Ausgebucht, frei ab ${dmy(x.fullUntil)}` : 'Zurzeit ausgebucht'} right={from(x)} sub={`${x.days} Tage`} off={x.fullUntil !== null} on={place === x.id} onPress={() => { setError(null); setPlace(x.id); }} />)}</View>
       <View accessibilityRole="radiogroup" accessibilityLabel="Größe" style={{ gap: 8 }}><T w="medium" color={C.navy}>Größe</T>{p.sizes.map(x => <Option key={x.id} name={x.name} text={x.text} right={x.price === null ? 'offen' : money(x.price)} off={x.price === null} on={size === x.id} onPress={() => { setError(null); setSize(x.id); }} />)}</View>
       <Field label="Überschrift" value={title} onChangeText={v => setTitle(v.slice(0, 50))} error={bad && title.trim().length < 3 ? 'Bitte schreib eine kurze Überschrift.' : null} placeholder="Zum Beispiel: Frische Tulpen" />
       <Field label="Text" value={body} onChangeText={v => setText(v.slice(0, z.maxText))} error={bad && body.trim().length < 3 ? 'Bitte schreib einen kurzen Text.' : null} placeholder="Was gibt es bei dir?" multiline />

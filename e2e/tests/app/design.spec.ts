@@ -31,3 +31,17 @@ test('Design: Vorschau, zurück ohne Übernehmen, Übernehmen, Neustart, Abmelde
   await logout(page); await expect.poll(() => scheme(page)).toBe('light');
   expect(errors).toEqual([]);
 });
+
+test('Glas: Die untere Leiste schwebt durchsichtig über der Seite, nichts bleibt darunter verdeckt', async ({ page }) => {
+  await open(page, { contact: false }); await register(page, 'customer', { first: 'Gina', last: 'Glas', email: email('glas') });
+  await account(page); await btn(page, /^Design/).click(); await pick(page, 'Glas').click(); await btn(page, '„Glas“ übernehmen').click();
+  await expect(page.getByText('Design „Glas“ übernommen').filter({ visible: true }).first()).toBeVisible(); await back(page);
+  const bar = page.getByRole('tablist', { name: 'Hauptnavigation' }).filter({ visible: true }).last(), frame = bar.locator('xpath=..');
+  expect(await frame.evaluate(e => { const s = getComputedStyle(e); return [s.position, s.backdropFilter.includes('blur')]; })).toEqual(['absolute', true]);
+  // ganz nach unten: Der letzte Eintrag steht über der Leiste
+  await page.setViewportSize({ width: 390, height: 600 }); const last = btn(page, 'Hilfe & Support'); await last.scrollIntoViewIfNeeded(); await page.mouse.move(200, 400); await page.mouse.wheel(0, 9000); await page.waitForTimeout(400);
+  const a = (await last.boundingBox())!, b = (await frame.boundingBox())!; expect(a.y + a.height).toBeLessThanOrEqual(b.y);
+  if (process.env.DESIGN_SHOTS) await page.screenshot({ path: `${process.env.DESIGN_SHOTS}/glas-unten.png` });
+  await page.getByRole('tab', { name: 'Start' }).filter({ visible: true }).click(); await page.waitForTimeout(500);
+  if (process.env.DESIGN_SHOTS) await page.screenshot({ path: `${process.env.DESIGN_SHOTS}/glas-start.png` });
+});

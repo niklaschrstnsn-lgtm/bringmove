@@ -281,7 +281,7 @@ export type MarketStatus = 'active' | 'review' | 'reserved' | 'sold' | 'removed'
 export type MarketDraft = { id: string; title: string; kind: 'offer' | 'wanted'; image: string | null; updatedAt: number;
   data?: Record<string, any> & { imageIds: string[] }; images?: { id: string; url: string }[] };
 export type MarketCard = {
-  id: string; title: string; price: number; priceType: MarketPriceType; condition: string; conditionLabel: string; category: string; image: string | null;
+  id: string; title: string; price: number; priceType: MarketPriceType; condition: string; conditionLabel: string; category: string; image: string | null; /** Anzahl der Fotos */ photos?: number;
   district: string; zip: string; size: 'S' | 'M' | 'L'; bringmove: boolean; business: boolean; pickup: boolean; status: MarketStatus; publishedAt: number; km: number | null; favorite: boolean; mine: boolean;
   views?: number; soldAt?: number | null; reviewReason?: string | null; removedReason?: string | null; openOffers?: number; openRequests?: number;
   kind: 'offer' | 'wanted'; quantity: number; trade: boolean; highlighted: boolean; top: boolean; weight: string | null;
@@ -306,7 +306,7 @@ export type BusinessOwn = { status: null | 'pending' | 'approved' | 'rejected'; 
   draft?: { name: string; legalForm: string; street: string; zip: string; city: string; vatId: string | null; registerNo: string | null; registerCourt: string | null } | null };
 export type MarketOffer = { id: string; itemId: string; amount: number; status: 'pending' | 'accepted' | 'declined' | 'withdrawn' | 'expired'; buyer: string; buyerId: string; at: number; expiresAt: number };
 export type MarketItem = MarketCard & {
-  description: string | null; images: string[]; imageIds?: string[]; categoryName: string; expiresAt: number; seller: MarketSeller | null; transport: { from: number; to: number };
+  /** Link zum Teilen, nur solange das Inserat online ist */ share?: string | null; description: string | null; images: string[]; imageIds?: string[]; categoryName: string; expiresAt: number; seller: MarketSeller | null; transport: { from: number; to: number };
   myPurchase: { id: string; status: PurchaseStatus } | null; myOffer: MarketOffer | null; canBuy: boolean; businessInfo: BusinessInfo | null;
   attributes: { label: string; value: string }[]; attrs: Record<string, string | number>; promotion?: MarketPromotion;
   offers?: MarketOffer[]; requests?: { id: string; buyer: string; status: PurchaseStatus; price: number; handover: 'pickup' | 'bringmove'; at: number }[];

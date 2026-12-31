@@ -9,6 +9,7 @@ import { Icon } from '@/components/Icon';
 import { Badge, PURCHASE_LABEL, SIZE_LABEL, STATUS_LABEL, priceLabel } from '@/components/ItemCard';
 import { C, paint } from '@/lib/theme';
 import { useSession } from '@/lib/session';
+import { shareLink } from '@/lib/share';
 import { useAction } from '@/lib/hooks';
 import { del, get, post, put, type MarketItem, type MarketOffer } from '@/lib/api';
 import { dmy, marketFee, money, monthYear, rating, weightLabel } from '@/lib/format';
@@ -61,7 +62,7 @@ function OfferRow({ f, onDecide, busy }: { f: MarketOffer; onDecide: (f: MarketO
 
 export default function ItemScreen() {
   const { id, boost: boostParam } = useLocalSearchParams<{ id: string; boost?: string }>();
-  const { token } = useSession();
+  const { token, showToast } = useSession();
   const meta = useMarketMeta();
   const { run, busy, error, setError } = useAction();
   const q = useQuery({ queryKey: ['market-item', id], queryFn: () => get<MarketItem>(`/market/items/${id}`) });
@@ -83,6 +84,7 @@ export default function ItemScreen() {
   const needLogin = (text: string) => { if (token) return false; askAccount({ text, weiter: `/market/item/${i.id}` }); return true; };
   const contact = async () => { if (needLogin('Zum Schreiben brauchst du ein Konto, damit dir geantwortet werden kann.')) return; const r = await run(() => post<{ thread: string }>(`/market/items/${i.id}/contact`)); if (r) router.push(`/chat/${encodeURIComponent(r.thread)}`); };
   const toggleFav = () => { if (needLogin('Mit einem Konto merken wir uns dieses Inserat für dich.')) return; void run(() => i.favorite ? del(`/market/favorites/${i.id}`) : put(`/market/favorites/${i.id}`), { title: i.favorite ? 'Von der Merkliste entfernt' : 'Gemerkt' }).then(() => q.refetch()); };
+  const share = async () => { const r = await shareLink(`${i.title}, ${priceLabel(i)}`, i.share!); if (r === 'copied') showToast({ title: 'Link kopiert' }); else if (r === 'failed') showToast({ title: 'Teilen nicht möglich', text: i.share! }); };
   const buyPrice = i.myOffer?.status === 'accepted' ? i.myOffer.amount : i.price;
   const canPlatform = meta.data?.payModes ? meta.data.payModes.includes('platform') : true, payMode = canPlatform ? payPick : 'private'; // zurzeit nur direkt beim Verkäufer (backend/src/directpay.ts)
   const platform = i.priceType !== 'free' && payMode === 'platform';
@@ -118,7 +120,7 @@ export default function ItemScreen() {
   </View>;
 
   return (
-    <Screen header={<HeaderSub title="Inserat" right={!i.mine ? <Pressable onPress={toggleFav} accessibilityRole="button" accessibilityLabel={i.favorite ? 'Von der Merkliste entfernen' : 'Merken'} hitSlop={8}><Icon name="heart" size={24} color={i.favorite ? C.red : C.navy} /></Pressable> : undefined} />}
+    <Screen header={<HeaderSub title="Inserat" right={<View style={{ flexDirection: 'row' }}>{!!i.share && <Pressable onPress={() => void share()} accessibilityRole="button" accessibilityLabel="Inserat teilen" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="send" size={22} /></Pressable>}{!i.mine && <Pressable onPress={toggleFav} accessibilityRole="button" accessibilityLabel={i.favorite ? 'Von der Merkliste entfernen' : 'Merken'} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="heart" size={24} color={i.favorite ? C.red : C.navy} /></Pressable>}</View>} />}
       footer={footer} onRefresh={() => q.refetch()} refreshing={q.isRefetching}>
       <Gallery images={i.images} title={i.title} />
       <View style={{ gap: 6 }}>

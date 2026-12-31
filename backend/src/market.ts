@@ -17,6 +17,7 @@
  *   Kontaktdaten oder Links im Text → Prüfung durch das Team; Meldungen (`reports`, auch ohne Konto);
  *   ab 3 offenen Meldungen geht ein Inserat automatisch in die Prüfung. Strafen trifft nur ein Mensch.
  */
+import { appBase } from './hosts.ts';
 import { assertIdentity, liftLocks } from './watch.ts';
 import { config } from './config.ts';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -275,7 +276,7 @@ export function itemCard(i: Row, viewer?: string | null, from?: string | null) {
   return {
     id: i.id, title: i.title, price: i.price_cents / 100, priceType: i.price_type, condition: i.condition, conditionLabel: CONDITIONS[i.condition],
     business: !!i.is_business, category: i.category, image: i.first_image !== undefined ? (i.first_image ? uploadUrl(i.first_image) : null) : images(i.id)[0] ?? null, district: d?.name ?? i.zip, zip: i.zip, size: i.size, bringmove: !!i.bringmove, pickup: !!i.pickup,
-    status: i.status === 'active' && i.expires_at <= now() ? 'expired' : i.status, publishedAt: i.published_at,
+    photos: (i.image_count ?? images(i.id).length) as number, status: i.status === 'active' && i.expires_at <= now() ? 'expired' : i.status, publishedAt: i.published_at,
     kind: i.kind ?? 'offer', quantity: i.quantity ?? 1, trade: !!i.trade, weight: i.weight ?? null,
     highlighted: (i.highlight_until ?? 0) > now(), top: (i.top_until ?? 0) > now(),
     km: from && place(from) && d ? Math.round(km(place(from)!, d) * 10) / 10 : null,
@@ -408,7 +409,7 @@ export function itemDetail(i: Row, viewer?: string | null) {
   const myPurchase = viewer && !mine ? one(`SELECT id, status FROM purchases WHERE item_id = ? AND buyer_id = ? ORDER BY created_at DESC LIMIT 1`, i.id, viewer) : null;
   const myOffer = viewer && !mine ? one(`SELECT * FROM price_offers WHERE item_id = ? AND buyer_id = ? ORDER BY created_at DESC LIMIT 1`, i.id, viewer) : null;
   return {
-    ...itemCard(i, viewer), description: i.description, images: images(i.id),
+    ...itemCard(i, viewer), share: i.status === 'active' ? `${appBase()}/market/item/${i.id}` : null, description: i.description, images: images(i.id),
     imageIds: mine ? all('SELECT upload_id FROM item_images WHERE item_id = ? ORDER BY position', i.id).map(r => r.upload_id as string) : undefined, categoryName: MARKET_CATEGORIES.find(c => c.id === i.category)?.name ?? i.category,
     expiresAt: i.expires_at, reviewReason: mine ? i.review_reason : null, removedReason: mine ? i.removed_reason : null,
     seller: sellerOut(i.seller_id), transport: transportHint(i.size),
@@ -839,7 +840,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
     const { where, p } = searchWhere(q);
     const from = q.zip && place(q.zip) ? q.zip : null;
     const offset = Math.max(0, Number(q.offset) || 0), limit = Math.min(60, Math.max(1, Number(q.limit) || 40));
-    const select = `SELECT i.*, (${FIRST_IMAGE}) first_image, ${a ? 'EXISTS (SELECT 1 FROM favorites f WHERE f.item_id = i.id AND f.user_id = ?)' : '0'} is_favorite
+    const select = `SELECT i.*, (${FIRST_IMAGE}) first_image, (SELECT COUNT(*) FROM item_images m WHERE m.item_id = i.id) image_count, ${a ? 'EXISTS (SELECT 1 FROM favorites f WHERE f.item_id = i.id AND f.user_id = ?)' : '0'} is_favorite
       FROM items i JOIN users u ON u.id = i.seller_id WHERE ${where.join(' AND ')}`;
     const sp = a ? [a.userId, ...p] : p;
     // Entfernung: Stadtteile sind wenige feste Punkte → Umkreis/Nähe nach dem Laden der Treffer (max. 1000)
