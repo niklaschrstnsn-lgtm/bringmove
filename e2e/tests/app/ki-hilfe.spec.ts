@@ -8,7 +8,7 @@ test('Schalter aus: im Profil steht nichts von der KI-Hilfe', async ({ page }) =
 });
 test('Zustimmung: lesen, einschalten, wieder ausschalten', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.addInitScript(() => localStorage.setItem('bringmove.preview.ki', '1'));
+  await page.addInitScript(() => { localStorage.setItem('bringmove.preview.ki', '1'); if (!localStorage.getItem('bringmove.kiask')) localStorage.setItem('bringmove.kiask', 'no'); });
   await open(page, { contact: false }); await register(page, 'customer', { first: 'Kim', last: 'Mit', email: email('kian') });
   await account(page); await expect(btn(page, 'KI-Hilfe')).toContainText('Aus'); await btn(page, 'KI-Hilfe').click();
   await expect(page.getByText(/Mistral AI in Frankreich/).filter({ visible: true })).toBeVisible(); await expect(page.getByText(/bucht und bezahlt nie/).filter({ visible: true })).toBeVisible();

@@ -6,7 +6,8 @@ import { Share, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Card, CodeShow, ErrorText, LinkBtn, Sheet, T, Task, CopyBtn } from './ui';
-import { C, easy } from '@/lib/theme';
+import { C, R, easy, line, paint } from '@/lib/theme';
+import { Icon } from './Icon';
 import { post, storage, type Order } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
 import { queryClient, useSession } from '@/lib/session';
@@ -67,17 +68,29 @@ function useEasyWords(o: Order) {
 
 const CopyCode = ({ code }: { code: string }) => { const { showToast } = useSession(); return <View style={{ alignItems: 'center' }}><CopyBtn text={code} label="Code kopieren" what="Abholcode" onFail={() => showToast({ title: 'Kopieren nicht möglich', text: `Dein Abholcode: ${code}` })} /></View>; };
 
-/** Oben im Auftrag */
+/** Oben im Auftrag (Vorlage des Eigentümers 31.12.2026): Schloss, „Abholcode teilen“, Code in weißer Karte, Teilen und Kopieren */
 export function PickupCodeTask({ o }: { o: Order }) {
-  const share = useShareCode(o), own = useEasyWords(o);
-  if (own) return <Task icon="lock" title={own.title} text={own.text}><CodeShow code={o.pickupCode!} /><CopyCode code={o.pickupCode!} />{own.own ? <Button label="Verstanden" onPress={() => { void remember(o); }} /> : <><Button label="Code verschicken" onPress={share} /><SendToCourier o={o} /><LinkBtn label="Schon weitergegeben" onPress={() => { void remember(o); }} /></>}</Task>;
+  const share = useShareCode(o), own = useEasyWords(o), { showToast } = useSession();
+  if (own) return <Task icon="lock" title={own.title} text={own.text}><CodeShow code={o.pickupCode!} /><CopyCode code={o.pickupCode!} />{own.own ? <Button label="Verstanden" onPress={() => { void remember(o); }} /> : <><Button label="Code verschicken" onPress={share} /><LinkBtn label="Schon weitergegeben" onPress={() => { void remember(o); }} /></>}</Task>;
   return (
-    <Task icon="send" title="Abholcode an den Verkäufer schicken" text={`Schick ihm den Code zum Beispiel im Kleinanzeigen-Chat. Er nennt ihn ${firstName(o.driver!.name)} bei der Übergabe.`}>
-      <T w="semibold" size={14} color={C.navySoft} center style={{ marginTop: 6 }}>Abholcode für den Verkäufer</T>
-      <CodeShow code={o.pickupCode!} /><CopyCode code={o.pickupCode!} />
-      <Button label="Code an Verkäufer schicken" onPress={share} /><SendToCourier o={o} />
+    <View accessibilityLabel="Deine nächste Aufgabe: Abholcode teilen" style={{ backgroundColor: C.soft, borderRadius: R.card, padding: 16, gap: 12, borderWidth: 1, borderColor: line('#DCE6FA') }}>
+      <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
+        <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: paint('#D6E4FF'), alignItems: 'center', justifyContent: 'center' }}><Icon name="lock" size={28} color={C.blue} /></View>
+        <View style={{ flex: 1, gap: 2 }}><T size={14} w="semibold" color={C.navySoft}>Deine nächste Aufgabe</T><T w="extrabold" size={22} color={C.navy}>Abholcode teilen</T></View>
+      </View>
+      <T size={15} color={C.navySoft}>{`Schick den Code an den Verkäufer, zum Beispiel im Kleinanzeigen-Chat. Er nennt ihn ${firstName(o.driver!.name)} bei der Übergabe.`}</T>
+      <View style={{ backgroundColor: C.card, borderRadius: R.field, paddingTop: 12, paddingBottom: 4, alignItems: 'center' }}>
+        <T w="semibold" size={13} color={C.navySoft} style={{ letterSpacing: 0.6 }}>Dein Abholcode für den Verkäufer</T>
+        <CodeShow code={o.pickupCode!} />
+      </View>
+      <Button label="Abholcode teilen" icon="send" onPress={share} />
+      <View style={{ borderWidth: 1.5, borderColor: line('#C9D8F5'), borderRadius: R.pill, alignItems: 'center', backgroundColor: C.card }}>
+        <CopyBtn text={o.pickupCode!} label="Code kopieren" what="Abholcode" size={16} onFail={() => showToast({ title: 'Kopieren nicht möglich', text: `Dein Abholcode: ${o.pickupCode}` })} />
+      </View>
+      <SendToCourier o={o} />
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' }}><Icon name="help" size={16} color={C.muted} /><T size={13.5} color={C.muted}>Du kannst den Code jederzeit erneut teilen.</T></View>
       <LinkBtn label="Schon verschickt" onPress={() => { void remember(o); }} />
-    </Task>
+    </View>
   );
 }
 /** Auf der Startseite */
@@ -85,7 +98,7 @@ export function PickupCodeReminder({ o }: { o: Order }) {
   const own = useEasyWords(o);
   if (own) return <Task icon="lock" title={own.title} text={own.text}><Button label="Code ansehen" onPress={() => router.push(`/customer/order/${o.id}`)} style={{ marginTop: 8 }} /></Task>;
   return (
-    <Task icon="send" title="Abholcode an den Verkäufer schicken" text={`Ohne den Code kann ${firstName(o.driver!.name)} „${o.title}“ nicht abholen.`}>
+    <Task icon="lock" title="Abholcode teilen" text={`Ohne den Code kann ${firstName(o.driver!.name)} „${o.title}“ nicht abholen.`}>
       <Button label="Code ansehen und schicken" onPress={() => router.push(`/customer/order/${o.id}`)} style={{ marginTop: 8 }} />
     </Task>
   );

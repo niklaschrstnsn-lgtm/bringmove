@@ -8,7 +8,7 @@ const iso = (n: number) => { const [y, m, d] = new Intl.DateTimeFormat('en-CA', 
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
 /** answer null = Mistral antwortet mit einem Fehler */
 async function mistral(page: Page, answer: object | null) {
-  const sent: string[] = []; await page.addInitScript(() => localStorage.setItem('bringmove.preview.ki', '1'));
+  const sent: string[] = []; await page.addInitScript(() => { localStorage.setItem('bringmove.preview.ki', '1'); if (!localStorage.getItem('bringmove.kiask')) localStorage.setItem('bringmove.kiask', 'no'); });
   await page.route('https://api.eu.mistral.ai/**', r => { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors }); sent.push(r.request().postData() ?? '');
     return answer ? r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ usage: { prompt_tokens: 500, completion_tokens: 50 }, choices: [{ message: { content: JSON.stringify(answer) } }] }) }) : r.fulfill({ status: 500, headers: cors, body: '' }); });
   return sent;

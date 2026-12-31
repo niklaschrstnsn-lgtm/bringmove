@@ -4,14 +4,14 @@ import { DetailRows } from '@/components/RequestDetails';
 import { LiveBadge } from '@/components/LiveShare';
 import { useState } from 'react';
 import { vehicleText } from '@/components/Modes';
-import { Linking, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { PriceBreakdown, ReportButton } from '@/components/Legal';
 import { TipCard } from '@/components/Tip';
 import { useFees } from '@/lib/fees';
 import { CancelSheet } from '@/components/CancelSheet';
 import { Avatar, Button, Card, Chip, HeaderSub, Icon, Info, LinkBtn, List, Loading, Row, Screen, SectionHeader, Soft, Stars, StatusSteps, T, Task, Thumb } from '@/components/ui';
-import { C, line } from '@/lib/theme';
+import { C, R, line } from '@/lib/theme';
 import { useOrder } from '@/lib/hooks';
 import { ago, dmy, firstName, hm, money, rating, carryLong, weightLabel, twoLines } from '@/lib/format';
 import { ItemsList } from '@/components/Items';
@@ -56,7 +56,9 @@ export default function OrderDetail() {
         {o.issue.stage === 'pickup' && <LinkBtn label="Kostenlos stornieren" color={C.red} onPress={() => setCancel(true)} />}</Task>}
       <CourierNow o={o} />
       {sendCode && <PickupCodeTask o={o} />}
-      {IDX[o.status] != null && <Card padded><StatusSteps labels={['Gebucht', 'Abholung', 'Unterwegs', 'Zustellung']} current={IDX[o.status]} /></Card>}
+      {IDX[o.status] != null && <Card padded style={{ gap: 14 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}><T w="bold" size={13} color={C.navySoft} style={{ letterSpacing: 0.8 }}>AUFTRAGSFORTSCHRITT</T><Chip label={IDX[o.status] >= 4 ? 'Erledigt' : `Schritt ${IDX[o.status] + 1} von 4`} tone={IDX[o.status] >= 4 ? 'green' : 'blue'} /></View>
+        <StatusSteps labels={['Gebucht', 'Abholung', 'Unterwegs', 'Zustellung']} current={IDX[o.status]} /></Card>}
       {o.status === 'open' && o.direct?.waiting && <Soft style={{ gap: 8 }}><Chip label="Direktbuchung · Warte auf Bestätigung" tone="blue" dot />
         <T>{o.direct.driver?.company ?? o.direct.driver?.name} bestätigt deine Buchung (Gesamtpreis <T w="bold">{money(o.direct.price)}</T>, „{o.direct.listingTitle}“). Du wirst benachrichtigt.</T>
         <T size={13} color={C.muted}>Kann der Kurier nicht, wird deine Anfrage automatisch für alle Kuriere in der Nähe sichtbar.</T>
@@ -64,12 +66,16 @@ export default function OrderDetail() {
       {o.status === 'open' && !o.direct?.waiting && <Soft style={{ gap: 8 }}><Chip label={orderState(o).label} tone={o.offerCount ? 'green' : 'blue'} dot /><T>{orderState(o).text} Veröffentlicht {ago(o.createdAt)}.</T>
         {o.offerCount ? <OfferFaces id={o.id} /> : <WaitBar label="Warten auf Angebote" />}
         {o.offerCount > 0 && <Button label="Angebote vergleichen" onPress={() => router.push(`/customer/offers/${o.id}`)} />}
-        {o.canEdit && <Button label="Anfrage bearbeiten" kind="outline" onPress={() => router.push({ pathname: '/customer/request', params: { edit: o.id } })} />}
-        <LinkBtn label="Anfrage zurückziehen" color={C.red} size={14} onPress={() => setCancel(true)} /></Soft>}
+        {o.canEdit && <Button label="Anfrage bearbeiten" icon="pencil" kind={o.offerCount > 0 ? 'outline' : 'primary'} onPress={() => router.push({ pathname: '/customer/request', params: { edit: o.id } })} />}
+        <Pressable accessibilityRole="button" accessibilityLabel="Anfrage zurückziehen" onPress={() => setCancel(true)} style={{ minHeight: 48, borderRadius: R.pill, borderWidth: 1.5, borderColor: line('#F3C4C4'), backgroundColor: C.card, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="refresh" size={18} color={C.red} /><T w="semibold" size={15.5} color={C.red}>Anfrage zurückziehen</T></Pressable></Soft>}
       {o.status === 'cancelled' && <Info tone="grey">{o.cancelledBy === 'customer' ? 'Dieser Auftrag wurde von dir storniert.' : o.cancelledBy === 'staff' ? 'Dieser Auftrag wurde von unserem Team beendet.' : 'Dieser Auftrag wurde storniert.'}</Info>}
       {o.status === 'expired' && <Info tone="grey">Diese Anfrage ist abgelaufen – das Zeitfenster ist vorbei.</Info>}
       <Card style={{ flexDirection: 'row', gap: 14, padding: 12 }}><Thumb uri={o.image} size={104} />
-        <View style={{ flex: 1, gap: 4 }}><T w="bold" size={19} color={C.navy}>{o.title}</T><T size={13} color={C.muted}>{o.category} · Größe {o.size}{o.value != null ? ` · Warenwert ${money(o.value)}` : ''}</T>{o.price != null && !(d && o.status !== 'cancelled') && <T w="bold" size={19} color={C.navy}>{money(o.price)}</T>}
+        <View style={{ flex: 1, gap: 4 }}><T w="bold" size={19} color={C.navy}>{o.title}</T><T size={13} color={C.muted}>{o.category} · Größe {o.size}{o.value != null ? ` · Warenwert ${money(o.value)}` : ''}</T>
+          <View style={{ height: 1, backgroundColor: C.line, marginVertical: 2 }} />
+          <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Icon name="pin" size={15} color={C.navySoft} /><T size={13.5} color={C.navySoft} style={{ flex: 1 }}>{o.pickup.district.replace('Darmstadt-', '')} → {o.drop.district.replace('Darmstadt-', '')}</T></View>
+          <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Icon name="cal" size={15} color={C.navySoft} /><T size={13.5} color={C.navySoft} style={{ flex: 1 }}>{o.window.label}</T></View>{o.price != null && !(d && o.status !== 'cancelled') && <T w="bold" size={19} color={C.navy}>{money(o.price)}</T>}
           {o.payment && <T size={13} color={o.payment.status === 'captured' || o.payment.paid ? C.green : C.muted}>{o.payment.test ? 'Testzahlung' : 'Zahlung'}: {o.payment.label}</T>}</View></Card>
       {d && o.price != null && o.status !== 'cancelled' && <PriceBreakdown total={o.price} partner={d.name} fee={o.serviceFee} payment={o.payment} />}
       {d && <Card padded style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Avatar initials={d.initials} uri={d.avatarUrl} />
@@ -87,7 +93,8 @@ export default function OrderDetail() {
         {o.express && o.status === 'open' && <Row icon="clock" label="Sofort-Transport" value={o.express.offersOpen ? o.express.offerLabel : 'Angebotszeit vorbei'} />}
         {o.items && <View><Row icon="box" label="Gegenstände" value={`${o.items.pieces} Teile`} />
           <View style={{ paddingHorizontal: 16, paddingBottom: 14, marginTop: -4 }}><ItemsList items={o.items} stage={o.status === 'delivered' ? 'delivery' : ['in_transit', 'at_dropoff'].includes(o.status) ? 'pickup' : undefined} /></View></View>}
-        {!!o.weight && <Row icon="box" label="Gewicht" value={weightLabel(o.weight)} />}        {!!o.dims && <Row icon="expand" label="Maße" value={[o.dims.length, o.dims.width, o.dims.height].map(v => v || '?').join(' × ') + ' cm'} />}
+        {!!o.weight && <Row icon="box" label="Gewicht" value={weightLabel(o.weight)} />}
+        {!!o.dims && <Row icon="expand" label="Maße" value={[o.dims.length, o.dims.width, o.dims.height].map(v => v || '?').join(' × ') + ' cm'} />}
         {!!o.ad && <Row icon="send" label="Anzeige" value={o.ad.site ?? 'Link'} onPress={() => { void Linking.openURL(o.ad!.url); }} />}
         {!!o.notes && <Row icon="doc" label="Hinweise" value={<T raw w="medium" size={15} style={{ textAlign: 'right', flexShrink: 1, maxWidth: '55%' }}>{o.notes}</T>} />}
       </List>

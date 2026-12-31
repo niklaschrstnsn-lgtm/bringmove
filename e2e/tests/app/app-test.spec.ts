@@ -30,23 +30,23 @@ test('Nach der Buchung: Auftragsseite mit Abholcode als erster Aufgabe, auch auf
   await btn(page, 'Zahlungspflichtig buchen').click();
   // 1. Direkt die Auftragsseite, 2. die Aufgabe steht oben im Bild
   await expect(page).toHaveURL(/customer\/order\//);
-  const task = seen(page, 'Abholcode an den Verkäufer schicken').last();
+  const task = seen(page, 'Abholcode teilen').last();
   await expect(task).toBeInViewport();
-  await expect(btn(page, 'Code an Verkäufer schicken')).toBeInViewport();
+  await expect(btn(page, 'Abholcode teilen')).toBeInViewport();
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'test-results/t1-auftrag.png' });
   await back(page);
-  await expect(seen(page, 'Abholcode an den Verkäufer schicken').last()).toBeInViewport();
+  await expect(seen(page, 'Abholcode teilen').last()).toBeInViewport();
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'test-results/t1-start.png' });
   await btn(page, 'Code ansehen und schicken').click();
   // Erledigt: Aufgabe weg, der Code bleibt weiter unten stehen – auch nach dem Neuladen
   await btn(page, 'Schon verschickt').click();
-  await expect(seen(page, 'Abholcode an den Verkäufer schicken')).toHaveCount(0);
+  await expect(seen(page, 'Abholcode teilen')).toHaveCount(0);
   await expect(btn(page, 'Code noch einmal an Verkäufer schicken')).toBeVisible();
   await back(page);
   await expect(seen(page, 'Kommode').first()).toBeVisible();
-  await expect(seen(page, 'Abholcode an den Verkäufer schicken')).toHaveCount(0);
+  await expect(seen(page, 'Abholcode teilen')).toHaveCount(0);
   await logout(page);
 
   // 3. neutraler Text für den Kurier, 4. Rückfrage vor dem Termin (Abbrechen ändert nichts)

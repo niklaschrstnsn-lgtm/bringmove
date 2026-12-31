@@ -35,9 +35,12 @@ test('Maße: Zahl passender Kuriere vor dem Abschicken, danach „angefragt“, 
   await page.getByText('Kommode', { exact: true }).filter({ visible: true }).last().click();
   await see(page, /Wir haben 1 Kurier mit passendem Fahrzeug angefragt\. Zugesagt hat noch keiner\./);
   await see(page, '120 × 45 × 80 cm');
+  if (process.env.BILDER) { await page.waitForTimeout(800); await page.screenshot({ path: `${process.env.BILDER}/auftrag-offen.png` }); }
   await back(page); await logout(page);
 
   await login(page, kurier); await page.getByRole('tab', { name: /^Aufträge/ }).filter({ visible: true }).last().click();
+  await expect(page.getByRole('button', { name: 'Angebot abgeben: Kommode', exact: true }).filter({ visible: true })).toBeVisible();
+  if (process.env.BILDER) { await page.waitForTimeout(800); await page.screenshot({ path: `${process.env.BILDER}/kurier-liste.png` }); }
   await page.getByText(/^Kommode · Mittel/).filter({ visible: true }).last().click();
   await see(page, 'Maße laut Kunde'); await see(page, '120 × 45 × 80 cm');
   expect(errors).toEqual([]);
