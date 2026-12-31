@@ -58,7 +58,7 @@ export const REPORT_REASONS: Record<string, string> = {
 export const ITEM_KINDS: Record<string, string> = { offer: 'Biete', wanted: 'Suche' };
 /* Angaben je Kategorie (wie bei großen Kleinanzeigen-Portalen). Maße in cm helfen auch dem Fahrer („passt ins Auto“).
  * Gespeichert als JSON in items.attrs; nur die Felder der gewählten Kategorie werden übernommen. */
-export type AttrDef = { key: string; label: string; type: 'text' | 'number' | 'select'; options?: string[]; unit?: string };
+export type AttrDef = { key: string; label: string; type: 'text' | 'number' | 'select'; options?: string[]; unit?: string; /** Frage beim Einstellen, zum Antippen */ ask?: string };
 const A = {
   dims: [{ key: 'width', label: 'Breite', type: 'number', unit: 'cm' }, { key: 'height', label: 'Höhe', type: 'number', unit: 'cm' }, { key: 'depth', label: 'Tiefe', type: 'number', unit: 'cm' }] as AttrDef[],
   brand: { key: 'brand', label: 'Marke', type: 'text' } as AttrDef,
@@ -84,6 +84,20 @@ export const CATEGORY_ATTRS: Record<string, AttrDef[]> = {
   auto: [A.brand, { key: 'fits', label: 'Passend für', type: 'text' }],
   sonstiges: [...A.dims],
 };
+/** Das fragen Käufer oft: Der Verkäufer tippt die Antwort beim Einstellen an, dann muss niemand mehr schreiben (Wunsch Eigentümer 31.12.2026). Nur bei Angeboten, immer freiwillig. */
+const YES_NO = ['Ja', 'Nein'], HEAVY = ['moebel', 'haushalt', 'garten', 'buero', 'instrumente'];
+const ASKED: { def: AttrDef; only?: string[]; not?: string[] }[] = [
+  { def: { key: 'defects', label: 'Mängel', type: 'select', options: ['Keine', 'Leichte Spuren', 'Ja, siehe Beschreibung'], ask: 'Hat der Artikel Mängel?' } },
+  { def: { key: 'receipt', label: 'Rechnung vorhanden', type: 'select', options: YES_NO, ask: 'Gibt es die Rechnung noch?' }, only: ['elektronik', 'haushalt', 'fahrrad', 'instrumente'] },
+  { def: { key: 'apart', label: 'Abbau', type: 'select', options: ['Schon abgebaut', 'Muss abgebaut werden', 'Nicht nötig'], ask: 'Muss es noch abgebaut werden?' }, only: ['moebel', 'buero'] },
+  { def: { key: 'floor', label: 'Steht im', type: 'select', options: ['Erdgeschoss', '1. Stock', '2. Stock', '3. Stock oder höher', 'Haus mit Aufzug'], ask: 'Wo steht es?' }, only: HEAVY },
+  { def: { key: 'carry', label: 'Hilfe beim Tragen', type: 'select', options: YES_NO, ask: 'Kann jemand beim Tragen helfen?' }, only: HEAVY },
+  { def: { key: 'smoke', label: 'Nichtraucherhaushalt', type: 'select', options: YES_NO, ask: 'Kommt es aus einem Nichtraucherhaushalt?' }, not: ['auto', 'garten'] },
+  { def: { key: 'pets', label: 'Tiere im Haushalt', type: 'select', options: YES_NO, ask: 'Gibt es Tiere im Haushalt?' }, only: ['moebel', 'mode', 'kinder', 'deko'] },
+  { def: { key: 'when', label: 'Abholung am besten', type: 'select', options: ['Jederzeit', 'Tagsüber', 'Abends', 'Am Wochenende'], ask: 'Wann passt die Abholung am besten?' } },
+];
+for (const c of Object.keys(CATEGORY_ATTRS)) CATEGORY_ATTRS[c].push(...ASKED.filter(a => (!a.only || a.only.includes(c)) && !a.not?.includes(c)).map(a => a.def));
+const ASKED_KEYS = new Set(ASKED.map(a => a.def.key));
 /* Werbung für Inserate (Entscheidung Eigentümer 06.12.2026). Bezahlt über den Zahlungsanbieter (vorerst Testzahlung). */
 export const PROMOTIONS: Record<string, { label: string; cents: number; days: number; text: string }> = {
   bump: { label: 'Hochschieben', cents: 199, days: 0, text: 'Deine Anzeige springt wieder ganz nach oben, als wäre sie neu.' },
@@ -207,7 +221,7 @@ export function attrList(category: string, json: string | null) {
   for (const d of CATEGORY_ATTRS[category] ?? []) if (!['width', 'height', 'depth'].includes(d.key) && v[d.key] != null) out.push({ label: d.label, value: String(v[d.key]) });
   return out;
 }
-const attrText = (json: string | null) => json ? Object.values(JSON.parse(json) as Record<string, unknown>).filter(x => typeof x === 'string').join(' ') : '';
+const attrText = (json: string | null) => json ? Object.entries(JSON.parse(json) as Record<string, unknown>).filter(([k, x]) => typeof x === 'string' && !ASKED_KEYS.has(k)).map(([, x]) => x).join(' ') : '';
 
 function parseItem(uid: string, b: Body, partial = false, current?: Row) {
   const out: Record<string, any> = {};

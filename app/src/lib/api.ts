@@ -286,7 +286,7 @@ export type MarketCard = {
   views?: number; soldAt?: number | null; reviewReason?: string | null; removedReason?: string | null; openOffers?: number; openRequests?: number;
   kind: 'offer' | 'wanted'; quantity: number; trade: boolean; highlighted: boolean; top: boolean; weight: string | null;
 };
-export type MarketAttrDef = { key: string; label: string; type: 'text' | 'number' | 'select'; options?: string[]; unit?: string };
+export type MarketAttrDef = { key: string; label: string; type: 'text' | 'number' | 'select'; options?: string[]; unit?: string; /** Frage beim Einstellen, zum Antippen */ ask?: string };
 export type MarketPromotion = { highlightUntil: number | null; topUntil: number | null; galleryUntil: number | null; bumpedAt: number | null; nextBumpAt: number | null; canPromote: boolean;
   history: { id: string; kind: string; label: string; amount: number; refunded: number; test: boolean; at: number; until: number | null }[] };
 /** Kaufbeleg im Marktplatz (keine Rechnung im steuerlichen Sinn) */

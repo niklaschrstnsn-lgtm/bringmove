@@ -8,7 +8,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Check, ChoiceChips, ErrorText, Field, HeaderSub, Info, Loading, Screen, Segmented, Select, T, Photo, PhotoBusy } from '@/components/ui';
 import { PhotoEditor, type EditablePhoto } from '@/components/PhotoEditor';
 import { Icon } from '@/components/Icon';
-import { C, line } from '@/lib/theme';
+import { C, R, line } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { useAction } from '@/lib/hooks';
 import { NO_EDIT, pickPhotos, preparePhoto, takePhoto, type Edit } from '@/lib/photos';
@@ -77,7 +77,8 @@ function SellForm({ item, draft, startKind }: { item?: MarketItem; draft?: Marke
   const wanted = f.kind === 'wanted';
   const attrDefs = meta.data?.attributes?.[f.category] ?? [];
   const dims = attrDefs.filter(d => ['width', 'height', 'depth'].includes(d.key));
-  const otherAttrs = attrDefs.filter(d => !['width', 'height', 'depth'].includes(d.key));
+  const otherAttrs = attrDefs.filter(d => !d.ask && !['width', 'height', 'depth'].includes(d.key));
+  const asked = wanted ? [] : attrDefs.filter(d => d.ask), told = asked.filter(d => f.attrs[d.key]).length; // was Käufer sonst im Chat fragen
   const changePhotos = (fn: (ps: EditablePhoto[]) => EditablePhoto[]) => { setPhotos(fn); setPhotosChanged(true); };
 
   async function addPhotos(source: 'library' | 'camera') {
@@ -123,7 +124,7 @@ function SellForm({ item, draft, startKind }: { item?: MarketItem; draft?: Marke
   ].filter(Boolean) as string[];
 
   async function save() {
-    const attrs = Object.fromEntries(attrDefs.map(d => [d.key, f.attrs[d.key] ?? '']).filter(([, v]) => String(v).trim() !== ''));
+    const attrs = Object.fromEntries(attrDefs.filter(d => !(wanted && d.ask)).map(d => [d.key, f.attrs[d.key] ?? '']).filter(([, v]) => String(v).trim() !== ''));
     const body: Record<string, any> = { kind: f.kind, title: f.title, description: f.description, category: f.category, condition: f.condition || 'good' /* Gesuche haben keinen Zustand */, priceType: f.priceType,
       price: f.priceType === 'free' ? 0 : wanted && !f.price.trim() ? '' : price, zip: f.zip, size: f.size, pickup: f.pickup, bringmove: f.bringmove,
       quantity: qty, trade: f.trade, weight: f.weight || null, attrs };
@@ -194,7 +195,17 @@ function SellForm({ item, draft, startKind }: { item?: MarketItem; draft?: Marke
         </>}
         {otherAttrs.map(attrField)}
       </>}
-      <Field label="Beschreibung (optional)" value={f.description} onChangeText={set('description')} multiline placeholder={wanted ? 'Was genau suchst du? Maße, Farbe, Zustand …' : 'Maße, Marke, Mängel, Zubehör …'} />
+      {asked.length > 0 && <View style={{ gap: 14, padding: 16, borderRadius: R.card, backgroundColor: C.soft }}>
+        <View style={{ gap: 2 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}><T w="bold" size={16} color={C.navy} style={{ flex: 1 }}>Das fragen Käufer oft</T><T w="semibold" size={14} color={told === asked.length ? C.green : C.blue}>{told} von {asked.length}</T></View>
+          <T size={13.5} color={C.muted}>Kurz antippen, dann musst du später weniger Nachrichten beantworten.</T>
+        </View>
+        {asked.map(d => <View key={d.key} style={{ gap: 6 }}><T w="semibold" size={14.5} color={C.navy}>{d.ask}</T>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{d.options!.map(o => { const on = f.attrs[d.key] === o;
+            return <Pressable key={o} onPress={() => setAttr(d.key)(on ? '' : o)} accessibilityRole="button" accessibilityState={{ selected: on }} aria-pressed={on} accessibilityLabel={`${d.label}: ${o}`}
+              style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 13, borderWidth: 1, borderColor: on ? C.fill : C.line, backgroundColor: on ? C.fill : C.card }}><T w="semibold" size={14} color={on ? '#fff' : C.navy}>{o}</T></Pressable>; })}</View></View>)}
+      </View>}
+      <Field label="Beschreibung" value={f.description} onChangeText={set('description')} multiline placeholder={wanted ? 'Was genau suchst du? Maße, Farbe, Zustand …' : 'Marke, Maße, Farbe, Mängel, Zubehör …'} />
       <Field label="Anzahl" value={f.quantity} onChangeText={v => set('quantity')(v.replace(/[^0-9]/g, '').slice(0, 2))} keyboardType="number-pad" suffix="Stück" />
 
       <T w="bold" size={16} color={C.navy}>{wanted ? 'Budget' : 'Preis'}</T>

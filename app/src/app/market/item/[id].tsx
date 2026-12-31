@@ -150,6 +150,7 @@ export default function ItemScreen() {
         <Tile icon="trash" label="Löschen" name="Inserat löschen" red onPress={() => open('delete')} />
       </View>}
       {!i.mine && !wanted && (bought || !i.canBuy) && <View style={{ flexDirection: 'row' }}><Tile icon="chat" label="Nachricht" onPress={contact} /></View>}
+      {i.mine && !i.description && ['active', 'review'].includes(i.status) && <List><Row icon="pencil" label="Beschreibung ergänzen" value="fehlt noch" onPress={() => router.push({ pathname: '/market/sell', params: { id: i.id } })} /></List>}
       {!!i.description && <View style={{ gap: 4 }}><T w="bold" size={17} color={C.navy}>Beschreibung</T><T raw size={16}>{i.description}</T></View>}
       <List>
         <Row icon="truck" label="Übergabe" value={[i.pickup && 'Abholung', i.bringmove && 'Lieferung'].filter(Boolean).join(', ')} />

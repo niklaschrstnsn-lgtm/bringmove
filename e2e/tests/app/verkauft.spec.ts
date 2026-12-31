@@ -12,6 +12,9 @@ test('Verkauft: Artikel wandert von „Inserate“ zu „Verkäufe“', async ({
   await page.getByText('Möbel & Wohnen', { exact: true }).filter({ visible: true }).last().click();
   await itemBasics(page); await fill(page, 'Preis', '25'); await fill(page, 'PLZ', '64285');
   await expect(page.getByText('Darmstadt-Bessungen – im Servicegebiet').filter({ visible: true }).last()).toBeVisible();
+  // Typische Käuferfragen: antippen, Zähler steigt, Antwort steht im Inserat
+  await visible('0 von 7'); await btn(page, 'Mängel: Keine').click(); await btn(page, 'Steht im: 2. Stock').click(); await btn(page, 'Hilfe beim Tragen: Ja').click(); await visible('3 von 7');
+  if (process.env.ABHOL_BILDER) await page.screenshot({ path: `${process.env.ABHOL_BILDER}/fragen.png` });
   await btn(page, 'Veröffentlichen').click(); await skipBoost(page);
   // Marktplatz: ein Artikel je Zeile, über die ganze Breite
   await back(page); await page.getByRole('tab', { name: 'Marktplatz' }).filter({ visible: true }).click(); const card = page.getByRole('button', { name: /^Stehlampe Messing, 25,00/ }).filter({ visible: true }).last();
@@ -20,6 +23,7 @@ test('Verkauft: Artikel wandert von „Inserate“ zu „Verkäufe“', async ({
   await expect(page.getByRole('button', { name: 'Auf die Merkliste' }).filter({ visible: true })).toHaveCount(0); // eigenes Inserat
   await card.click(); await expect(btn(page, 'Inserat teilen')).toBeVisible();
   if (process.env.ABHOL_BILDER) { await page.waitForTimeout(600); await page.screenshot({ path: `${process.env.ABHOL_BILDER}/verkaeufer.png` }); }
+  await visible('Beschreibung ergänzen'); await visible('2. Stock'); await visible('Hilfe beim Tragen');
   await btn(page, 'Anderweitig verkauft').click();
   await page.getByRole('button', { name: /^Ja|Als verkauft/ }).filter({ visible: true }).last().click();
   await visible('Du findest den Artikel unter „Verkäufe“.');
