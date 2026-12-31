@@ -600,7 +600,10 @@ export function market(auth: Auth, sort = 'new', everywhere = false) {
     // Nur Aufträge, die zu Transportart und Fahrzeug passen (auch bei „Alle Aufträge“)
     .filter(o => o.direct_driver_id === auth.userId || !!offerStatus(o.id, auth.userId) || fittingModes(d, o, tripKm(o)).length > 0)
     .map(o => ({ ...orderView(o, auth), distanceKm: distanceKm(d, o), fitsSchedule: fitsSchedule(d, o.win_date, o.win_slot) }));
-  return sort === 'distance' ? list.sort((a, b) => (a.distanceKm ?? 999) - (b.distanceKm ?? 999)) : list;
+  // „Höchster Richtwert“: nur Schätzung, der Kurier nennt seinen Preis selbst (kein Wunschpreis, 23.12.2026)
+  const guide = (o: any) => o.priceHint?.costGuide ?? o.priceHint?.max ?? 0;
+  return sort === 'distance' ? list.sort((a, b) => (a.distanceKm ?? 999) - (b.distanceKm ?? 999))
+    : sort === 'guide' ? list.sort((a, b) => guide(b) - guide(a)) : list;
 }
 /** „Weitere Aufträge“: alle offenen Anfragen, die market() diesem Kurier nicht zeigt, mit dem Grund (Wunsch Eigentümer 23.12.2026: ansehen darf jeder).
  *  Anbieten geht nur, wenn Fahrzeug oder Transportart passt (makeOffer); gemeldet werden sie nicht (notifyNearby). */

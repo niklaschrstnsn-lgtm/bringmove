@@ -38,6 +38,12 @@ test('Transportarten: Fahrrad-Fahrer ohne Führerschein, nur passende Aufträge,
   await btn(page, 'Speichern').click();
   await expect(page.getByText('Transportarten gespeichert').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText(/Zu Fuß/).filter({ visible: true }).first()).toBeVisible();
+  // Mehrere Transportarten: Auftragsliste lässt sich nach einer filtern
+  await tap(page, /^Aufträge/);
+  await expect(page.getByText('Alle Arten', { exact: true }).filter({ visible: true })).toBeVisible();
+  await page.getByText('Fahrrad', { exact: true }).filter({ visible: true }).first().click();
+  await expect(page.getByText('Schlüsselbund', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  await page.getByText('Alle Arten', { exact: true }).filter({ visible: true }).click();
   await logout(page);
 
   await login(page, kunde);
