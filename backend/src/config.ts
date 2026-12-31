@@ -68,6 +68,8 @@ export const config = {
   contactGate: env.NODE_ENV === 'production' || (env.CONTACT_CHECK !== 'off' && env.CONTACT_GATE !== 'off'),
   /** Konten ohne Handynummer-Pflicht (E-Mail-Adressen, mit Komma getrennt; die E-Mail muss trotzdem bestätigt sein).
    *  Nur auf Render eintragen, nie ins Repo schreiben – es ist öffentlich */
+  /** Testkonten (testorders.ts): sehen Testaufträge, ihre Bestellungen gelten als Test. Leer = PHONE_EXEMPT_EMAILS. Nur auf Render eintragen */
+  testerEmails: (env.TESTER_EMAILS || env.PHONE_EXEMPT_EMAILS || '').split(/[,;\s]+/).map(e => e.trim().toLowerCase()).filter(Boolean),
   phoneExemptEmails: (env.PHONE_EXEMPT_EMAILS ?? '').split(/[,;\s]+/).map(e => e.trim().toLowerCase()).filter(Boolean),
   adminKey: env.ADMIN_KEY ?? '',
   /** SMS-Versand: 'brevo' (nutzt BREVO_API_KEY, SMS-Guthaben bei Brevo nötig), 'twilio' oder leer = Entwicklungs-Postausgang.

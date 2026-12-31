@@ -1601,7 +1601,7 @@
     const C = { open: 'blue', confirmed: 'blue', at_pickup: 'orange', in_transit: 'orange', at_dropoff: 'orange', delivered: 'green', cancelled: 'red', expired: '' };
     return el('div', { class: 'table-wrap' }, el('table', { class: 't-orders' }, el('thead', {}, el('tr', {}, ['Auftrag', 'Termin', 'Strecke', 'Kunde / Kurier', 'Preis', 'Status'].map(h => el('th', {}, h)))),
       el('tbody', {}, list.map(o => el('tr', { class: 'click', tabindex: 0, onclick: () => { location.hash = '#/orders/' + o.id; } },
-        el('td', {}, el('strong', {}, o.title), el('div', { class: 'muted small' }, o.category)), el('td', { class: 'small' }, o.date, el('div', {}, o.slot)), el('td', { class: 'small' }, `${o.from} → ${o.to}`),
+        el('td', {}, el('strong', {}, o.title), o.test ? [' ', pill('Test', 'orange')] : null, el('div', { class: 'muted small' }, o.category)), el('td', { class: 'small' }, o.date, el('div', {}, o.slot)), el('td', { class: 'small' }, `${o.from} → ${o.to}`),
         el('td', { class: 'small' }, o.customer.name, el('div', { class: 'muted' }, o.driver ? o.driver.name : 'noch kein Kurier')), el('td', {}, euro(o.priceCents)), el('td', {}, pill(o.statusLabel, C[o.status])))))));
   }
 
@@ -1686,10 +1686,21 @@
     });
   }
 
+  /** Testauftrag (testorders.ts): Kuriere ohne Testkonto sehen ihn nicht und werden nicht benachrichtigt */
+  function testCard(o) {
+    const t = o.test, mayChange = can('orders.manage') && (!t || t.by === 'team');
+    return el('div', { class: 'card', style: 'display:flex;gap:12px;align-items:center;flex-wrap:wrap' },
+      el('div', { style: 'flex:1;min-width:220px' }, el('strong', {}, t ? 'Testauftrag' : 'Echter Auftrag'), el('div', { class: 'muted small' },
+        !t ? 'Alle passenden Kuriere sehen ihn. Als Test markiert sehen ihn nur Kuriere mit Testkonto.'
+          : t.by === 'account' ? 'Bestellt von einem Testkonto (TESTER_EMAILS). Nur Kuriere mit Testkonto sehen ihn.'
+          : `Markiert von ${t.setBy}, ${fmt(t.at)}. Nur Kuriere mit Testkonto sehen ihn.`)),
+      mayChange ? el('button', { class: t ? 'secondary' : null, onclick: () => act(() => api('POST', `/staff/orders/${encodeURIComponent(o.id)}/test`, { test: !t }), t ? 'Markierung entfernt' : 'Als Testauftrag markiert') }, t ? 'Markierung entfernen' : 'Als Testauftrag markieren') : null);
+  }
   async function orderDetail(oid) {
     const o = await api('GET', '/staff/orders/' + encodeURIComponent(oid));
     const refunds = can('payouts.manage') ? await refundCard(o) : null;
-    return [el('a', { href: '#/orders', class: 'small' }, '← Alle Aufträge'), el('h1', { style: 'margin-top:8px' }, o.title, ' ', pill(o.statusLabel, 'blue')),
+    return [el('a', { href: '#/orders', class: 'small' }, '← Alle Aufträge'), el('h1', { style: 'margin-top:8px' }, o.title, ' ', pill(o.statusLabel, 'blue'), o.test ? [' ', pill('Testauftrag', 'orange')] : null),
+      testCard(o),
       el('div', { class: 'cols' },
         el('div', {}, codeLockCard(o), el('div', { class: 'card' }, el('h2', {}, 'Verlauf'), el('ul', { class: 'timeline' }, o.events.map(e => el('li', {}, e.text, el('div', { class: 'muted small' }, fmt(e.at)))))),
           el('div', { class: 'card' }, el('h2', {}, 'Angebote'), o.offers.length ? o.offers.map(f => el('div', { class: 'small', style: 'padding:4px 0' }, `${f.driver} · ${euro(f.priceCents)} · ${OFFER[f.status] ?? f.status} · ${fmt(f.at)}`)) : el('p', { class: 'muted small' }, 'Keine Angebote.'))),

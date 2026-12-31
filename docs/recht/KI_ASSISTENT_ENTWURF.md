@@ -56,7 +56,7 @@ Offen: Liste der Unterauftragnehmer (Trust Center) ansehen; mit dem Schlüssel p
 - Mistral (Bericht 31.12.2026): Training und Labs aus, Grenze 10 im Monat, `MISTRAL_API_KEY` auf Render, Guthaben noch 0.
 - Noch offen: Teil d (Angebote erklären), echter Aufruf mit Schlüssel, Freigabe des Zustimmungstextes, Datenschutzabschnitt auf der Website.
 
-## Datenbank: Migration `2026-12-31-02-ai` (vom Eigentümer am 31.12.2026 freigegeben)
+## Datenbank: Migration `2026-12-31-03-ai` (vom Eigentümer am 31.12.2026 freigegeben)
 1. `ai_consents`: Konto, Fassung des Zustimmungstextes, zugestimmt am, widerrufen am. Wird mit dem Konto gelöscht.
 2. `ai_calls`: Konto, Zeit, Zweck, Modell, Menge, Kosten, Ergebnis. Nie der Text. Löschung nach 90 Tagen. Beim Löschen des Kontos bleiben nur die Kosten des laufenden Monats ohne Bezug zum Konto stehen, damit das Budget stimmt.
 

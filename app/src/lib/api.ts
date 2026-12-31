@@ -149,7 +149,7 @@ export type Address = { id: string; label: string; street: string; zip: string; 
 export type DriverPublic = { id: string; name: string; /** Womit sich der Kurier direkt bezahlen lässt */ payMethods?: PayMethod[]; company: string | null; vehicleType?: string | null; cargo?: string | null; initials: string; vehicle: string | null; modes?: ('car' | 'cargobike' | 'bike' | 'foot')[]; plate: string | null; rating: number | null; ratingCount: number; rides: number; avatarUrl?: string | null; bio?: string | null; memberSince?: number };
 export type OrderStatus = 'open' | 'confirmed' | 'at_pickup' | 'in_transit' | 'at_dropoff' | 'delivered' | 'cancelled' | 'expired';
 export type Order = {
-  id: string; title: string; category: string; size: 'XS' | 'S' | 'M' | 'L'; value: number | null; image: string | null; photos: string[];
+  id: string; /** Testauftrag (nur eigene Aufträge): nur Kuriere mit Testkonto sehen ihn */ test?: boolean; title: string; category: string; size: 'XS' | 'S' | 'M' | 'L'; value: number | null; image: string | null; photos: string[];
   status: OrderStatus; reopened: boolean; createdAt: number;
   window: { date: string; slot: string; originalSlot: string | null; label: string };
   pickup: { district: string; zip: string; street?: string; sellerName?: string | null; sellerPhone?: string | null; codeVia?: 'sms' | 'customer' };

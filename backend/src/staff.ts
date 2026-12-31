@@ -1,6 +1,7 @@
 /* Support-Konsole: Mitarbeiter-Anmeldung, Rollen & Rechte, Tickets, interne Notizen, Support-Chat, Prüfungen, Audit-Protokoll.
  * Mitarbeiter sind Konten mit users.role = 'admin' und einem Eintrag in `staff` (Rolle). Kunden- und Fahrerkonten haben hier nie Zugriff.
  * Oberfläche: backend/console/ (ausgeliefert unter /console/). */
+import { setTestFlag, testOut } from './testorders.ts';
 import { isShopAccount, phoneOf } from './shopaccount.ts';
 import { groupTodo } from './grouptodo.ts';
 import { openHandover, answerHandover } from './supportbot.ts';
@@ -640,7 +641,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
 
   /* ===== Aufträge ===== */
   function orderSummary(o: any) {
-    return { id: o.id, title: o.title, category: o.category, status: o.status, statusLabel: ORDER_STATUS[o.status] ?? o.status, priceCents: o.price_cents, serviceCents: o.service_cents ?? null, valueCents: o.value_cents,
+    return { id: o.id, test: !!testOut(o), title: o.title, category: o.category, status: o.status, statusLabel: ORDER_STATUS[o.status] ?? o.status, priceCents: o.price_cents, serviceCents: o.service_cents ?? null, valueCents: o.value_cents,
       date: o.win_date, slot: o.win_slot, from: o.pickup_district, to: o.drop_district, customer: { id: o.customer_id, name: name(o.customer_id) }, driver: o.driver_id ? { id: o.driver_id, name: name(o.driver_id) } : null,
       createdAt: o.created_at, deliveredAt: o.delivered_at, cancelledBy: o.cancelled_by,
       // Nur ob ein Code gesperrt ist – die Codes selbst sieht die Konsole nie
@@ -654,9 +655,17 @@ export function registerStaffRoutes(app: FastifyInstance) {
       : all('SELECT * FROM orders ORDER BY created_at DESC LIMIT 200');
     return rows.map(orderSummary);
   });
+  /* Testauftrag markieren (testorders.ts): Kuriere ohne Testkonto sehen ihn danach nicht mehr und werden nicht benachrichtigt */
+  app.post('/api/staff/orders/:oid/test', async req => {
+    const s = requireStaff(req, 'orders.manage'); const o = one('SELECT id, customer_id FROM orders WHERE id = ?', P(req).oid) ?? fail(404, 'not_found', 'Auftrag nicht gefunden.');
+    const on = (req.body as any)?.test === true;
+    setTestFlag(o!.id, on, s.label);
+    audit(s, on ? 'Als Testauftrag markiert' : 'Testauftrag-Markierung entfernt', o!.id, null);
+    return { test: testOut(o!) };
+  });
   app.get('/api/staff/orders/:oid', async req => {
     requireStaff(req, 'orders.read'); const o = one('SELECT * FROM orders WHERE id = ?', P(req).oid) ?? fail(404, 'not_found', 'Auftrag nicht gefunden.');
-    return { ...orderSummary(o), notes: o!.notes,
+    return { ...orderSummary(o), notes: o!.notes, test: testOut(o!),
       // Mehrere Gegenstände: Liste mit Abhak-Stand (items.ts)
       items: itemsOut(o!),
       vehicleNeed: needOut(o!),
