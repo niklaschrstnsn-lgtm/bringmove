@@ -138,7 +138,7 @@ test('Straßenname kommt aus der Route, nur nah an der Strecke und nur mit neuer
   // Ganzer Weg mit nachgestelltem Routendienst
   const real = globalThis.fetch, key = config.orsKey; (config as any).orsKey = 'test'; let calls = 0;
   globalThis.fetch = (async (url: any, init: any) => {
-    if (String(url).includes('/geocode/')) return Response.json({ features: [] });
+    if (String(url).includes('/pelias/v1/')) return Response.json({ features: [] });
     calls++; const [from, to] = JSON.parse(init.body).coordinates;
     return Response.json({ features: [{ geometry: { coordinates: [from, to] }, properties: { summary: { duration: 600, distance: 5200 }, segments: [{ steps: [{ name: 'Dieburger Straße', way_points: [0, 1] }, { name: '-', way_points: [1, 1] }] }] } }] });
   }) as typeof fetch;

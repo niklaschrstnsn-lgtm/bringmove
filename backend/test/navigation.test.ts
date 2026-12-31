@@ -19,7 +19,7 @@ const call = async (method: string, url: string, token?: string, payload?: any) 
 let layer = 'address', broken = false; const seen: { url: string; body: any }[] = [];
 globalThis.fetch = (async (u: any, init: any) => {
   const url = String(u); seen.push({ url, body: init?.body ? JSON.parse(init.body) : null });
-  if (url.includes('/geocode/')) return Response.json({ features: [{ geometry: { coordinates: [8.65, 49.87] }, properties: { layer } }] });
+  if (url.includes('/pelias/v1/')) return Response.json({ features: [{ geometry: { coordinates: [8.65, 49.87] }, properties: { layer } }] });
   if (broken) return new Response('', { status: 503 });
   return Response.json({ features: [{ geometry: { coordinates: [[8.6512346, 49.8727], [8.65, 49.87]] }, properties: { summary: { distance: 1234, duration: 300 }, segments: [{ steps: [
     { type: 11, instruction: 'Losfahren', name: '-', way_points: [0, 1] }, { type: 10, instruction: 'Ankunft', name: 'Rheinstraße', way_points: [1, 1] }] }] } }] });
