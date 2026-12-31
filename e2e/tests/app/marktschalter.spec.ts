@@ -13,8 +13,10 @@ test('Marktplatz und Community zusammen: beides in der Leiste, einstellen über 
   await register(page, 'customer', { first: 'Vera', last: 'Verkauf', email: email('mv') }); await verifyCustomer(page, '0151 33336666');
   // „Markt“ steht neben „Community“ in der Leiste, auch auf schmalen Handys passt jedes Wort
   await expect(tab(page, 'Community')).toBeVisible(); await tab(page, 'Marktplatz').click(); await expect(text(page, 'Noch keine Inserate')).toBeVisible(); await expect(tab(page, 'Marktplatz')).toHaveAttribute('aria-selected', 'true'); await tab(page, 'Start').click();
+  // genau fünf Punkte, das Profil liegt als Bild oben rechts
+  await expect(tab(page, /./)).toHaveCount(5); await expect(tab(page, 'Profil')).toHaveCount(0); await btn(page, 'Mein Profil').click(); await expect(btn(page, 'Konto und Einstellungen')).toBeVisible(); await shot(page, '1-profil'); await tab(page, 'Community').click(); await expect(btn(page, 'Mein Profil')).toBeVisible(); await shot(page, '1-community'); await tab(page, 'Start').click();
   const size = page.viewportSize()!; await page.setViewportSize({ width: 320, height: size.height }); await shot(page, '1-schmal');
-  for (const w of ['Start', 'Community', 'Markt', 'Nachrichten', 'Profil']) expect(await page.getByRole('tablist').getByText(w, { exact: true }).filter({ visible: true }).last().evaluate(e => e.scrollWidth <= e.clientWidth + 1), w).toBe(true);
+  for (const w of ['Start', 'Community', 'Markt', 'Nachrichten']) expect(await page.getByRole('tablist').getByText(w, { exact: true }).filter({ visible: true }).last().evaluate(e => e.scrollWidth <= e.clientWidth + 1), w).toBe(true);
   await page.setViewportSize(size); await shot(page, '1-start');
   await tab(page, /^Anfragen:/).click(); await shot(page, '2-plus'); await btn(page, 'Artikel verkaufen').click();
   await withPhoto(page, () => btn(page, 'Fotos hinzufügen').click()); await expect(text(page, 'Titelbild')).toBeVisible();

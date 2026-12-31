@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Fade } from './Fade';
 import { Bell, Icon, Photo, T, softShadow } from './ui';
 import { HomeMenu } from './HomeMenu';
+import { MeButton, useProfileOnTop } from './MeButton';
 import { Logo } from './Start';
 import { C, easy, live, paint } from '@/lib/theme';
 
@@ -26,14 +27,15 @@ const LIP = 28; // so weit ragt die erste Karte über das Foto
 
 /** Kopf wie in den Vorlagen: Menü links, Logo mittig, Glocke rechts; darunter das Foto mit Text; die erste Karte (HomeSheet) ragt darüber, wie die Ortswahl auf der Startseite der Community. */
 export function HomeHero({ greeting, title, sub, role, image, onBack }: { greeting?: string; title: string; sub?: string; role: 'customer' | 'driver' | 'shop'; /** eigenes Titelbild des Geschäfts */ image?: string | null; /** Anmeldung und Registrierung: Zurück statt Menü, keine Glocke */ onBack?: () => void }) {
-  const insets = useSafeAreaInsets(), { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets(), { width } = useWindowDimensions(), mine = useProfileOnTop() && !onBack;
   const head = HEAD[role === 'driver' ? 'driver' : 'customer'];
   return (
     <View>
       <View style={{ paddingTop: insets.top + 6, paddingBottom: 6, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', backgroundColor: paint('#F5F7FD') }}>
         {onBack ? <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Zurück" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={26} color={C.navy} /></Pressable> : <HomeMenu role={role} />}
-        <View style={{ flex: 1, alignItems: 'center' }}><Logo height={32} /></View>
-        {onBack ? <View style={{ width: 44 }} /> : <Bell />}
+        {mine && width >= 380 && <View style={{ width: 44 }} />}
+        <View style={{ flex: 1, alignItems: 'center' }}><Logo height={mine && width < 350 ? 26 : 32} /></View>
+        {onBack ? <View style={{ width: 44 }} /> : <><Bell /><MeButton /></>}
       </View>
       <View style={{ height: Math.min(212, Math.max(184, width * 0.47)), overflow: 'hidden', justifyContent: 'flex-end' }}>
         {/* unten ausgerichtet: Schloss bzw. Kurier bleiben auch auf breiten Bildschirmen sichtbar */}

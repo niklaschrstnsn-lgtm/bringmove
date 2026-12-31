@@ -194,8 +194,15 @@ export async function orders(page: Page) {
 }
 /** Persönliche Daten, Sicherheit, Konto: bei Kunden hinter dem Zahnrad in „Mein Profil“, sonst direkt im Profil */
 export async function account(page: Page) {
+  // Mit Community und Marktplatz steht das Profil nicht unten, sondern als Bild oben rechts auf der Startseite
+  const start = page.getByRole('tab', { name: 'Start' }).filter({ visible: true });
+  await page.getByRole('tab').filter({ visible: true }).first().waitFor(); // Leiste braucht nach „Zurück“ einen Moment
+  if (await start.count() && !(await page.getByRole('tab', { name: 'Profil' }).filter({ visible: true }).count())) {
+    const mine = page.getByRole('button', { name: 'Mein Profil' }).filter({ visible: true }).first(); // Start liegt zuerst im Dokument, Community danach
+    if (await start.last().getAttribute('aria-selected') !== 'true') await start.last().click();
+    await mine.click();
   // Erneutes Tippen auf den aktiven Reiter führt zur Startseite, deshalb nur, wenn er es noch nicht ist
-  if (!(await page.getByRole('tab', { name: 'Profil', selected: true }).filter({ visible: true }).count())) await tap(page, 'Profil');
+  } else if (!(await page.getByRole('tab', { name: 'Profil', selected: true }).filter({ visible: true }).count())) await tap(page, 'Profil');
   const gear = page.getByRole('button', { name: 'Konto und Einstellungen' }).filter({ visible: true }).last();
   await expect(gear.or(page.getByText('Abmelden', { exact: true }).filter({ visible: true }).last()).first()).toBeVisible();
   if (await gear.count()) await gear.click();
