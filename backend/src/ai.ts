@@ -10,6 +10,7 @@ import { AI_MODEL, ASKING, MAX_ANSWER_TOKENS, MAX_CHAT_TOKENS, PHOTO_ANSWER_TOKE
 import { filePath, isPrivateFile } from './files.ts';
 import { MARKET_CATEGORIES } from './market.ts';
 import { stripMetadata } from './images.ts';
+import { dayFrom, timeFrom } from './kizeit.ts';
 import { requireAuth } from './auth.ts';
 import { config } from './config.ts';
 import { all, id, now, one, run } from './db.ts';
@@ -115,11 +116,14 @@ const FIELD_KEYS = ['title', 'size', 'assembly', 'helpers', 'day', 'slot', 'pick
 function fieldsFrom(raw: unknown): ChatFields {
   const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : {}, out: Record<string, unknown> = {};
   for (const k of FIELD_KEYS) { const v = r[k]; if ((typeof v === 'string' && v.length <= 80) || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) out[k] = v; }
+  if (typeof r.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.time)) out.time = r.time;
   return out as ChatFields;
 }
 const DONE = 'Super, ich habe alles. Ich öffne dir jetzt die Übersicht. Schau noch einmal drüber, abgeschickt wird erst mit deinem Tipp.';
 
 const PHOTO_CHAT_REASON = 'Die KI kann das Foto gerade nicht ansehen. Sag mir bitte, was transportiert werden soll.';
+/** Feste nächste Frage, wenn der Satz der KI nicht gelten darf */
+const NEXT: Record<string, string> = { item: 'Was soll transportiert werden?', size: 'Wie gro\u00df ist es ungef\u00e4hr?', pickupAddress: 'Wo holen wir es ab?', dropAddress: 'Wohin soll es?', day: 'An welchem Tag soll es sein?' };
 /** Grenzen vor jedem Foto; gibt den vorzumerkenden Höchstbetrag zurück */
 function photoBudget(uid: string) {
   if (one("SELECT COUNT(*) n FROM ai_calls WHERE user_id = ? AND at > ? AND purpose = 'foto'", uid, now() - DAY)!.n >= PHOTO_PER_DAY) fail(429, 'ai_limit', 'Für heute ist die KI-Hilfe für Fotos aufgebraucht.');
@@ -202,6 +206,14 @@ export function registerAiRoutes(app: FastifyInstance) {
     if (!r.ok) return { reply: null, message: r.reason === 'private' ? 'In deiner Nachricht steht etwas Persönliches, das ich nicht weitergeben darf. Schreib es bitte ohne Namen und Nummern.' : REASON };
     const fields: ChatFields = { ...before, ...r.answer.fields };
     let reply = r.answer.reply;
+    // Tag und Uhrzeit rechnet der Server aus den Worten des Kunden, nicht die KI (Adressen vorher entfernen)
+    const said = maskPrivate(String(lines.at(-1)!.text), [u.first_name, u.last_name]), asked = lines.length > 1 && /uhr|wann|zeit/i.test(String(lines.at(-2)!.text)), d = dayFrom(said, today, days), t = timeFrom(said, asked);
+    // Ohne ein Wort dazu in der Nachricht bleibt Gemerktes stehen, und die KI erfindet nichts dazu
+    if (d.day) fields.day = d.day; else if (d.ask) delete fields.day; else if (!d.named) { if (before.day) fields.day = before.day; else delete fields.day; }
+    if (t.slot) { fields.slot = t.slot; if (t.time) fields.time = t.time; else delete fields.time; }
+    else if (t.ask) { delete fields.slot; delete fields.time; }
+    else if (!t.named) { if (before.slot) fields.slot = before.slot; else delete fields.slot; }
+    if (fields.time && timeFrom(`${fields.time} Uhr`).slot !== fields.slot) delete fields.time;
     // Orte prüft der Server: Wo wir noch nicht fahren, sagt er es sofort und vergisst den Ort
     for (const k of ['pickupTown', 'dropTown'] as const) {
       if (!fields[k] || fields[k] === before[k]) continue;
@@ -209,6 +221,14 @@ export function registerAiRoutes(app: FastifyInstance) {
       if (t && !t.serviced) { reply = notStarted(t.name); delete fields[k]; return { reply, fields, asking: k, missing: missingOf(fields, have), done: false }; }
     }
     const missing = missingOf(fields, have), done = !missing.length;
+    const timeAsk = d.ask ?? t.ask;
+    if (timeAsk) reply = timeAsk;
+    else if (t.time) {
+      // Nennt die KI ein anderes Fenster als das richtige, gilt ihr Satz nicht
+      const other = [...reply.matchAll(/(\d{1,2})(?::00)? ?(?:-|\u2013|bis|und) ?(\d{1,2})(?::00)? ?Uhr/g)].some(m => Number(m[1]) !== Number(fields.slot!.slice(0, 2)));
+      const noted = `Gemerkt: ${Number(t.time.slice(0, 2))}${t.time.endsWith(':00') ? '' : ':' + t.time.slice(3)} Uhr, das liegt im Zeitfenster ${fields.slot} Uhr.`;
+      reply = `${noted} ${other ? NEXT[missing[0] ?? ''] ?? '' : reply}`.trim();
+    }
     // Preis erst, wenn Größe und bei Großem beide Stockwerke bekannt sind; bis dahin merkt es sich die App (priceWanted)
     const wants = r.answer.wantsPrice || b.priceWanted === true, big = fields.size === 'M' || fields.size === 'L';
     const priceReady = !!fields.size && !(big && (fields.pickupFloor === undefined || fields.dropFloor === undefined));
@@ -219,7 +239,7 @@ export function registerAiRoutes(app: FastifyInstance) {
       reply = `Grob kannst du mit ${euro(est.min)} bis ${euro(est.max)} € rechnen, das ist nur ein Richtwert. Den endgültigen Preis nennt dir der Kurier. ${done ? '' : reply}`.trim();
     }
     if (done) reply = wants && priceReady ? `${reply} ${DONE}` : DONE;
-    return { reply, fields, priceWanted: wants && !priceReady, asking: done ? null : r.answer.asking ?? (ASKING as readonly string[]).find(x => x === missing[0]) ?? null, missing, done };
+    return { reply, fields, priceWanted: wants && !priceReady, asking: done ? null : timeAsk ? (d.ask ? 'day' : 'slot') : r.answer.asking ?? (ASKING as readonly string[]).find(x => x === missing[0]) ?? null, missing, done };
   });
   app.get('/api/ai/photo-consent', async req => { requireAuth(req); return PHOTO_CONSENT; });
   app.put('/api/ai/photo-consent', async req => {

@@ -98,7 +98,7 @@ export async function suggest(p: { text: string; names?: string[]; today: string
  * Die KI bekommt den gefilterten Verlauf, den Stand der Angaben (ohne Adressen) und feste Fakten vom Server, und gibt streng geprüft zurück:
  * Antworttext, geänderte Angaben, wonach sie gerade fragt und ob der Kunde einen Preis wissen will. Preise und Gebiete setzt immer der Server ein. */
 export type ChatLine = { me: boolean; text: string };
-export type ChatFields = { title?: string; size?: string; assembly?: string; helpers?: number; day?: string; slot?: string; pickupTown?: string; dropTown?: string;
+export type ChatFields = { title?: string; size?: string; assembly?: string; helpers?: number; day?: string; slot?: string; /** genaue Wunschzeit HH:MM, setzt nur der Server (kizeit.ts) */ time?: string; pickupTown?: string; dropTown?: string;
   pickupFloor?: number; pickupLift?: boolean; dropFloor?: number; dropLift?: boolean; measure?: string; weight?: string };
 export const ASKING = ['item', 'size', 'pickupTown', 'dropTown', 'pickupAddress', 'dropAddress', 'pickupFloor', 'dropFloor', 'day', 'slot', 'helpers', 'assembly', 'other'] as const;
 export type Asking = typeof ASKING[number];
@@ -158,7 +158,7 @@ const CHAT_SYSTEM = [
   '- pickupTown, dropTown: Ort oder Stadtteil, wie gesagt (z. B. „Griesheim“, „Bessungen“). Keine Straßen.',
   '- pickupFloor, dropFloor: Stockwerk als Zahl, Erdgeschoss = 0. pickupLift, dropLift: Aufzug ja oder nein.',
   '- assembly: disassemble = Abbau beim Abholen, assemble = Aufbau beim Liefern, both, none. helpers: 0, 1 oder 2.',
-  '- day: einer der möglichen Tage (JJJJ-MM-TT). slot: eines der Zeitfenster. „Nachmittag“ = 14:00–16:00, „Vormittag“ = 10:00–12:00, „morgens“ = 08:00–10:00, „abends“ = 18:00–20:00.',
+  '- day: einer der möglichen Tage (JJJJ-MM-TT). slot: eines der Zeitfenster. „Nachmittag“ = 14:00–16:00, „Vormittag“ = 10:00–12:00, „morgens“ = 08:00–10:00, „abends“ = 18:00–20:00. Nennt der Kunde eine Uhrzeit, ist slot das Fenster, in dem sie liegt (15 Uhr = 14:00–16:00). Verschiebe sie nie.',
   'asking: wonach deine Antwort fragt. wantsPrice: true, wenn der Kunde wissen will, was es kostet.',
 ].join('\n');
 const chatSchema = (days: string[]) => {

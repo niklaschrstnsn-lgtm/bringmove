@@ -18,7 +18,7 @@ export const keepWish = (uid: string, text: string | null) => { wish = text ? { 
 export const wishOf = (uid?: string) => wish && wish.uid === uid ? wish.text : '';
 
 /* ---------- Die KI führt das Gespräch (backend POST /api/ai/chat, customer/ki.tsx) ---------- */
-export type ChatFields = { title?: string; size?: string; assembly?: string; helpers?: number; day?: string; slot?: string; pickupTown?: string; dropTown?: string;
+export type ChatFields = { title?: string; size?: string; assembly?: string; helpers?: number; day?: string; slot?: string; /** genaue Wunschzeit HH:MM */ time?: string; pickupTown?: string; dropTown?: string;
   pickupFloor?: number; pickupLift?: boolean; dropFloor?: number; dropLift?: boolean; measure?: string; weight?: string };
 export type ChatReply = { reply: string | null; message?: string; fields?: ChatFields; asking?: string | null; missing?: string[]; done?: boolean; priceWanted?: boolean; clear?: string[] };
 export async function askChat(body: { lines: { me: boolean; text: string }[]; fields: ChatFields; have: Record<string, unknown>; priceWanted: boolean }, waitMs = 15_000): Promise<ChatReply> {

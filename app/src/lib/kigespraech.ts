@@ -73,6 +73,6 @@ export const haveOf = (p: Places) => ({ pickupAddress: full(p.pickup), dropAddre
 
 /** Stand für die Übersicht (request.tsx ?step=4&ki=1) */
 export const dataOf = (f: ChatFields, p: Places): Data => ({ title: f.title, titleOk: !!f.title, size: f.size, assembly: f.assembly, helpers: f.helpers ?? (f.size === 'L' || f.weight === 'heavy' ? 1 : undefined),
-  day: f.day, slot: f.slot, note: f.measure,
+  day: f.day, slot: f.slot, note: [f.measure, f.time && `Wunschzeit: ${f.time} Uhr`].filter(Boolean).join(' · ') || undefined,
   pickup: { street: p.pickup.street, zip: p.pickup.zip, ok: full(p.pickup), floor: f.pickupFloor, lift: f.pickupLift },
   drop: { street: p.drop.street, zip: p.drop.zip, ok: full(p.drop), floor: f.dropFloor, lift: f.dropLift } });
