@@ -3,6 +3,7 @@
  * - Neue Anfragen und wieder frei gewordene Aufträge werden nur Fahrern im Umkreis gemeldet:
  *   online immer, offline nur wenn „auch offline benachrichtigen“ eingeschaltet ist –
  *   und nur, wenn Tag und Zeitfenster zur Verfügbarkeit des Fahrers passen (availability.ts). */
+import { testVisible } from './testorders.ts';
 import { all, one, run, now, type Row } from './db.ts';
 import { place, km, fail, hm } from './domain.ts';
 import { expressOf } from './express.ts';
@@ -48,7 +49,7 @@ export function notifyNearby(o: Row, kind: 'new' | 'reopened' | 'changed', excep
   const express = expressOf(o.id);
   if (express && now() >= express.offer_deadline_at) return 0;
   for (const d of drivers) {
-    if ([exceptDriver].flat().includes(d.user_id) || d.user_id === o.customer_id || !inRadius(d, o) || !fitsSchedule(d, o.win_date, o.win_slot)) continue;
+    if ([exceptDriver].flat().includes(d.user_id) || d.user_id === o.customer_id || !testVisible(o, d.user_id) || !inRadius(d, o) || !fitsSchedule(d, o.win_date, o.win_slot)) continue;
     const [mode] = fittingModes(d, o, tripKmOf(o));
     if (!mode) continue; // passt nicht zu Transportart/Fahrzeug
     if (limitReached(d.user_id)) continue; // privat und Jahresgrenze erreicht: kann gerade nichts annehmen

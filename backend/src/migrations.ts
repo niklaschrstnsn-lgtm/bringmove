@@ -954,6 +954,11 @@ export const MIGRATIONS: Migration[] = [
     id: '2026-12-31-01-set-off',
     up: db => { db.exec('ALTER TABLE orders ADD COLUMN set_off_at INTEGER'); },
   },
+  {
+    // Testaufträge (testorders.ts): vom Team markiert, Kuriere ohne Testkonto sehen sie nicht
+    id: '2026-12-31-02-order-flags',
+    up: db => { db.exec(`CREATE TABLE order_flags (order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE, flag TEXT NOT NULL CHECK (flag IN ('test')), set_by TEXT NOT NULL, set_at INTEGER NOT NULL, PRIMARY KEY (order_id, flag))`); },
+  },
 ];
 
 export function runMigrations(db: Db) {

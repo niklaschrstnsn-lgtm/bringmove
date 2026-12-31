@@ -1,4 +1,5 @@
 /* Auftrags-Logik: Status-Maschine, Angebote, Codes, Verspätung, Stornierung, Bewertung */
+import { testOut, testVisible } from './testorders.ts';
 import { phoneExempt } from './terms.ts';
 import { all, one, run, tx, id, now, type Row } from './db.ts';
 import { assertNoContact } from './contact.ts';
@@ -112,7 +113,7 @@ export function orderView(o: Row, auth: Auth) {
   const isDriver = canDrive(o, auth.userId);
   const isContract = o.driver_id && o.driver_id === auth.userId; // Vertragspartner (Einzelfahrer oder Firmenkonto)
   // Direktbuchungen sieht nur der gebuchte Anbieter
-  const marketVisible = auth.role === 'driver' && o.status === 'open' && (!o.direct_driver_id || o.direct_driver_id === auth.userId);
+  const marketVisible = auth.role === 'driver' && o.status === 'open' && (!o.direct_driver_id || o.direct_driver_id === auth.userId) && testVisible(o, auth.userId);
   if (!isOwner && !isDriver && !marketVisible && auth.role !== 'admin') fail(404, 'not_found', 'Auftrag nicht gefunden.');
   const offers = all('SELECT * FROM offers WHERE order_id = ?', o.id);
   const pending = offers.filter(f => f.status === 'pending');
@@ -121,7 +122,7 @@ export function orderView(o: Row, auth: Auth) {
   const afterPickup = ['in_transit', 'at_dropoff', 'delivered'].includes(o.status);
   const express = expressOut(o.id);
   const base: Record<string, any> = {
-    id: o.id, title: o.title, category: o.category, size: o.size, value: o.value_cents ? o.value_cents / 100 : null,
+    id: o.id, /* Testauftrag (testorders.ts): Kunde und Team sehen den Hinweis */ test: (isOwner || auth.role === 'admin') && !!testOut(o), title: o.title, category: o.category, size: o.size, value: o.value_cents ? o.value_cents / 100 : null,
     image: uploadUrl(o.image), photos: photos(o.id, 'listing'),
     status: o.status, reopened: !!o.reopened, createdAt: o.created_at,
     window: { date: o.win_date, slot: o.win_slot, originalSlot: o.win_slot_original, label: express?.label ?? `${dayLabelLong(o.win_date)}, ${o.win_slot.replace('–', ' – ')} Uhr` },
@@ -592,6 +593,8 @@ export function market(auth: Auth, sort = 'new', everywhere = false) {
   const order = sort === 'time' ? 'win_date, win_slot' : sort === 'price' ? 'value_cents' : 'created_at DESC';
   const list = all(`SELECT * FROM orders WHERE status = 'open' AND customer_id != ? AND (direct_driver_id IS NULL OR direct_driver_id = ?) ORDER BY ${order}`, auth.userId, auth.userId)
     .filter(o => offerStatus(o.id, auth.userId) !== 'withdrawn')
+    // Testaufträge nur für Testkonten (testorders.ts)
+    .filter(o => o.direct_driver_id === auth.userId || testVisible(o, auth.userId))
     // Standard: nur Anfragen im Umkreis, die zu deinen Zeiten passen; „Alle Aufträge“ zeigt alles (mit Hinweis)
     .filter(o => everywhere || o.direct_driver_id === auth.userId || (inRadius(d, o) && fitsSchedule(d, o.win_date, o.win_slot)) || !!offerStatus(o.id, auth.userId))
     // Nur Aufträge, die zu Transportart und Fahrzeug passen (auch bei „Alle Aufträge“)
@@ -606,7 +609,7 @@ export function marketOthers(auth: Auth, everywhere = false) {
   if (employerOf(auth.userId)) return [];
   const d = driverRow(auth.userId)!;
   return all(`SELECT * FROM orders WHERE status = 'open' AND customer_id != ? AND direct_driver_id IS NULL ORDER BY created_at DESC`, auth.userId)
-    .filter(o => !shown.has(o.id))
+    .filter(o => !shown.has(o.id) && testVisible(o, auth.userId))
     .map(o => {
       const mode = whyNotFit(d, o, tripKm(o));
       const why = mode ? { kind: 'mode', text: mode }
