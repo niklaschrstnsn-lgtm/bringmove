@@ -25,7 +25,7 @@ export default function Ride() {
   const today = !!r && (r.status !== 'confirmed' || r.window.date <= isoDate());
   const { run, busy } = useAction();
   const [cancel, setCancel] = useState(false); const [reason, setReason] = useState<string | null>(null);
-  const header = <HeaderMain role="driver" />;
+  const header = <HeaderMain role="driver" title="Lieferfahrt" />;
   if (q.isLoading) return <Screen header={header}><Loading /></Screen>;
   if (!r) return <Screen header={header}><Empty icon="wheel" title="Keine aktive Lieferfahrt" text={me?.employer ? `Sobald dir ${me.employer.name} eine Lieferfahrt zuteilt, findest du sie hier.` : 'Sobald ein Kunde dein Angebot annimmt, findest du die Lieferfahrt hier.'}>{!me?.employer && <Button label="Aufträge ansehen" onPress={() => router.push('/driver/orders')} style={{ alignSelf: 'stretch', marginTop: 10 }} />}</Empty></Screen>;
   const toDrop = ['in_transit', 'at_dropoff'].includes(r.status);
@@ -53,8 +53,8 @@ export default function Ride() {
     <Screen header={header}>
       {!toDrop ? <>
         <Card style={{ padding: 14, gap: 14 }}>{r.status === 'confirmed' ? <Chip label={r.times.setOff ? 'Auf dem Weg zur Abholung' : today ? 'Auftrag bestätigt · heute' : `Geplant · ${nb(r.window.label)}`} big wide /> : <Chip label="Am Abholort" tone="blue" dot big wide />}{flow}</Card>
-        <Card style={{ flexDirection: 'row', gap: 14, padding: 12 }}><Thumb uri={r.image} size={108} h={96} />
-          <View style={{ flex: 1, gap: 3 }}><T w="bold" size={19} color={C.navy}>{r.title}</T><T>Größe {r.size}{'\n'}{r.window.label}</T>{r.forCompany ? <T w="semibold" size={14} color={C.blue}>{`Für ${r.forCompany}`}</T> : <T w="bold" size={19} color={C.navy}>{money(r.price)}</T>}</View></Card>
+        <Card style={{ flexDirection: 'row', gap: 14, padding: 12 }}><Thumb uri={r.image} size={80} h={80} />
+          <View style={{ flex: 1, gap: 3 }}><T w="bold" size={19} color={C.navy}>{r.title}</T><T color={C.muted}>Größe {r.size}</T>{r.forCompany ? <T w="semibold" size={14} color={C.blue}>{`Für ${r.forCompany}`}</T> : <T w="bold" size={19} color={C.navy}>{money(r.price)}</T>}</View></Card>
         {delayInfo && <Info tone={r.delay?.status === 'declined' ? 'grey' : 'blue'}>{delayInfo}</Info>}
         {r.issue && !r.issue.resolved && <Info icon="alert">{`Problem gemeldet: ${r.issue.label}. Der Kunde wählt einen neuen Termin${r.issue.stage === 'pickup' ? ' oder storniert' : ''} – du wirst benachrichtigt.`}</Info>}
         <Card>
@@ -65,9 +65,9 @@ export default function Ride() {
             <ItemsList items={r.items} stage={['in_transit', 'at_dropoff'].includes(r.status) ? 'pickup' : undefined} /></View>}
           <View style={{ flexDirection: 'row', gap: 12, padding: 14, borderTopWidth: 1, borderTopColor: C.line }}><Icon name="truck" size={24} color={C.blue} /><View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Lieferung</T><T>{r.drop.district}</T><T size={13} color={C.muted}>Die vollständige Lieferadresse siehst du nach bestätigter Abholung.</T></View></View>
         </Card>
-        {r.status === 'confirmed' && !today && <Info tone="grey">{`Die Abholung ist für ${r.window.label} vereinbart. Früher nur nach Rückfrage beim Kunden im Chat – er wird benachrichtigt, sobald du „Ich bin am Abholort“ tippst.`}</Info>}
         {r.status === 'confirmed' ? <><Button label="Navigation starten" onPress={() => router.push(`/driver/nav/${r.id}`)} /><ArrivePickup order={r} onDone={() => router.push(`/driver/pickup/${r.id}`)} /></>
           : <Button label="Abholung bestätigen" kind={r.issue && !r.issue.resolved ? 'outline' : 'primary'} onPress={() => router.push(`/driver/pickup/${r.id}`)} />}
+        {r.status === 'confirmed' && !today && <Info tone="grey">{'Früher abholen nur nach Rückfrage im Chat. Der Kunde wird benachrichtigt, sobald du „Ich bin am Abholort“ tippst.'}</Info>}
         <CustomerCard orderId={r.id} />
         {payInfo}{chat}{actions}
         {r.customer?.id && <ReportButton userId={r.customer.id} orderId={r.id} reportOrder />}

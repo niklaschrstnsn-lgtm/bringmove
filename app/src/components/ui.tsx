@@ -86,10 +86,10 @@ export function Screen({ header, children, footer, scroll = true, padded = true,
   );
 }
 
-export function HeaderMain({ role }: { role: 'customer' | 'driver' }) {
+export function HeaderMain({ role, title }: { role: 'customer' | 'driver'; title?: string }) {
   const { C, st, neo } = useKit();
   const { me, token } = useSession();
-  if (neo && token) return <HeaderTitle title={role === 'driver' ? 'Kurierbereich' : 'BringMove'} right={<Bell />} />;
+  if (neo && token) return <HeaderTitle title={title ?? (role === 'driver' ? 'Kurierbereich' : 'BringMove')} right={<Bell />} />;
   const left = role === 'customer'
     ? <View><View style={st.row}><T size={13}>Servicegebiet </T><Icon name="down" size={12} color={C.ink} /></View><View style={[st.row, { gap: 4 }]}><IconFill name="pin" size={17} /><T w="bold" size={16} color={C.navy}>Deutschland</T></View></View>
     : <View style={[st.row, { gap: 8 }]}><Icon name="wheel" size={26} color={C.blue} /><T w="bold" size={17} color={C.navy}>Kurierbereich</T></View>;
