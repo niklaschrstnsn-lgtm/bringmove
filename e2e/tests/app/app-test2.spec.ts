@@ -102,10 +102,9 @@ test('Kurier: Karte mit Strecke und Richtpreis, Preis eintippen, Rechtstext im S
   await expect(seen(page, /^(Richtpreis \d+–\d+ €|Fahrtkosten ca\. )/).first()).toBeVisible();
   // Fahrzeit grob geschätzt, Sortierung nach Richtwert (Bestandsaufnahme P1-2)
   await expect(seen(page, /Fahrzeit ca\. \d+ (Min\.|Std\.)/).first()).toBeVisible();
-  for (const label of ['Nächste zuerst', 'Frühestes Zeitfenster', 'Geringster Warenwert', 'Höchster Richtwert']) {
-    await page.getByRole('button', { name: /^(Neueste zuerst|Nächste zuerst|Frühestes Zeitfenster|Geringster Warenwert)$/ }).filter({ visible: true }).first().click();
-    await expect(page.getByRole('button', { name: label, exact: true }).filter({ visible: true })).toBeVisible();
-  }
+  await page.getByRole('button', { name: 'Sortieren: Neueste zuerst' }).filter({ visible: true }).click();
+  await seen(page, 'Höchster Richtwert').click();
+  await expect(page.getByRole('button', { name: 'Sortieren: Höchster Richtwert' }).filter({ visible: true })).toBeVisible();
   await expect(seen(page, /^Kommode/).first()).toBeVisible();
   // Auftrag merken (P1-3): Herz auf der Auftragsseite, Liste unter „Gemerkt“
   await tap(page, /^Kommode/);
