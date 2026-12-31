@@ -1,6 +1,15 @@
-# Übergabe an die nächste Claude-Code-Sitzung (Stand 22.12.2026)
+# Übergabe an die nächste Claude-Code-Sitzung (zuletzt ergänzt 31.12.2026)
 
 Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**. Sie sieht keine früheren Chats und keine Notizen („Memory“) des alten Kontos, nur dieses Repository. Lies zuerst diese Datei, dann `CLAUDE.md`, dann `docs/DECISIONS.md` (Einträge ab 17.12.2026).
+
+## Stand 31.12.2026 – geht vor allem, was weiter unten steht
+- **Weiterarbeiten auf `main`:** eigener Branch von `origin/main`, Draft-PR, Prüfungen, dann übernehmen. Ein Merge ist zugleich ein Deploy. `design/neues-app-design` ist überholt.
+- **Merges:** Fertig geprüfte, beauftragte Schritte darf Claude übernehmen (Eigentümer 25.12.2026). **Ausnahmen, immer mit eigenem Ja:** KI-Teile, Rechtstexte, Datenbank-Tabellen der KI, Zahlungen, produktive Daten, Bereiche für alle einschalten, PRs anderer Konten.
+- **Nächste Aufgabe: die KI, die das Gespräch führt.** Alles dazu steht in `docs/KI_GESPRAECH.md`: Stand, Wunsch des Eigentümers, fünf Beispielgespräche, Bauplan, Prüfung. **Zuerst fragen, ob ihm der Ton der Beispiele gefällt.**
+- **#272 (KI-Assistent mit festen Fragen) nicht mergen**, der Eigentümer möchte ihn so nicht. Teile davon weiterverwenden.
+- **Offene PRs aus anderen Sitzungen** nicht anfassen, unter anderem #273 (Aufträge merken) und #257 (Läden einrichten).
+- **Wartet auf den Eigentümer:** Wegbeschreibung auf einer echten Fahrt testen, Registrierung als Geschäft mit SMS testen, in der Konsole unter Statistik → Betrieb nach „ok“ bei der Datensicherung und nach der Karte „KI-Hilfe“ sehen, Google Search Console, Preise für Werbung, Play Store und Apple.
+- **Render:** Der richtige Dienst heißt `bringmove` (`srv-dcbhu8e1egvs7394r3g0`). „bringora“ ist ein altes, anderes Projekt, nicht anfassen.
 
 ## 0. Sofort loslegen
 1. **Auf dem richtigen Stand arbeiten:** Neue App und neue Website sind seit 22.12.2026 auf `main` (PR #139, Fehlerbehebungen PR #140 und #141, Freigabe des Eigentümers). Weitergearbeitet wird auf Branch **`design/neues-app-design`**, der auf diesem Stand aufbaut.
