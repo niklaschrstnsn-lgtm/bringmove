@@ -80,7 +80,7 @@ test('höchstens vier je Platz, stündlicher Wechsel, danach ausgebucht', async 
 });
 
 test('Abo und Anzeige teilen sich die Rechnungsnummern; Auskunft und Löschung', async () => {
-  const { writeInvoice } = await import('../src/planorders.ts'); run(`INSERT INTO shop_plan_orders (id, code, shop_id, user_id, plan, interval, kind, amount_cents, status, created_at, due_at, invoice_no) VALUES ('x','ABO-X','s','u','plus','month','new',100,'paid',1,1,?)`, `RE-${new Date().getFullYear()}-0009`);
+  const { writeInvoice } = await import('../src/planorders.ts'), { berlinDate } = await import('../src/domain.ts'); run(`INSERT INTO shop_plan_orders (id, code, shop_id, user_id, plan, interval, kind, amount_cents, status, created_at, due_at, invoice_no) VALUES ('x','ABO-X','s','u','plus','month','new',100,'paid',1,1,?)`, `RE-${berlinDate().slice(0, 4)}-0009`);
   assert.match(writeInvoice({ code: 'c', label: 'l', amount: 100, credit: 0, from: 1, to: 2, buyer: { name: '', address: '' } }).number, /-0010$/);
   assert.equal(JSON.parse(JSON.stringify(exportUserData(blumen.id))).anzeigen.length, 1);
   assert.equal((await call('DELETE', '/me', blumen.token)).status, 200);
