@@ -21,17 +21,25 @@ export function stopFor(said: string): Way | null {
 }
 
 /* ---------- Suchen statt transportieren (Wunsch Eigentümer 31.12.2026) ---------- */
-const TRANSPORT = /(transport|liefer|abhol|abgeholt|bring|umzug|umzieh|fahrer|kurier|helfer|jemand|tragen|schlepp|entsorg)/i;
-const FILLER = /^(?:(?:nach|ein|eine|einen|einem|einer|ne|nen|mir|noch|nur|mal|gerade|jetzt|erstmal|erst|gebrauchte[nrs]?|neue[nrs]?|günstige[nrs]?|billige[nrs]?|schöne[nrs]?)\s+)+/i;
-/** Will die Person etwas finden oder kaufen? null = nein. item '' = ja, aber ohne Gegenstand („ich suche nur eins“) */
-export function searchFor(said: string): { item: string } | null {
+const TRANSPORT = /(transport|liefer|abhol|abgeholt|bring|umzug|umzieh|fahrer|kurier|entsorg)/i;
+const HELP = /(jemand|helfer|hilfe|handwerker|aufbau|abbau|montage|montier|garten|putz|reinig|streich|tragen|schlepp)/i;
+const GROUP = /\bgruppen?\b/i;
+const FILLER = /^(?:(?:nach|ein|eine|einen|einem|einer|ne|nen|mir|noch|nur|mal|gerade|jetzt|erstmal|erst|hier|in der n\u00e4he|gebrauchte[nrs]?|neue[nrs]?|g\u00fcnstige[nrs]?|billige[nrs]?|sch\u00f6ne[nrs]?)\s+)+/i;
+export type Wanted = { kind: 'thing' | 'helper' | 'group'; /** '' = ohne Gegenstand („ich suche nur eins“) */ item: string };
+/** Will die Person etwas finden oder kaufen? null = nein, dann führt die KI das Gespräch */
+export function searchFor(said: string): Wanted | null {
   const t = said.trim().replace(/^(?:(?:hallo|hi|hey|also|nein|ne)[\s,!.]+)+/i, '');
   if (TRANSPORT.test(t)) return null;
-  const m = /^(?:ich\s+)?(?:suche|such)\b(.*)$/i.exec(t) ?? /^ich\s+(?:will|möchte|würde gern[e]?)\s+(.*?)\s*(?:kaufen|finden)\b/i.exec(t);
+  const m = /^(?:ich\s+)?(?:suche|such|brauche)\b(.*)$/i.exec(t) ?? /^(?:wo (?:gibt es|finde ich)|gibt es|finde mir|zeig mir)\b(.*)$/i.exec(t)
+    ?? /^ich\s+(?:will|m\u00f6chte|w\u00fcrde gerne?)\s+(.*?)\s*(?:kaufen|finden)\b/i.exec(t);
   if (!m) return null;
-  const item = m[1].split(/[.,!?;]| für | in | bis | unter /i)[0].trim().replace(FILLER, '').replace(FILLER, '').trim();
-  if (!item || /^(?:ein[se]?|nur|welche[sn]?|etwas|was)\b/i.test(item) || item.split(/\s+/).length > 3) return { item: '' };
-  return { item: item.replace(/^./, c => c.toUpperCase()) };
+  if (HELP.test(t)) return { kind: 'helper', item: '' };
+  const item = m[1].split(/[.,!?;]| f\u00fcr | in | bis | unter | aus /i)[0].trim().replace(FILLER, '').replace(FILLER, '').trim();
+  if (GROUP.test(t)) return { kind: 'group', item: item.replace(GROUP, '').trim() };
+  if (/^brauche\b|^ich\s+brauche\b/i.test(t) && !item) return null;
+  if (/^(?:meine?[nrs]?)\b/i.test(item)) return null;
+  if (!item || /^(?:ein[se]?|nur|welche[sn]?|etwas|was)\b/i.test(item) || item.split(/\s+/).length > 3) return { kind: 'thing', item: '' };
+  return { kind: 'thing', item: item.replace(/^./, c => c.toUpperCase()) };
 }
 
 /* ---------- Adressen ---------- */

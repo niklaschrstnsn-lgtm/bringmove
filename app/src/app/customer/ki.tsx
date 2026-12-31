@@ -8,16 +8,21 @@ import { Redirect, router } from 'expo-router';
 import { AlarmNote } from '@/components/AiFill';
 import { Robot } from '@/components/Easy';
 import { MicButton } from '@/components/MicButton';
-import { Button, Icon, LinkBtn, Screen, T } from '@/components/ui';
+import { Button, Icon, LinkBtn, Screen, T, Thumb } from '@/components/ui';
 import { askChat, keepWish, wishOf, type ChatFields } from '@/lib/ai';
 import { canCall, useCall } from '@/lib/call';
 import { keepSpoken } from '@/lib/gespraech';
-import { dataOf, haveOf, readPlaces, searchFor, stopFor, type Places } from '@/lib/kigespraech';
+import { dataOf, haveOf, readPlaces, searchFor, stopFor, type Places, type Wanted } from '@/lib/kigespraech';
 import { Bubble, ChatHead } from '@/components/Bubbles';
 import { useMarketLive } from '@/lib/market';
+import { findIn, type Hit } from '@/lib/find';
+import { useGroupsLive } from '@/lib/groups';
+import { sitesLive } from '@/lib/local';
+import { useServicesLive } from '@/lib/services';
+import { shopsLive } from '@/lib/shops';
 import { marketPath, useSession } from '@/lib/session';
 import { useDictation } from '@/lib/speech';
-import { C, F } from '@/lib/theme';
+import { C, F, R } from '@/lib/theme';
 
 type Line = { me?: boolean; text: string };
 type Stop = { alarm?: 'emergency' | 'fraud'; links: { label: string; to: string }[] };
@@ -27,8 +32,8 @@ export default function AiChat() {
   const { me } = useSession(), [first] = useState(() => wishOf(me?.id)), mic = useDictation(), end = useRef<any>(null);
   const [lines, setLines] = useState<Line[]>([]), [fields, setFields] = useState<ChatFields>({}), [places, setPlaces] = useState<Places>(EMPTY), [asking, setAsking] = useState<string | null>(null);
   const [priceWanted, setPriceWanted] = useState(false), [done, setDone] = useState(false), [down, setDown] = useState(''), [text, setText] = useState(''), [busy, setBusy] = useState(false), [stop, setStop] = useState<Stop | null>(null);
-  const on = !!me?.ai?.available && me.ai.on, market = useMarketLive();
-  const [wanted, setWanted] = useState<string | null>(null); // Suche erkannt: Gegenstand ('' = unbekannt)
+  const on = !!me?.ai?.available && me.ai.on, market = useMarketLive(), groups = useGroupsLive(), services = useServicesLive();
+  const [wanted, setWanted] = useState<Wanted | null>(null), [hits, setHits] = useState<Hit[]>([]); // Suche erkannt und ihre Treffer
 
   const heard = useRef<(words: string) => void>(() => {});
   const call = useCall(words => heard.current(words));
@@ -36,7 +41,7 @@ export default function AiChat() {
   const reply = (shown: Line[], text: string, listen = true) => { setLines([...shown, { text }]); if (call.active.current) call.say(text, listen); };
 
   const answer = async (words: string) => {
-    mic.cancel(); call.hush(); setText(''); setStop(null); setDown(''); setWanted(null);
+    mic.cancel(); call.hush(); setText(''); setStop(null); setDown(''); setWanted(null); setHits([]);
     const shown = [...lines, { me: true, text: words }]; setLines(shown);
     const halt = stopFor(words);
     if (halt) { // nichts geht an die KI
@@ -44,12 +49,17 @@ export default function AiChat() {
       setStop(halt.alarm ? { alarm: halt.kind === 'fraud' ? 'fraud' : 'emergency', links: [] } : { links: halt.buttons.filter(b => !b.to.startsWith('/customer/anfrage')) }); return;
     }
     const search = searchFor(words);
-    if (search) { // suchen und kaufen ist kein Transport: nichts geht an die KI
-      const item = search.item || (wanted ?? '');
-      setWanted(item);
-      reply(shown, market && !search.item && wanted !== null ? 'Alles klar. Mit dem Knopf unten kommst du direkt zur Suche.' : market
-        ? `${item ? `Du suchst „${item}“?` : 'Du suchst etwas?'} Dann schau zuerst im Marktplatz. Wenn du etwas gefunden hast, kannst du den Transport direkt dazu buchen.`
-        : `${item ? `Du suchst „${item}“?` : 'Du suchst etwas?'} Suchen geht hier noch nicht, der Marktplatz ist noch nicht offen. Ich helfe dir, sobald etwas transportiert werden soll.`, false);
+    if (search) { // suchen ist kein Transport: nichts geht an die KI, die App sucht selbst
+      // „Ich suche nur eins“ meint das, wonach schon gesucht wurde
+      const looked: Wanted = search.kind === 'thing' && !search.item && wanted?.kind === 'thing' ? wanted : search;
+      setWanted(looked);
+      if (looked.kind === 'helper') { reply(shown, services ? 'Helfer findest du über eine Anfrage: Du beschreibst kurz, wobei du Hilfe brauchst, und sie melden sich mit ihrem Preis.' : 'Helfer und Handwerker kann ich hier noch nicht vermitteln, der Bereich ist noch nicht offen.', false); return; }
+      if (looked.kind === 'thing' && !looked.item) { reply(shown, 'Wonach suchst du genau?', true); return; }
+      setBusy(true);
+      const found = await findIn(looked, { market, shops: shopsLive(), sites: sitesLive(), groups });
+      setBusy(false); setHits(found ?? []);
+      const what = looked.kind === 'group' ? 'Gruppen' : `„${looked.item}“`;
+      reply(shown, !found ? 'Die Suche klappt gerade nicht. Versuch es bitte gleich noch einmal.' : found.length ? `Das habe ich zu ${what} in BringMove gefunden.` : `Zu ${what} finde ich gerade nichts in BringMove.`, false);
       return;
     }
     const nextPlaces = readPlaces(words, places, asking, me?.homeAddress); setPlaces(nextPlaces); setBusy(true);
@@ -63,7 +73,7 @@ export default function AiChat() {
   const begin = useEffectEvent(() => {
     if (!me) return;
     keepWish(me.id, null); keepSpoken(me.id, null);
-    setLines([{ text: `Hallo ${me.firstName}! Ich bin der KI-Assistent von BringMove, ein Computer. Sag mir einfach, was transportiert werden soll.` }]);
+    setLines([{ text: `Hallo ${me.firstName}! Ich bin der KI-Assistent von BringMove, ein Computer. Sag mir einfach, was du suchst oder was transportiert werden soll.` }]);
     if (first) setTimeout(() => void answer(first), 0);
   });
   useEffect(() => { const t = setTimeout(() => begin(), 0); return () => clearTimeout(t); }, []);
@@ -76,9 +86,9 @@ export default function AiChat() {
     if (me.registration.done < me.registration.steps) { router.push('/customer/verify'); return; }
     call.end(); keepSpoken(me.id, dataOf(fields, places)); router.replace(`/customer/request?step=${self ? 1 : 4}&ki=1` as any);
   };
-  const restart = () => { mic.cancel(); call.end(); setFields({}); setPlaces(EMPTY); setAsking(null); setPriceWanted(false); setDone(false); setDown(''); setStop(null); setText(''); setWanted(null); setLines([{ text: 'Gern, von vorn. Was soll transportiert werden?' }]); };
+  const restart = () => { mic.cancel(); call.end(); setFields({}); setPlaces(EMPTY); setAsking(null); setPriceWanted(false); setDone(false); setDown(''); setStop(null); setText(''); setWanted(null); setHits([]); setLines([{ text: 'Gern, von vorn. Was soll transportiert werden?' }]); };
   const send = () => { const t = text.trim(); if (t && !busy) void answer(t); };
-  return <Screen gap={12} header={<ChatHead name="KI-Assistent" sub="Füllt die Anfrage mit dir aus" fallback="/customer" face={<Robot size={58} />} />}
+  return <Screen gap={12} header={<ChatHead name="KI-Assistent" sub="Sucht und plant mit dir" fallback="/customer" face={<Robot size={58} />} />}
     footer={done ? <Button label="Übersicht öffnen" arrow onPress={() => finish()} /> : call.phase !== 'off' ? <View style={{ gap: 10, alignItems: 'center' }}>
       <T w="bold" size={16} color={C.navy} accessibilityLiveRegion="polite">{busy || call.phase === 'think' ? 'Einen Moment …' : call.phase === 'speak' ? 'Ich spreche …' : call.phase === 'listen' ? 'Ich höre dir zu …' : 'Tippen und antworten'}</T>
       {!!call.said && <T raw size={15} color={C.muted} center>{call.said}</T>}
@@ -97,9 +107,15 @@ export default function AiChat() {
       </View></View>}>
     <View accessibilityLiveRegion="polite" style={{ gap: 8 }}>{lines.map((l, i) => <Bubble key={i} mine={l.me} tail={!lines[i + 1] || !!lines[i + 1].me !== !!l.me}><T raw size={17} color={l.me ? '#fff' : C.ink}>{l.text}</T></Bubble>)}
       {busy && <T size={14.5} color={C.muted} style={{ marginLeft: 8 }}>Einen Moment …</T>}</View>
-    {wanted !== null && !busy && <View style={{ gap: 8 }}>
-      {market && <Button small label={wanted ? `Im Marktplatz nach „${wanted}“ suchen` : 'Zum Marktplatz'} icon="search" onPress={() => router.push((wanted ? `${marketPath(me)}?q=${encodeURIComponent(wanted)}` : marketPath(me)) as any)} />}
-      <Button small kind="outline" label="Ich will etwas transportieren" onPress={() => void answer(wanted ? `Ich will etwas transportieren: ${wanted}` : 'Ich will etwas transportieren')} />
+    {!busy && hits.map(h => <Pressable key={h.key} onPress={() => { call.end(); router.push(h.to as any); }} accessibilityRole="button" accessibilityLabel={`${h.area}: ${h.title}`} style={({ pressed }) => ({ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 10, borderRadius: R.card, borderWidth: 1, borderColor: C.line, backgroundColor: C.card, opacity: pressed ? 0.8 : 1 })}>
+      <Thumb uri={h.image} size={56} radius={12} />
+      <View style={{ flex: 1, gap: 2 }}><T raw w="bold" size={16} color={C.navy} numberOfLines={1}>{h.title}</T><T size={13.5} color={C.muted} numberOfLines={1}>{h.sub}</T><T w="semibold" size={12.5} color={C.blue}>{h.area}</T></View>
+      <Icon name="right" size={18} color={C.muted} /></Pressable>)}
+    {wanted && !busy && <View style={{ gap: 8 }}>
+      {wanted.kind === 'helper' && services && <Button small label="Helfer anfragen" onPress={() => { call.end(); router.push('/helfer/neu' as any); }} />}
+      {wanted.kind === 'thing' && !!wanted.item && market && <Button small label={`Im Marktplatz nach „${wanted.item}“ suchen`} icon="search" onPress={() => { call.end(); router.push(`${marketPath(me)}?q=${encodeURIComponent(wanted.item)}` as any); }} />}
+      {wanted.kind === 'group' && groups && <Button small label="Alle Gruppen ansehen" onPress={() => { call.end(); router.push('/groups' as any); }} />}
+      <Button small kind="outline" label="Ich will etwas transportieren" onPress={() => void answer(wanted.item ? `Ich will etwas transportieren: ${wanted.item}` : 'Ich will etwas transportieren')} />
     </View>}
     {stop?.alarm && <AlarmNote kind={stop.alarm} />}
     {!!stop?.links.length && <View style={{ gap: 8 }}>{stop.links.map(b => <Button key={b.to} small kind="outline" label={b.label} onPress={() => router.push(b.to as any)} />)}</View>}

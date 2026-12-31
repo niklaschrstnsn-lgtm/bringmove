@@ -1,7 +1,7 @@
 /* Die KI führt das Gespräch (customer/ki.tsx, docs/KI_GESPRAECH.md). Die Antworten von Mistral sind nachgestellt, es geht nichts ins Internet. */
 import { test, expect, type Page } from '@playwright/test';
 import { du, haveOf, readPlaces, searchFor, stopFor } from '../../../app/src/lib/kigespraech';
-import { back, btn, email, open, register, verifyCustomer, watchErrors } from './helpers';
+import { back, btn, email, fill, itemBasics, logout, open, register, sell, skipBoost, verifyCustomer, watchErrors, withPhoto } from './helpers';
 
 const seen = (page: Page, t: string | RegExp) => page.getByText(t).filter({ visible: true }).last();
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
@@ -79,17 +79,26 @@ test('Beispiel 5, Ausfall und Selbst ausfüllen: Verbotenes geht nicht an die KI
   await btn(page, 'Selbst weiter ausfüllen').click(); await expect(page.getByLabel('Bezeichnung', { exact: true }).filter({ visible: true }).last()).toHaveValue('Regal');
 });
 
-test('Suchen ist kein Transport: Die App bietet den Marktplatz an, nichts geht an die KI', async ({ page }) => {
-  expect(searchFor('Suche ein sofa')).toEqual({ item: 'Sofa' }); expect(searchFor('Ich suche nur eins')).toEqual({ item: '' }); expect(searchFor('Ich möchte ein gebrauchtes Fahrrad kaufen')).toEqual({ item: 'Fahrrad' });
-  expect(searchFor('Suche jemanden, der mein Sofa abholt')).toBeNull(); expect(searchFor('Ein Sofa nach Mainz')).toBeNull(); expect(searchFor('Ich suche einen Fahrer')).toBeNull();
+test('Suchen in BringMove: echte Treffer im Chat, ehrlich wenn nichts da ist, nichts geht an die KI', async ({ page }) => {
+  expect(searchFor('Suche ein sofa')).toEqual({ kind: 'thing', item: 'Sofa' }); expect(searchFor('Ich suche nur eins')).toEqual({ kind: 'thing', item: '' }); expect(searchFor('Ich möchte ein gebrauchtes Fahrrad kaufen')).toEqual({ kind: 'thing', item: 'Fahrrad' });
+  expect(searchFor('Gibt es hier einen Blumenladen?')).toEqual({ kind: 'thing', item: 'Blumenladen' }); expect(searchFor('Ich suche jemanden zum Aufbauen')).toEqual({ kind: 'helper', item: '' }); expect(searchFor('Suche eine Gruppe in Darmstadt')).toEqual({ kind: 'group', item: '' });
+  expect(searchFor('Suche jemanden, der mein Sofa abholt')).toBeNull(); expect(searchFor('Ein Sofa nach Mainz')).toBeNull(); expect(searchFor('Ich suche einen Fahrer')).toBeNull(); expect(searchFor('Ich brauche einen Transport')).toBeNull();
   await page.addInitScript(() => localStorage.setItem('bringmove.preview.market', '1'));
   const sent = await mistral(page, []);
-  await start(page, 'Suse', 'Suche ein Sofa');
-  await expect(seen(page, /Du suchst „Sofa“\? Dann schau zuerst im Marktplatz/)).toBeVisible();
-  await write(page, 'Ich suche nur eins'); await expect(seen(page, /Mit dem Knopf unten kommst du direkt zur Suche/)).toBeVisible();
+  await open(page); const verkauf = email('kiverkauf');
+  await register(page, 'customer', { first: 'Vera', last: 'Beispiel', email: verkauf }); await verifyCustomer(page); await sell(page);
+  await withPhoto(page, () => btn(page, 'Fotos hinzufügen').click()); await expect(seen(page, 'Titelbild')).toBeVisible();
+  await fill(page, 'Titel', 'Sofa grau'); await page.getByRole('button', { name: /Kategorie/ }).filter({ visible: true }).first().click(); await seen(page, 'Möbel & Wohnen').click(); await itemBasics(page);
+  await fill(page, 'Preis', '80'); await fill(page, 'PLZ', '64285'); await btn(page, 'Veröffentlichen').click(); await skipBoost(page); await back(page); await logout(page);
+  await register(page, 'customer', { first: 'Suse', last: 'Beispiel', email: email('kisuche') }); await verifyCustomer(page, '0151 44440009');
+  await btn(page, 'KI-Assistent einschalten').click(); await btn(page, 'KI-Hilfe einschalten').click(); await expect(seen(page, 'Die KI-Hilfe ist an')).toBeVisible(); await back(page);
+  await wish(page).fill('Suche ein Sofa'); await btn(page, 'KI-Assistent fragen').click();
+  await expect(seen(page, 'Das habe ich zu „Sofa“ in BringMove gefunden.')).toBeVisible();
+  await expect(btn(page, 'Marktplatz: Sofa grau')).toBeVisible();
+  await write(page, 'Ich suche nur eins'); await expect(btn(page, 'Marktplatz: Sofa grau')).toBeVisible();
   await shot(page, 'suche');
-  await btn(page, 'Im Marktplatz nach „Sofa“ suchen').click();
-  await expect(page.getByLabel('Marktplatz durchsuchen').filter({ visible: true }).last()).toHaveValue('Sofa');
+  await write(page, 'Suche ein Klavier'); await expect(seen(page, 'Zu „Klavier“ finde ich gerade nichts in BringMove.')).toBeVisible();
+  await write(page, 'Suche ein Sofa'); await btn(page, 'Marktplatz: Sofa grau').click(); await expect(seen(page, 'Sofa grau')).toBeVisible();
   expect(sent).toHaveLength(0);
 });
 
