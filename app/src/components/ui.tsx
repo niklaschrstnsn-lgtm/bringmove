@@ -5,7 +5,7 @@ import { ActivityIndicator, Animated, Image, Modal, Pressable, ScrollView, Style
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, G, Path, Polyline, Rect } from 'react-native-svg';
 import { router, usePathname } from 'expo-router';
-import { C, F, R, easy, onTheme, shadow, paint, pen, line, ground, isGlass } from '@/lib/theme';
+import { C, F, R, easy, onTheme, shadow, paint, pen, line, ground } from '@/lib/theme';
 import { useLook } from '@/lib/look';
 import { sie } from '@/lib/sie';
 import { Glyph, Icon, IconFill, type IconName } from './Icon';
@@ -48,16 +48,16 @@ export function useErrorSpot(on: boolean, above: number) {
   }, [on, above, spots]);
   return view;
 }
-/** Glas: Die untere Leiste schwebt über der Seite (TabBar). Seiten mit Leiste lassen dafür unten Platz. */
+/** Die untere Leiste schwebt rund über der Seite (TabBar), in jedem Design außer „Einfach & groß“. Seiten mit Leiste lassen dafür unten Platz. */
 export const BarOver = createContext(false);
-export const GLASS_BAR = 64;
+export const BAR_H = 64;
 export const barBottom = (inset: number) => Math.max(inset, 8) + 4;
 export function Screen({ header, children, footer, scroll = true, padded = true, onRefresh, refreshing = false, gap = 14, bg, bleed = false, errorTick = 0, wide = false }: {
   /** Am Computer die ganze Breite nutzen (nur Bereich für Geschäfte, lib/desk.ts) */ wide?: boolean;
   /** Bei jeder Erhöhung springt die Seite zum ersten Feld mit Fehlermeldung */ errorTick?: number;
   header?: ReactNode; children: ReactNode; footer?: ReactNode; scroll?: boolean; padded?: boolean; onRefresh?: () => void; refreshing?: boolean; gap?: number; bg?: string; /** Kopfbild bis ganz oben (Statusleiste), Seite kümmert sich selbst um den Abstand */ bleed?: boolean;
 }) {
-  const insets = useSafeAreaInsets(), desk = useDesk(), room = useContext(BarOver) && isGlass() ? GLASS_BAR + barBottom(insets.bottom) + 8 : 0, max = wide && desk ? DESK_W : MAX_W;
+  const insets = useSafeAreaInsets(), desk = useDesk(), room = useContext(BarOver) && !easy.on ? BAR_H + barBottom(insets.bottom) + 8 : 0, max = wide && desk ? DESK_W : MAX_W;
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null), top = useRef<ViewRef>(null), spots = useRef<Set<ErrorSpot>>(new Set());
   useEffect(() => {
     if (!errorTick) return;

@@ -45,3 +45,11 @@ test('Glas: Die untere Leiste schwebt durchsichtig über der Seite, nichts bleib
   await page.getByRole('tab', { name: 'Start' }).filter({ visible: true }).click(); await page.waitForTimeout(500);
   if (process.env.DESIGN_SHOTS) await page.screenshot({ path: `${process.env.DESIGN_SHOTS}/glas-start.png` });
 });
+
+test('Blau: Die untere Leiste ist ebenso rund und schwebt, der letzte Eintrag bleibt darüber', async ({ page }) => {
+  await open(page, { contact: false }); await register(page, 'customer', { first: 'Bea', last: 'Blau', email: email('rund') }); await account(page); await back(page);
+  const frame = page.getByRole('tablist', { name: 'Hauptnavigation' }).filter({ visible: true }).last().locator('xpath=..');
+  expect(await frame.evaluate(e => { const s = getComputedStyle(e); return [s.position, s.borderTopLeftRadius, s.backgroundColor]; })).toEqual(['absolute', '30px', 'rgb(255, 255, 255)']);
+  await page.setViewportSize({ width: 390, height: 600 }); const last = btn(page, 'Hilfe & Support'); await last.scrollIntoViewIfNeeded(); await page.mouse.move(200, 400); await page.mouse.wheel(0, 9000); await page.waitForTimeout(400);
+  const a = (await last.boundingBox())!, b = (await frame.boundingBox())!; expect(a.y + a.height).toBeLessThanOrEqual(b.y);
+});

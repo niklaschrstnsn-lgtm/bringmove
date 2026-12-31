@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bell, Loading, Screen, T } from '@/components/ui';
+import { MeButton } from '@/components/MeButton';
 import { Glyph, Icon, type ArtName } from '@/components/Icon';
 import { Logo } from '@/components/Start';
 import { Fade } from '@/components/Fade';
@@ -23,7 +24,7 @@ const TILES: { icon: ArtName; label: string; to: string }[] = [
 function Community() {
   const insets = useSafeAreaInsets(), { width } = useWindowDimensions(), place = usePlace(), list = useQuery({ queryKey: ['groups'], queryFn: () => get<{ groups: Group[] }>('/groups') });
   return <Screen bleed padded={false} gap={0} onRefresh={() => list.refetch()} refreshing={list.isRefetching}>
-    <View style={{ paddingTop: insets.top + 8, paddingBottom: 8, paddingLeft: 20, paddingRight: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: paint('#F5F7FD') }}><Logo height={34} /><Bell /></View>
+    <View style={{ paddingTop: insets.top + 8, paddingBottom: 8, paddingLeft: 20, paddingRight: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: paint('#F5F7FD') }}><Logo height={34} /><View style={{ flexDirection: 'row', alignItems: 'center' }}><Bell /><MeButton /></View></View>
     <View style={{ height: Math.min(252, Math.max(216, width * 0.55)), justifyContent: 'flex-end', overflow: 'hidden' }}>
       <Image source={PHOTO} resizeMode="cover" style={{ position: 'absolute', width: '100%', height: '100%' }} accessibilityLabel="Stadt mit Turm und Park" />
       <Fade to="right" stops={[[0, '8,16,38', 0.62], [0.5, '8,16,38', 0.28], [1, '8,16,38', 0]]} /><Fade to="bottom" stops={[[0, '8,16,38', 0], [0.4, '8,16,38', 0.12], [1, '8,16,38', 0.72]]} />
