@@ -1,6 +1,6 @@
 /* Foto im KI-Chat (customer/ki.tsx): erst Zustimmung, dann aufnehmen oder auswählen. Das Foto wird verkleinert (dabei fallen Standort und
  * Aufnahmedaten weg), geht direkt an den Server und wird nirgends gespeichert. Die KI nennt nur Gegenstand und Größe. */
-import { useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { Platform, Pressable } from 'react-native';
 import { Icon } from '@/components/Icon';
 import { PhotoConsentSheet } from '@/components/PhotoAi';
@@ -12,9 +12,11 @@ import { C } from '@/lib/theme';
 
 export type ItemIdea = { title: string | null; size: string | null };
 
-export function ChatPhoto({ disabled, onPhoto, onIdea }: { disabled: boolean; onPhoto: (uri: string) => void; onIdea: (idea: ItemIdea | null, message: string | null) => void }) {
+export function ChatPhoto({ openNow, disabled, onPhoto, onIdea }: { /** von der Kamera der Startseite: gleich fragen */ openNow?: boolean; disabled: boolean; onPhoto: (uri: string) => void; onIdea: (idea: ItemIdea | null, message: string | null) => void }) {
   const { me, showToast } = useSession();
   const [ask, setAsk] = useState<{ version: string; text: string[] } | null>(null), [choose, setChoose] = useState(false), [busy, setBusy] = useState(false);
+  const auto = useEffectEvent(() => { if (openNow && me?.ai?.photo) void start(); });
+  useEffect(() => { const t = setTimeout(() => auto(), 0); return () => clearTimeout(t); }, []);
   if (!me?.ai?.photo || Platform.OS !== 'web') return null;
   const fail = (e: unknown) => showToast({ title: e instanceof ApiError ? e.message : 'Das Foto konnte nicht geöffnet werden.' });
 

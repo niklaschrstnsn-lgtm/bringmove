@@ -4,12 +4,13 @@
  * Fällt die KI aus, geht es mit dem Formular weiter, mit allem, was schon gesagt wurde. */
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Platform, Pressable, TextInput, View } from 'react-native';
-import { Redirect, router } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { AlarmNote } from '@/components/AiFill';
 import { ChatPhoto, type ItemIdea } from '@/components/ChatPhoto';
+import { HitList } from '@/components/HitList';
 import { Robot } from '@/components/Easy';
 import { MicButton } from '@/components/MicButton';
-import { Button, Icon, LinkBtn, Photo, Screen, T, Thumb } from '@/components/ui';
+import { Button, Icon, LinkBtn, Photo, Screen, T } from '@/components/ui';
 import { askChat, keepWish, wishOf, type ChatFields } from '@/lib/ai';
 import { canCall, useCall } from '@/lib/call';
 import { keepSpoken } from '@/lib/gespraech';
@@ -23,7 +24,7 @@ import { useServicesLive } from '@/lib/services';
 import { shopsLive } from '@/lib/shops';
 import { marketPath, useSession } from '@/lib/session';
 import { useDictation } from '@/lib/speech';
-import { C, F, R } from '@/lib/theme';
+import { C, F } from '@/lib/theme';
 
 type Line = { me?: boolean; text: string; photo?: string };
 const SIZE_WORD: Record<string, string> = { XS: 'sehr klein, passt in einen Rucksack', S: 'klein, wie ein Karton', M: 'mittel, wie ein Stuhl', L: 'groß, wie ein Sofa oder Schrank' };
@@ -31,7 +32,7 @@ type Stop = { alarm?: 'emergency' | 'fraud'; links: { label: string; to: string 
 const EMPTY: Places = { pickup: {}, drop: {} };
 
 export default function AiChat() {
-  const { me } = useSession(), [first] = useState(() => wishOf(me?.id)), mic = useDictation(), end = useRef<any>(null);
+  const { me } = useSession(), { foto } = useLocalSearchParams<{ foto?: string }>(), [first] = useState(() => wishOf(me?.id)), mic = useDictation(), end = useRef<any>(null);
   const [lines, setLines] = useState<Line[]>([]), [fields, setFields] = useState<ChatFields>({}), [places, setPlaces] = useState<Places>(EMPTY), [asking, setAsking] = useState<string | null>(null);
   const [priceWanted, setPriceWanted] = useState(false), [done, setDone] = useState(false), [down, setDown] = useState(''), [text, setText] = useState(''), [busy, setBusy] = useState(false), [stop, setStop] = useState<Stop | null>(null);
   const on = !!me?.ai?.available && me.ai.on, market = useMarketLive(), groups = useGroupsLive(), services = useServicesLive();
@@ -114,7 +115,7 @@ export default function AiChat() {
       {canCall() && !stop?.alarm && <Button small kind="outline" icon="phone" label="Mit der KI sprechen" disabled={busy || !lines.length} onPress={() => { mic.cancel(); call.start([...lines].reverse().find(l => !l.me)?.text ?? 'Was soll transportiert werden?'); }} />}
       {!!mic.problem && <T size={14} color={C.red} accessibilityLiveRegion="polite">{mic.problem}</T>}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <ChatPhoto disabled={busy} onPhoto={photo} onIdea={seen} />
+        <ChatPhoto openNow={!!foto} disabled={busy} onPhoto={photo} onIdea={seen} />
         <TextInput value={text} onChangeText={t => { if (mic.listening) mic.cancel(); setText(t); }} onSubmitEditing={send} returnKeyType="send" maxLength={600} accessibilityLabel="Deine Nachricht" placeholder={mic.listening ? 'Ich höre zu …' : 'Schreib oder sprich …'} placeholderTextColor={C.muted}
           style={[{ flex: 1, minWidth: 0, minHeight: 48, borderRadius: 24, borderWidth: 1, borderColor: mic.listening ? C.red : C.line, backgroundColor: C.card, paddingHorizontal: 18, fontFamily: F.regular, fontSize: 16, color: C.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
         <MicButton mic={mic} before={text} onText={setText} />
@@ -122,10 +123,7 @@ export default function AiChat() {
       </View></View>}>
     <View accessibilityLiveRegion="polite" style={{ gap: 8 }}>{lines.map((l, i) => <Bubble key={i} mine={l.me} tail={!lines[i + 1] || !!lines[i + 1].me !== !!l.me}>{l.photo ? <Photo source={{ uri: l.photo }} accessibilityLabel="Dein Foto" style={{ width: 180, height: 135, borderRadius: 12 }} /> : <T raw size={17} color={l.me ? '#fff' : C.ink}>{l.text}</T>}</Bubble>)}
       {busy && <T size={14.5} color={C.muted} style={{ marginLeft: 8 }}>Einen Moment …</T>}</View>
-    {!busy && hits.map(h => <Pressable key={h.key} onPress={() => { call.end(); router.push(h.to as any); }} accessibilityRole="button" accessibilityLabel={`${h.area}: ${h.title}`} style={({ pressed }) => ({ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 10, borderRadius: R.card, borderWidth: 1, borderColor: C.line, backgroundColor: C.card, opacity: pressed ? 0.8 : 1 })}>
-      <Thumb uri={h.image} size={56} radius={12} />
-      <View style={{ flex: 1, gap: 2 }}><T raw w="bold" size={16} color={C.navy} numberOfLines={1}>{h.title}</T><T size={13.5} color={C.muted} numberOfLines={1}>{h.sub}</T><T w="semibold" size={12.5} color={C.blue}>{h.area}</T></View>
-      <Icon name="right" size={18} color={C.muted} /></Pressable>)}
+    {!busy && <HitList hits={hits} onOpen={to => { call.end(); router.push(to as any); }} />}
     {wanted && !busy && <View style={{ gap: 8 }}>
       {wanted.kind === 'helper' && services && <Button small label="Helfer anfragen" onPress={() => { call.end(); router.push('/helfer/neu' as any); }} />}
       {wanted.kind === 'thing' && !!wanted.item && market && <Button small label={`Im Marktplatz nach „${wanted.item}“ suchen`} icon="search" onPress={() => { call.end(); router.push(`${marketPath(me)}?q=${encodeURIComponent(wanted.item)}` as any); }} />}

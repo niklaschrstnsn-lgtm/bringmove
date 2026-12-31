@@ -8,9 +8,10 @@ test('Kunde: Suchfeld der Startseite öffnet die Anfrage mit dem Gegenstand', as
   await register(page, 'customer', { first: 'Stella', last: 'Start', email: email('start-kunde') });
   await verifyCustomer(page, '0151 44443334');
   await expect(page.getByText('Hallo Stella!').filter({ visible: true })).toBeVisible();
-  await expect(page.getByText('Was soll transportiert werden?').filter({ visible: true })).toBeVisible();
-  await page.getByLabel('Was soll transportiert werden?').filter({ visible: true }).fill('Fahrrad blau');
-  await btn(page, 'Anfrage starten').click();
+  await expect(page.getByText('Wie können wir dir helfen?').filter({ visible: true })).toBeVisible();
+  await page.getByLabel('Was brauchst du?').filter({ visible: true }).fill('Fahrrad blau');
+  await btn(page, 'Los').click();
+  await btn(page, 'Transport für „Fahrrad blau“ anfragen').click();
   await expect(page.getByLabel('Bezeichnung', { exact: false }).filter({ visible: true }).first()).toHaveValue('Fahrrad blau');
   await expect(page.getByText('Fahrrad & Sport').filter({ visible: true }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Zurück', exact: true }).filter({ visible: true }).last().click();
@@ -30,8 +31,9 @@ test('Kunde: Suchfeld – unbekannter Gegenstand, Text geht in die Anfrage', asy
   await open(page);
   await register(page, 'customer', { first: 'Rosa', last: 'Start', email: email('start-rosen') });
   await verifyCustomer(page, '0151 44443335');
-  await page.getByLabel('Was soll transportiert werden?').filter({ visible: true }).fill('20 Rosen');
-  await btn(page, 'Anfrage starten').click();
+  await page.getByLabel('Was brauchst du?').filter({ visible: true }).fill('20 Rosen');
+  await btn(page, 'Los').click();
+  await btn(page, 'Transport für „20 Rosen“ anfragen').click();
   await expect(page.getByLabel('Bezeichnung', { exact: false }).filter({ visible: true }).first()).toHaveValue('20 Rosen');
   // Nichts Falsches vorausgewählt: Kategorie und Größe sind Pflicht
   await expect(page.getByText('Bitte wählen', { exact: true }).filter({ visible: true })).toHaveCount(1);
@@ -44,6 +46,26 @@ test('Kunde: Suchfeld – unbekannter Gegenstand, Text geht in die Anfrage', asy
   await page.getByRole('button', { name: /^(Klein|S\b)/ }).filter({ visible: true }).first().click();
   await btn(page, 'Weiter').click();
   await expect(page.getByText('Abholung', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('Kunde: die eine Leiste – Transport, Notfall, Handwerker, Beispiele', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page);
+  await register(page, 'customer', { first: 'Leni', last: 'Leiste', email: email('start-leiste') });
+  await verifyCustomer(page, '0151 44443337');
+  const bar = page.getByLabel('Was brauchst du?').filter({ visible: true });
+  const ask = async (t: string) => { await bar.fill(t); await btn(page, 'Los').click(); };
+  await ask('Mein Vater ist gestürzt'); // Notfall: feste Antwort statt Anfrage
+  await expect(page.getByText(/112/).filter({ visible: true }).first()).toBeVisible();
+  await ask('Suche'); await expect(page.getByText('Wonach suchst du genau?').filter({ visible: true })).toBeVisible();
+  await ask('Sofa'); // Wort allein: Treffer und der Weg zur Anfrage
+  await expect(page.getByText(/Zu „Sofa“ finden wir gerade nichts/).filter({ visible: true })).toBeVisible();
+  await expect(btn(page, 'Transport für „Sofa“ anfragen')).toBeVisible();
+  await bar.fill('');
+  await btn(page, 'Beispiele für deine Suche').click();
+  await btn(page, 'Umzug nächste Woche').click(); // klar ein Transport: direkt die Anfrage
+  await expect(page.getByLabel('Bezeichnung', { exact: false }).filter({ visible: true }).first()).toHaveValue('Umzug nächste Woche');
   expect(errors).toEqual([]);
 });
 
