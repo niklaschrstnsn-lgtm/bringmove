@@ -6,7 +6,7 @@
  *  - Nichts in Buchung, Zahlung oder Storno darf dieses Modul benutzen. */
 import type { FastifyInstance } from 'fastify';
 import { readFileSync } from 'node:fs';
-import { AI_MODEL, ASKING, MAX_ANSWER_TOKENS, MAX_CHAT_TOKENS, PHOTO_ANSWER_TOKENS, PHOTO_TOKENS, chat, costMicros, describe, recognize, suggest, type ChatFields, type ChatLine } from './assistant.ts';
+import { AI_MODEL, ASKING, MAX_ANSWER_TOKENS, MAX_CHAT_TOKENS, PHOTO_ANSWER_TOKENS, PHOTO_TOKENS, chat, costMicros, describe, recognize, maskPrivate, suggest, type ChatFields, type ChatLine } from './assistant.ts';
 import { filePath, isPrivateFile } from './files.ts';
 import { MARKET_CATEGORIES } from './market.ts';
 import { stripMetadata } from './images.ts';

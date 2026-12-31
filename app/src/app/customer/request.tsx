@@ -166,7 +166,7 @@ function Wizard({ ki, edit, step0, saved, from, listing, item, purchase, ad, tit
       dropStreet: '', dropZip: '', notes: '', day: firstDay, slot: '' };
     const told = ki ? spokenFor(me?.id) : null;
     if (told) { const x = reqFromTalk(told), atHome = !!home && x.pickupStreet === home.street.trim() && x.pickupZip === home.zip;
-      return { ...base, ...x, category: x.assembly && x.assembly !== 'none' ? 'Möbel' : textGuess(told.title ?? '')?.category ?? 'Sonstiges', notes: told.note ? `Maße laut Kunde: ${told.note}` : '', ...(atHome ? { sellerName: me?.lastName ?? '' } : {}) }; }
+      return { ...base, ...x, category: x.assembly && x.assembly !== 'none' ? 'Möbel' : textGuess(told.title ?? '')?.category ?? 'Sonstiges', notes: [told.note && `Maße laut Kunde: ${told.note}`, told.time && `Wunschzeit: ${told.time} Uhr`].filter(Boolean).join('. '), ...(atHome ? { sellerName: me?.lastName ?? '' } : {}) }; }
     if (saved) return { ...base, ...(saved.data as Req), ...(oldTime ? { day: firstDay, slot: '', express: undefined } : {}) };
     if (from) { const same: Req = { ...base, ...reqFromOrder(from) };
       if (!edit) return same;

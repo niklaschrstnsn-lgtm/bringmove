@@ -8,7 +8,7 @@ import { thingOf, wayFor, type Way } from './wegweiser';
 import type { AiSuggestion } from './ai';
 
 type Spot = { street?: string; zip?: string; /** vom Kunden bestätigt */ ok?: boolean; floor?: number; lift?: boolean };
-export type Data = { title?: string; titleOk?: boolean; itemOk?: string; size?: string; assembly?: string; pickup: Spot; /** '' = unbekannt */ person?: string; /** '' = keine Nummer */ phone?: string; phoneOk?: boolean; drop: Spot; helpers?: number; /** JJJJ-MM-TT */ day?: string; slot?: string; /** Maße als Hinweis für den Kurier (kichat.ts) */ note?: string };
+export type Data = { title?: string; titleOk?: boolean; itemOk?: string; size?: string; assembly?: string; pickup: Spot; /** '' = unbekannt */ person?: string; /** '' = keine Nummer */ phone?: string; phoneOk?: boolean; drop: Spot; helpers?: number; /** JJJJ-MM-TT */ day?: string; slot?: string; /** Maße als Hinweis für den Kurier (kichat.ts) */ note?: string; /** genaue Wunschzeit HH:MM */ time?: string };
 export type Step = 'was' | 'wasOk' | 'erlaubt' | 'groesse' | 'montage' | 'abholort' | 'abholortOk' | 'abholstock' | 'abhollift' | 'person' | 'nummer' | 'nummerOk' | 'ziel' | 'zielOk' | 'zielstock' | 'ziellift' | 'tragen' | 'tag' | 'uhr' | 'pruefen' | 'falsch' | 'fertig';
 export type Talk = { d: Data; past: Data[]; misses: number; /** nach „Nein“ bei der Zusammenfassung */ wrong?: boolean; done?: boolean };
 /** Was die Seite dazugibt: Adresse des Kunden, mögliche Tage und Zeiten, nachgeschlagene Postleitzahlen */
