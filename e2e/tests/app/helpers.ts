@@ -327,3 +327,8 @@ export async function swipe(page: Page, teil = 1) {
   const el = page.getByTestId('wischen').filter({ visible: true }).last(); await el.scrollIntoViewIfNeeded(); const b = (await el.boundingBox())!, y = b.y + b.height / 2, x = b.x + 28;
   await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + (b.width - 56) * teil, y, { steps: 12 }); if (process.env.KNOPF_SHOTS && teil < 1) await page.screenshot({ path: `${process.env.KNOPF_SHOTS}/wischen.png` }); await page.mouse.up();
 }
+/** Inserat zum vollen Preis nehmen: „Angebot abgeben“ → „Für … nehmen“ */
+export async function takeFull(page: Page) {
+  await btn(page, 'Angebot abgeben').click();
+  await btn(page, /^Für .* nehmen$/).click();
+}

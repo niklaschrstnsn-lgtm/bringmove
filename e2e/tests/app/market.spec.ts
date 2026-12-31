@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { type Page } from '@playwright/test';
-import { open, back, register, verifyCustomer, login, logout, email, watchErrors, btn, fill, tap, withPhoto, itemBasics, pickSlot, sell, skipBoost, PASSWORD, marketPreview } from './helpers';
+import { open, back, register, verifyCustomer, login, logout, email, watchErrors, btn, fill, tap, withPhoto, itemBasics, pickSlot, sell, skipBoost, PASSWORD, marketPreview, takeFull } from './helpers';
 
 // Marktplatz ist vorerst aus – für diese Klicktests in der Demo eingeschaltet
 test.beforeEach(async ({ page }) => { await marketPreview(page); });
@@ -62,10 +62,10 @@ test('Marktplatz: verkaufen, suchen, merken, Preis vorschlagen, kaufen (privat),
   await press(page, /Eichenkommode/);
   await btn(page, 'Merken').click();
   await expect(btn(page, 'Von der Merkliste entfernen')).toBeVisible();
-  await btn(page, 'Preis vorschlagen').click();
-  await fill(page, 'Dein Vorschlag', '70');
-  await btn(page, 'Vorschlag senden').click();
-  await expect(page.getByText('Preisvorschlag gesendet').filter({ visible: true }).first()).toBeVisible();
+  await btn(page, 'Angebot abgeben').click();
+  await fill(page, 'Dein Angebot', '70');
+  await btn(page, 'Angebot senden').click();
+  await expect(page.getByText('Angebot gesendet').filter({ visible: true }).first()).toBeVisible();
   await back(page);
   await logout(page);
 
@@ -87,7 +87,7 @@ test('Marktplatz: verkaufen, suchen, merken, Preis vorschlagen, kaufen (privat),
   await btn(page, 'Mein Marktplatz').click();
   await btn(page, 'Gemerkt').click();
   await press(page, /Eichenkommode/);
-  await btn(page, 'Kaufen für 70,00 €').click();
+  await btn(page, 'Für 70,00 € nehmen').click();
   await page.getByRole('radio', { name: /Privat beim Verkäufer bezahlen/ }).filter({ visible: true }).click();
   await expect(btn(page, 'Kaufanfrage senden · 70,00 €')).toBeDisabled();
   await page.getByRole('checkbox', { name: /Ich zahle privat/ }).filter({ visible: true }).click();
@@ -158,7 +158,7 @@ test('Marktplatz: Transport aus dem Kauf – Verkäufer gibt Abholadresse frei, 
   await verifyCustomer(page, '0151 66667777');
   await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
   await press(page, /Bücherregal/);
-  await btn(page, /^Kaufen/).click();
+  await takeFull(page);
   await page.getByRole('radio', { name: /Lieferung mit BringMove/ }).filter({ visible: true }).click();
   await page.getByRole('radio', { name: /Privat beim Verkäufer bezahlen/ }).filter({ visible: true }).click();
   await page.getByRole('checkbox', { name: /Ich zahle privat/ }).filter({ visible: true }).click();
@@ -262,7 +262,7 @@ test('Marktplatz: Zahlung über BringMove (Testmodus) – bezahlen, übergeben, 
   await verifyCustomer(page, '0151 34343434');
   await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
   await press(page, /Schallplattenregal/);
-  await btn(page, /^Kaufen/).click();
+  await takeFull(page);
   await expect(page.getByRole('radio', { name: /Über BringMove bezahlen \(\+ 2,00 € Servicegebühr\)/ }).filter({ visible: true })).toBeVisible();
   await btn(page, 'Kaufanfrage senden · 42,00 €').click();
   await expect(page.getByText('Über BringMove · Testzahlung').filter({ visible: true })).toBeVisible();

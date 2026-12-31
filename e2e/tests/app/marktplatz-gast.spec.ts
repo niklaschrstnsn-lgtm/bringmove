@@ -32,8 +32,7 @@ test('Gast: stöbern und suchen frei, Handeln nur mit Konto, danach zurück zum 
   await card(page).click(); await expect(text(page, 'Vera V.')).toBeVisible(); await shot(page, '3-inserat');
   await expect(page.getByText(seller)).toHaveCount(0); await expect(page.getByText(/3333 ?6666/)).toHaveCount(0);
   await btn(page, 'Merken').click(); await asks(page, /merken wir uns dieses Inserat/);
-  await btn(page, /^Kaufen für/).click(); await asks(page, /Zum Kaufen/);
-  if (await page.getByRole('button', { name: 'Preis vorschlagen' }).filter({ visible: true }).count()) { await btn(page, 'Preis vorschlagen').click(); await asks(page, /Preisvorschlag/); }
+  await btn(page, 'Angebot abgeben').click(); await asks(page, /Für ein Angebot/);
   // Melden bleibt ohne Konto möglich (beim Inserat und bei der Person)
   await btn(page, 'Inserat melden').click(); await expect(btn(page, 'Meldung senden')).toBeVisible(); await btn(page, 'Abbrechen').click();
   await text(page, 'Vera V.').click(); await btn(page, 'Verkäufer melden').click(); await page.getByRole('radio').filter({ visible: true }).first().click(); await btn(page, 'Meldung senden').click();

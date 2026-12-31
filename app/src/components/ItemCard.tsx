@@ -57,7 +57,7 @@ function Heart({ i }: { i: MarketCard }) {
     const next = !on; setOn(next);
     if (!await run(() => next ? put(`/market/favorites/${i.id}`) : del(`/market/favorites/${i.id}`), { title: next ? 'Gemerkt' : 'Von der Merkliste entfernt' })) setOn(!next);
   };
-  return <Pressable onPress={() => void tap()} disabled={busy} accessibilityRole="button" accessibilityLabel={on ? 'Artikel nicht mehr merken' : 'Diesen Artikel merken'} style={{ position: 'absolute', right: 2, top: 0, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+  return <Pressable onPress={() => void tap()} disabled={busy} accessibilityRole="button" accessibilityLabel={on ? 'Von der Merkliste' : 'Auf die Merkliste'} style={{ position: 'absolute', right: 2, top: 0, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
     <Icon name="heart" size={21} color={on ? C.red : C.muted} /></Pressable>;
 }
 

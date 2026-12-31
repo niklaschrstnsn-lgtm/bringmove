@@ -1,7 +1,7 @@
 /* Marktplatz so, wie er live eingeschaltet ist: zusammen mit der Community und mit direktem Bezahlen (switches.ts, useMarketLive).
  * MARKT_SHOTS=<Ordner> speichert Bilder. */
 import { test, expect, type Page } from '@playwright/test';
-import { open, marketPreview, register, verifyCustomer, logout, email, watchErrors, btn, fill, back, withPhoto, itemBasics } from './helpers';
+import { open, marketPreview, register, verifyCustomer, logout, email, watchErrors, btn, fill, back, withPhoto, itemBasics, takeFull } from './helpers';
 
 const text = (page: Page, t: string | RegExp) => page.getByText(t).filter({ visible: true }).first();
 const shot = async (page: Page, name: string) => { if (process.env.MARKT_SHOTS) { await page.waitForTimeout(700); await page.screenshot({ path: `${process.env.MARKT_SHOTS}/${name}.png` }); } };
@@ -29,7 +29,7 @@ test('Marktplatz und Community zusammen: beides in der Leiste, einstellen über 
   await btn(page, 'Menü öffnen').click(); await btn(page, 'Marktplatz').click();
   await expect(text(page, 'Bücherregal aus Buche')).toBeVisible(); await expect(tab(page, 'Community')).toBeVisible(); await shot(page, '5-marktplatz');
   await page.getByRole('button', { name: /^Bücherregal aus Buche, 45/ }).filter({ visible: true }).last().click(); // Karte im Marktplatz, nicht die gleiche auf der Startseite darunter
-  await btn(page, 'Kaufen').click(); await expect(text(page, /Zahlung privat/)).toBeVisible(); await expect(page.getByText(/Servicegebühr/).filter({ visible: true })).toHaveCount(0); await shot(page, '6-kaufen');
+  await takeFull(page); await expect(text(page, /Zahlung privat/)).toBeVisible(); await expect(page.getByText(/Servicegebühr/).filter({ visible: true })).toHaveCount(0); await shot(page, '6-kaufen');
   expect(errors).toEqual([]);
 });
 

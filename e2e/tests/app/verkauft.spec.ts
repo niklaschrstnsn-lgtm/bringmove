@@ -17,8 +17,9 @@ test('Verkauft: Artikel wandert von „Inserate“ zu „Verkäufe“', async ({
   await back(page); await page.getByRole('tab', { name: 'Marktplatz' }).filter({ visible: true }).click(); const card = page.getByRole('button', { name: /^Stehlampe Messing, 25,00/ }).filter({ visible: true }).last();
   await expect(card).toBeVisible(); expect((await card.boundingBox())!.width).toBeGreaterThan(page.viewportSize()!.width * 0.8);
   if (process.env.ABHOL_BILDER) await page.screenshot({ path: `${process.env.ABHOL_BILDER}/liste.png` });
-  await expect(page.getByRole('button', { name: 'Diesen Artikel merken' }).filter({ visible: true })).toHaveCount(0); // eigenes Inserat
+  await expect(page.getByRole('button', { name: 'Auf die Merkliste' }).filter({ visible: true })).toHaveCount(0); // eigenes Inserat
   await card.click(); await expect(btn(page, 'Inserat teilen')).toBeVisible();
+  if (process.env.ABHOL_BILDER) { await page.waitForTimeout(600); await page.screenshot({ path: `${process.env.ABHOL_BILDER}/verkaeufer.png` }); }
   await btn(page, 'Anderweitig verkauft').click();
   await page.getByRole('button', { name: /^Ja|Als verkauft/ }).filter({ visible: true }).last().click();
   await visible('Du findest den Artikel unter „Verkäufe“.');

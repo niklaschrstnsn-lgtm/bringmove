@@ -1,13 +1,13 @@
-/* Marktplatz: ein Inserat – Fotos, Preis, Verkäufer, Kaufen (private Zahlung), Preisvorschlag, Nachricht, Merken, Melden.
+/* Marktplatz: ein Inserat – Fotos, Preis, Verkäufer, Angebot abgeben oder zum Preis nehmen (private Zahlung), Nachricht, Merken, Melden.
  * Für die Verkäuferin/den Verkäufer: Kaufanfragen und Preisvorschläge, Bearbeiten, Verkauft, Verlängern, Löschen. */
-import { useState } from 'react';
-import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Avatar, Button, Card, Check, ErrorText, Field, HeaderSub, Info, LinkBtn, List, Loading, MAX_W, Radio, Row, Screen, Sheet, Stars, T, Photo } from '@/components/ui';
-import { Icon } from '@/components/Icon';
+import { Avatar, Button, Card, Check, ErrorText, Field, HeaderSub, Info, LinkBtn, List, Loading, Radio, Row, Screen, Sheet, Stars, T, Photo } from '@/components/ui';
+import { Icon, type IconName } from '@/components/Icon';
 import { Badge, PURCHASE_LABEL, SIZE_LABEL, STATUS_LABEL, priceLabel } from '@/components/ItemCard';
-import { C, paint } from '@/lib/theme';
+import { C, R } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { shareLink } from '@/lib/share';
 import { useAction } from '@/lib/hooks';
@@ -21,18 +21,27 @@ import { askAccount } from '@/components/NeedAccount';
 type SheetKind = 'buy' | 'offer' | 'report' | 'sold' | 'delete' | 'promote' | null;
 type PromoKind = 'bump' | 'highlight' | 'top' | 'gallery';
 
-function Gallery({ images, title }: { images: string[]; title: string }) {
-  const { width } = useWindowDimensions(); const w = Math.min(width, MAX_W);
-  const [idx, setIdx] = useState(0);
-  if (!images.length) return null;
+/** Fotos als abgerundete Karte, seitlich wischen; oben links der Zustand des Inserats, unten rechts die Zahl der Fotos */
+function Gallery({ images, title, badge }: { images: string[]; title: string; badge?: ReactNode }) {
+  const [w, setW] = useState(0), [idx, setIdx] = useState(0);
+  if (!images.length) return badge ? <View style={{ flexDirection: 'row' }}>{badge}</View> : null;
   return (
-    <View style={{ marginHorizontal: -20, marginTop: -14 }}>
-      <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onScroll={e => setIdx(Math.round(e.nativeEvent.contentOffset.x / w))} scrollEventThrottle={50}>
-        {images.map((u, n) => <Photo key={u} source={{ uri: u }} style={{ width: w, height: Math.round(w * 0.8), backgroundColor: C.soft2 }} resizeMode="cover" accessibilityLabel={`Foto ${n + 1} von ${images.length}: ${title}`} />)}
-      </ScrollView>
-      {images.length > 1 && <View style={{ position: 'absolute', bottom: 10, alignSelf: 'center', flexDirection: 'row', gap: 6 }}>{images.map((u, n) => <View key={u} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: n === idx ? C.card : paint('rgba(255,255,255,.5)') }} />)}</View>}
+    <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ borderRadius: R.card, overflow: 'hidden', aspectRatio: 4 / 3, backgroundColor: C.soft2 }}>
+      {w > 0 && <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onScroll={e => setIdx(Math.round(e.nativeEvent.contentOffset.x / w))} scrollEventThrottle={50}>
+        {images.map((u, n) => <Photo key={u} source={{ uri: u }} style={{ width: w, height: Math.round(w * 0.75) }} resizeMode="cover" accessibilityLabel={`Foto ${n + 1} von ${images.length}: ${title}`} />)}
+      </ScrollView>}
+      {badge && <View style={{ position: 'absolute', left: 12, top: 12, backgroundColor: C.float, borderRadius: 8 }}>{badge}</View>}
+      {images.length > 1 && <View style={{ position: 'absolute', right: 12, bottom: 12, backgroundColor: 'rgba(11,18,64,0.72)', borderRadius: 9, paddingHorizontal: 9, paddingVertical: 4 }}><T w="semibold" size={13} color="#fff">{idx + 1}/{images.length}</T></View>}
     </View>
   );
+}
+
+/** Aktion als Kachel: Symbol und ein Wort. `name` = voller Name für Vorlesehilfen */
+function Tile({ icon, label, name, red, onPress }: { icon: IconName; label: string; name?: string; red?: boolean; onPress: () => void }) {
+  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={name ?? label}
+    style={({ pressed }) => ({ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 76, paddingHorizontal: 6, borderRadius: R.card, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? C.soft : C.card })}>
+    <Icon name={icon} size={24} color={red ? C.red : C.blue} /><T w="semibold" size={14.5} color={red ? C.red : C.blue} center>{label}</T>
+  </Pressable>;
 }
 
 function SellerCard({ i }: { i: MarketItem }) {
@@ -41,7 +50,7 @@ function SellerCard({ i }: { i: MarketItem }) {
     <Card onPress={() => router.push(`/market/seller/${s.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 }}>
       <Avatar initials={s.initials} size={50} uri={s.avatarUrl} />
       <View style={{ flex: 1, gap: 2 }}>
-        <T w="bold" size={16} color={C.navy}>{s.business ?? s.name}</T>
+        <T w="bold" size={16} color={C.navy}>{s.business ?? s.name}</T><T size={13} color={C.muted}>{i.business ? 'Händler' : 'Privat'}</T>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{s.rating != null ? <><Stars value={s.rating} size={14} /><T size={13} color={C.muted}>{rating(s.rating)} ({s.ratingCount})</T></> : <T size={13} color={C.muted}>Noch keine Bewertungen</T>}</View>
         <View style={{ marginTop: 2 }}><TrustBadges s={s} /></View>
         <T size={13} color={C.muted}>Aktiv seit {monthYear(s.memberSince)}{s.replyLabel ? ` · ${s.replyLabel}` : ''}</T>
@@ -66,7 +75,7 @@ export default function ItemScreen() {
   const meta = useMarketMeta();
   const { run, busy, error, setError } = useAction();
   const q = useQuery({ queryKey: ['market-item', id], queryFn: () => get<MarketItem>(`/market/items/${id}`) });
-  const [sheet, setSheet] = useState<SheetKind>(null);
+  const [sheet, setSheet] = useState<SheetKind>(null), [imprint, setImprint] = useState(false);
   const [handover, setHandover] = useState<'pickup' | 'bringmove'>('pickup');
   const [privateOk, setPrivateOk] = useState(false);
   const [payPick, setPayMode] = useState<'platform' | 'private'>('platform');
@@ -90,7 +99,8 @@ export default function ItemScreen() {
   const platform = i.priceType !== 'free' && payMode === 'platform';
   const buyTotal = platform ? Math.round((buyPrice + marketFee(buyPrice)) * 100) / 100 : buyPrice;
   const buy = async () => { const p = await run(() => post<{ id: string }>(`/market/items/${i.id}/buy`, { handover, paymentMode: i.priceType === 'free' ? 'private' : payMode, acceptPrivate: privateOk }), { title: 'Kaufanfrage gesendet', text: 'Der Verkäufer wird benachrichtigt.' }); if (p) { setSheet(null); router.push(`/market/purchase/${p.id}`); } };
-  const offer = async () => { if (await run(() => post(`/market/items/${i.id}/offers`, { amount }), { title: 'Preisvorschlag gesendet' })) { setSheet(null); setAmount(''); void q.refetch(); } };
+  /** Voller Preis oder mehr: gleich zur Kaufanfrage, dort steht der Preis des Inserats */
+  const offer = async () => { if (Number(amount.replace(',', '.')) >= i.price) { open('buy'); return; } if (await run(() => post(`/market/items/${i.id}/offers`, { amount }), { title: 'Angebot gesendet', text: 'Du bekommst Bescheid, sobald der Verkäufer antwortet.' })) { setSheet(null); setAmount(''); void q.refetch(); } };
   const report = async () => { if (await run(() => post('/market/reports', { targetType: 'item', targetId: i.id, reason, details }), { title: 'Danke für deine Meldung', text: 'Unser Team prüft das Inserat.' })) { setSheet(null); setReason(''); setDetails(''); } };
   const decide = (f: MarketOffer, a: 'accept' | 'decline') => { void run(() => post(`/market/offers/${f.id}/${a}`), { title: a === 'accept' ? 'Preisvorschlag angenommen' : 'Preisvorschlag abgelehnt' }).then(() => q.refetch()); };
   const markSold = async () => { if (await run(() => post(`/market/items/${i.id}/sold`), { title: 'Als verkauft markiert', text: 'Du findest den Artikel unter „Verkäufe“.' })) { setSheet(null); void q.refetch(); } };
@@ -102,57 +112,56 @@ export default function ItemScreen() {
   const renew = () => { void run(() => post(`/market/items/${i.id}/renew`), { title: 'Inserat verlängert' }).then(() => q.refetch()); };
   const statusInfo = i.mine && i.status !== 'active' ? (i.status === 'review' ? `In Prüfung: ${i.reviewReason ?? 'Unser Team sieht sich das Inserat an.'} Bis dahin ist es für andere nicht sichtbar.` : i.status === 'removed' ? `Vom Team entfernt: ${i.removedReason ?? ''}. Wenn du nicht einverstanden bist, schreib uns im Support-Chat.` : i.status === 'expired' ? 'Abgelaufen – verlängere das Inserat, damit es wieder gefunden wird.' : null) : null;
 
-  const footer = i.mine ? (i.status === 'sold' || i.status === 'removed' ? undefined : <View style={{ gap: 4 }}>
-    {i.status === 'expired' ? <Button label={`Um ${meta.data?.itemDays ?? 60} Tage verlängern`} onPress={renew} loading={busy} />
-      : i.status === 'reserved' ? <T size={13.5} color={C.muted} center>Reserviert – während eines laufenden Kaufs kannst du das Inserat nicht ändern.</T>
-      : <Button label="Bearbeiten" kind="outline" onPress={() => router.push({ pathname: '/market/sell', params: { id: i.id } })} />}
-    {['active', 'reserved'].includes(i.status) && !i.requests?.some(r => r.status === 'accepted') && <LinkBtn label="Anderweitig verkauft" onPress={() => open('sold')} />}
-  </View>) : wanted ? <View style={{ gap: 4 }}>
-    <Button label="Ich habe das – Nachricht schreiben" onPress={contact} loading={busy} disabled={i.status !== 'active'} />
-  </View> : <View style={{ gap: 4 }}>
-    {i.myPurchase && ['requested', 'accepted', 'paid', 'disputed', 'completed'].includes(i.myPurchase.status)
-      ? <Button label={`Deine Kaufanfrage: ${PURCHASE_LABEL[i.myPurchase.status]}`} onPress={() => router.push(`/market/purchase/${i.myPurchase!.id}`)} />
-      : <Button label={i.status === 'reserved' ? 'Reserviert' : i.status === 'sold' ? 'Verkauft' : i.priceType === 'free' ? 'Haben wollen' : `Kaufen für ${money(i.myOffer?.status === 'accepted' ? i.myOffer.amount : i.price)}`} disabled={!i.canBuy} onPress={() => { if (!needLogin('Zum Kaufen brauchst du ein Konto. So wissen beide Seiten, mit wem sie es zu tun haben.')) open('buy'); }} />}
-    <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 18 }}>
-      <LinkBtn label="Nachricht" icon="chat" onPress={contact} />
-      {i.priceType !== 'free' && i.canBuy && <LinkBtn label="Preis vorschlagen" icon="euro" onPress={() => { if (!needLogin('Für einen Preisvorschlag brauchst du ein Konto, damit dir geantwortet werden kann.')) open('offer'); }} />}
-    </View>
-  </View>;
+  const agreed = i.myOffer?.status === 'accepted', bought = !!i.myPurchase && ['requested', 'accepted', 'paid', 'disputed', 'completed'].includes(i.myPurchase.status);
+  const footer = i.mine ? (i.status === 'expired' ? <Button label={`Um ${meta.data?.itemDays ?? 60} Tage verlängern`} onPress={renew} loading={busy} /> : undefined)
+    : wanted ? <Button label="Ich habe das – Nachricht schreiben" onPress={contact} loading={busy} disabled={i.status !== 'active'} />
+    : bought ? <Button label={`Deine Kaufanfrage: ${PURCHASE_LABEL[i.myPurchase!.status]}`} onPress={() => router.push(`/market/purchase/${i.myPurchase!.id}`)} />
+    : !i.canBuy ? <View style={{ gap: 8 }}><Button label={i.status === 'reserved' ? 'Reserviert' : i.status === 'sold' ? 'Verkauft' : 'Nicht verfügbar'} disabled /></View>
+    : <View style={{ flexDirection: 'row', gap: 10 }}>
+      <Button label={i.priceType === 'free' ? 'Haben wollen' : agreed ? `Für ${money(buyPrice)} nehmen` : 'Angebot abgeben'} style={{ flex: 1.35 }} onPress={() => { if (!needLogin('Für ein Angebot brauchst du ein Konto. So wissen beide Seiten, mit wem sie es zu tun haben.')) open(i.priceType === 'free' || agreed ? 'buy' : 'offer'); }} />
+      <Button label="Nachricht" kind="outline" style={{ flex: 1 }} onPress={contact} />
+    </View>;
+  const canSold = ['active', 'reserved'].includes(i.status) && !i.requests?.some(r => r.status === 'accepted');
+  const badge = i.status !== 'active' ? <Badge label={STATUS_LABEL[i.status]} tone={i.status === 'sold' || i.status === 'removed' ? 'grey' : 'orange'} /> : i.mine ? <Badge label="Online" tone="green" /> : null;
+  const facts = [wanted ? 'Gesuch' : i.conditionLabel, `Größe ${SIZE_LABEL[i.size]?.toLowerCase() ?? i.size}`, i.district].filter(Boolean).join(' · ');
 
   return (
     <Screen header={<HeaderSub title="Inserat" right={<View style={{ flexDirection: 'row' }}>{!!i.share && <Pressable onPress={() => void share()} accessibilityRole="button" accessibilityLabel="Inserat teilen" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="send" size={22} /></Pressable>}{!i.mine && <Pressable onPress={toggleFav} accessibilityRole="button" accessibilityLabel={i.favorite ? 'Von der Merkliste entfernen' : 'Merken'} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="heart" size={24} color={i.favorite ? C.red : C.navy} /></Pressable>}</View>} />}
       footer={footer} onRefresh={() => q.refetch()} refreshing={q.isRefetching}>
-      <Gallery images={i.images} title={i.title} />
-      <View style={{ gap: 6 }}>
-        <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
-          {i.status !== 'active' && <Badge label={STATUS_LABEL[i.status]} tone={i.status === 'sold' || i.status === 'removed' ? 'grey' : 'orange'} />}
-          {wanted && <Badge label="Gesuch" tone="orange" />}
-          {i.business ? <Badge label="Händler" tone="orange" /> : <Badge label={wanted ? 'Privat' : 'Privatverkauf'} tone="grey" />}
-          {i.trade && <Badge label="Tausch möglich" tone="green" />}
-          {i.mine && i.top && <Badge label="Top-Anzeige" />}
-          {i.mine && i.highlighted && <Badge label="Hervorgehoben" />}
-          {i.bringmove && <Badge label="Lieferung mit BringMove" />}
+      <Gallery images={i.images} title={i.title} badge={badge} />
+      <View style={{ gap: 4 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: 14, rowGap: 2 }}>
+          <T w="bold" size={22} color={C.navy} style={{ flexShrink: 1 }}>{i.title}</T>
+          <T w="extrabold" size={22} color={i.priceType === 'free' ? C.green : C.navy}>{priceLabel(i)}</T>
         </View>
-        <T w="bold" size={22} color={C.navy}>{i.title}</T>
-        <T w="bold" size={24} color={i.priceType === 'free' ? C.green : C.navy}>{priceLabel(i)}</T>
+        <T size={15} color={C.muted}>{facts}</T>
         {i.quantity > 1 && <T size={14} color={C.muted}>{i.quantity} Stück{wanted ? ' gesucht' : i.priceType === 'free' ? '' : ' · Preis für alle zusammen, wenn nicht anders beschrieben'}</T>}
-        {i.myOffer && <T size={14} color={i.myOffer.status === 'accepted' ? C.green : C.muted}>Dein Preisvorschlag: {money(i.myOffer.amount)} – {({ pending: 'wartet auf Antwort', accepted: 'angenommen! Du kannst jetzt zu diesem Preis kaufen.', declined: 'abgelehnt', withdrawn: 'zurückgezogen', expired: 'abgelaufen' })[i.myOffer.status]}</T>}
+        {i.myOffer && <T size={14} color={i.myOffer.status === 'accepted' ? C.green : C.muted}>Dein Angebot: {money(i.myOffer.amount)} – {({ pending: 'wartet auf Antwort', accepted: 'angenommen! Wähle jetzt Abholung oder Lieferung.', declined: 'abgelehnt', withdrawn: 'zurückgezogen', expired: 'abgelaufen' })[i.myOffer.status]}</T>}
+        {i.mine && (i.top || i.highlighted) && <View style={{ flexDirection: 'row', gap: 6, marginTop: 4 }}>{i.top && <Badge label="Top-Anzeige" />}{i.highlighted && <Badge label="Hervorgehoben" />}</View>}
       </View>
       {statusInfo && <Info icon="alert">{statusInfo}</Info>}
-      <List>
-        <Row icon="tag" label="Kategorie" value={i.categoryName} />
-        {!wanted && <Row icon="check" label="Zustand" value={i.conditionLabel} />}
-        {i.attributes.map(a => <Row key={a.label} icon={a.label === 'Maße' ? 'expand' : 'task'} label={a.label} value={a.value} />)}
-        <Row icon="box" label="Größe" value={SIZE_LABEL[i.size]} />
-        {!!weightLabel(i.weight) && <Row icon="users" label="Gewicht" value={weightLabel(i.weight)} />}
-        <Row icon="pin" label="Standort" value={i.district} />
-        <Row icon="truck" label="Übergabe" value={[i.pickup && 'Abholung', i.bringmove && 'Lieferung mit BringMove'].filter(Boolean).join('\n')} />
-      </List>
+      {i.mine && <View style={{ flexDirection: 'row', borderRadius: R.card, backgroundColor: C.soft, paddingVertical: 12 }}>
+        {[[String(i.views ?? 0), 'Aufrufe'], [String((i.requests?.length ?? 0) + (i.offers?.length ?? 0)), 'Anfragen'], [dmy(i.expiresAt).slice(0, 6), 'läuft bis']].map(([v, l]) => <View key={l} style={{ flex: 1, alignItems: 'center' }}><T w="bold" size={19} color={C.navy}>{v}</T><T size={13} color={C.muted}>{l}</T></View>)}
+      </View>}
+      {i.mine && i.status === 'reserved' && <T size={13.5} color={C.muted}>Reserviert: Während eines laufenden Kaufs kannst du das Inserat nicht ändern.</T>}
+      {i.mine && i.status !== 'removed' && <View style={{ flexDirection: 'row', gap: 10 }}>
+        {['active', 'review'].includes(i.status) && <Tile icon="pencil" label="Bearbeiten" onPress={() => router.push({ pathname: '/market/sell', params: { id: i.id } })} />}
+        {canSold && <Tile icon="check" label="Verkauft" name="Anderweitig verkauft" onPress={() => open('sold')} />}
+        <Tile icon="trash" label="Löschen" name="Inserat löschen" red onPress={() => open('delete')} />
+      </View>}
+      {!i.mine && !wanted && (bought || !i.canBuy) && <View style={{ flexDirection: 'row' }}><Tile icon="chat" label="Nachricht" onPress={contact} /></View>}
       {!!i.description && <View style={{ gap: 4 }}><T w="bold" size={17} color={C.navy}>Beschreibung</T><T raw size={16}>{i.description}</T></View>}
+      <List>
+        <Row icon="truck" label="Übergabe" value={[i.pickup && 'Abholung', i.bringmove && 'Lieferung'].filter(Boolean).join(', ')} />
+        {i.trade && <Row icon="refresh" label="Tausch" value="möglich" />}
+        <Row icon="tag" label="Kategorie" value={i.categoryName} />
+        {i.attributes.map(a => <Row key={a.label} icon={a.label === 'Maße' ? 'expand' : 'task'} label={a.label} value={a.value} />)}
+        {!!weightLabel(i.weight) && <Row icon="users" label="Gewicht" value={weightLabel(i.weight)} />}
+      </List>
       {i.bringmove && !i.mine && !wanted && <Info>Lieferung mit BringMove: Ein Kurier aus deiner Region holt den Artikel ab und bringt ihn zu dir – ca. {money(i.transport.from)}–{money(i.transport.to)} je nach Kurier. Den Transport buchst du, sobald der Verkäufer zugesagt hat.</Info>}
       {!i.mine && <SellerCard i={i} />}
       {!i.mine && !wanted && <SellerTypeNote business={i.business} />}
-      {i.businessInfo && <Impressum b={i.businessInfo} />}
+      {i.businessInfo && <><List><Row icon="doc" label={i.mine ? 'Dein Impressum' : 'Impressum & Widerruf'} value={imprint ? 'schließen' : 'ansehen'} onPress={() => setImprint(!imprint)} /></List>{imprint && <Impressum b={i.businessInfo} />}</>}
 
       {i.mine && !!i.requests?.length && <Card padded style={{ gap: 6 }}><T w="bold" size={17} color={C.navy}>Kaufanfragen</T>
         {i.requests.map(r => <Pressable key={r.id} onPress={() => router.push(`/market/purchase/${r.id}`)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>
@@ -183,8 +192,6 @@ export default function ItemScreen() {
           </Pressable>)}
         </>}
       </Card>}
-      {i.mine && <T size={13} color={C.muted}>{i.views ?? 0} Aufrufe · läuft bis {dmy(i.expiresAt)}</T>}
-      {i.mine && i.status !== 'removed' && <LinkBtn label="Inserat löschen" color={C.red} size={14} onPress={() => open('delete')} />}
       {!i.mine && <LinkBtn label="Inserat melden" icon="flag" color={C.muted} size={14} onPress={() => open('report')} />}
 
       <Sheet visible={sheet === 'buy'} onClose={() => setSheet(null)} title={i.priceType === 'free' ? 'Artikel anfragen' : 'Kaufanfrage senden'}
@@ -203,10 +210,14 @@ export default function ItemScreen() {
             <Check label="Verstanden: Ich zahle privat, ohne Käuferschutz von BringMove." on={privateOk} onPress={() => setPrivateOk(!privateOk)} /></>}
         <ErrorText>{error}</ErrorText>
       </Sheet>
-      <Sheet visible={sheet === 'offer'} onClose={() => setSheet(null)} title="Preis vorschlagen"
-        actions={<><Button label="Vorschlag senden" why="Gib zuerst deinen Preis ein." disabled={!amount} loading={busy} onPress={offer} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
-        <T>Aktueller Preis: {priceLabel(i)}. Der Verkäufer hat {meta.data?.offerHours ?? 48} Stunden Zeit zu antworten.</T>
-        <Field label="Dein Vorschlag" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" suffix="€" />
+      <Sheet visible={sheet === 'offer'} onClose={() => setSheet(null)} title="Angebot abgeben"
+        actions={<><Button label="Angebot senden" why="Gib zuerst deinen Preis ein." disabled={!amount} loading={busy} onPress={offer} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
+        <Pressable onPress={() => open('buy')} accessibilityRole="button" accessibilityLabel={`Für ${money(i.price)} nehmen`} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: R.field, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? C.soft2 : C.soft })}>
+          <Icon name="check" size={22} color={C.blue} /><View style={{ flex: 1 }}><T w="semibold" color={C.navy}>Für {money(i.price)} nehmen</T><T size={13.5} color={C.muted}>Preis passt: Abholung oder Lieferung wählen</T></View><Icon name="right" size={18} />
+        </Pressable>
+        <T w="semibold" color={C.navy}>Oder nenn deinen Preis</T>
+        <Field label="Dein Angebot" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" suffix="€" />
+        <T size={13.5} color={C.muted}>Der Verkäufer hat {meta.data?.offerHours ?? 48} Stunden Zeit zu antworten.</T>
         <ErrorText>{error}</ErrorText>
       </Sheet>
       <Sheet visible={sheet === 'report'} onClose={() => setSheet(null)} title="Inserat melden"
