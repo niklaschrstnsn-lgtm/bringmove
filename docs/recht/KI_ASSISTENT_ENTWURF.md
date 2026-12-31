@@ -33,6 +33,8 @@ Offen: Liste der Unterauftragnehmer (Trust Center) ansehen; mit dem Schlüssel p
 > [KI-Hilfe einschalten] [Ohne KI weiter]
 
 ## Neuer Abschnitt für die Datenschutzerklärung der App
+Überholt: Am 31.12.2026 hat der Eigentümer eine korrigierte Fassung freigegeben, sie steht in Abschnitt 13 der App-Datenschutzerklärung.
+
 > **KI-Hilfe (freiwillig)**
 > Du kannst eine KI-Hilfe einschalten. Sie versteht, was du schreibst oder sagst, füllt deine Transportanfrage aus, erklärt Angebote und beantwortet Fragen zur App. Ohne die KI-Hilfe funktioniert BringMove genauso.
 >
