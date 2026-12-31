@@ -16,7 +16,7 @@ test('Kunde fragt Sessel, 3 Stühle und 2 Kartons in einem Transport an; Fahrer 
   await open(page);
   await register(page, 'customer', { first: 'Mia', last: 'Mehr', email: kunde });
   await verifyCustomer(page);
-  await btn(page, 'Anfrage starten').click();
+  await btn(page, 'Transport selbst anfragen').click();
   await expect(page.getByText('Schritt 1 von 4').filter({ visible: true })).toBeVisible();
 
   // Liste statt Bezeichnung: die erste Position übernimmt, was schon eingetragen war

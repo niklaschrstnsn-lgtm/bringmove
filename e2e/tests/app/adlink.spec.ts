@@ -7,7 +7,7 @@ test('Kunde fügt Kleinanzeigen-Link ein → Bezeichnung, Kategorie und Größe 
   await open(page);
   await register(page, 'customer', { first: 'Lia', last: 'Link', email: email('link') });
   await verifyCustomer(page);
-  await btn(page, 'Anfrage starten').click();
+  await btn(page, 'Transport selbst anfragen').click();
   await btn(page, 'Online gekauft? Link einfügen').click();
   await fill(page, 'Link zur Anzeige (optional)', 'https://www.kleinanzeigen.de/s-anzeige/ecksofa-grau-mit-schlaffunktion/2934567890-88-4973');
   await expect(page.getByText(/^Ausgefüllt: Bezeichnung, Kategorie, Größe, Gewicht \(schwer\), 1 Helfer\. Bitte prüfen\.$/).filter({ visible: true })).toBeVisible();
@@ -32,8 +32,8 @@ test('Kunde fügt den Anzeigentext dazu → Preis, Maße, Ort und Stockwerk sind
   await register(page, 'customer', { first: 'Tom', last: 'Text', email: email('text') });
   await verifyCustomer(page);
   // Link schon im Suchfeld der Startseite
-  await field('Was soll transportiert werden?').fill('https://www.kleinanzeigen.de/s-anzeige/kuehlschrank-neuwertig/2934567890-88-4973');
-  await btn(page, 'Anfrage starten').click();
+  await field('Was brauchst du?').fill('https://www.kleinanzeigen.de/s-anzeige/kuehlschrank-neuwertig/2934567890-88-4973');
+  await btn(page, 'Los').click();
   await expect(field('Bezeichnung')).toHaveValue('Kühlschrank neuwertig');
   await expect(page.getByRole('radio', { name: 'Kategorie Elektrogeräte' }).filter({ visible: true })).toBeChecked();
   await field('Text der Anzeige (optional)').fill('VB 120 €\n64285 Darmstadt - Bessungen\nNeupreis 499 €. Steht im 3. OG ohne Aufzug. Maße: 60 x 65 x 185 cm.\nAbholung: Heidelberger Straße 12');

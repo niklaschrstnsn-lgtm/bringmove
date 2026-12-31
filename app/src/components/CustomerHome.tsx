@@ -1,31 +1,30 @@
 /*
  * Übersicht für angemeldete Kunden – hier landet man beim Öffnen der App (Punkt „Start“).
- * Vorlage des Eigentümers (23.12.2026): Kopfzeile mit Menü, Logo und Glocke, schmales Darmstadt-Foto, weiße Fläche mit
- * Suchfeld. Seit 26.12.2026 (Vorschlag A) auf allen drei Startseiten gleich: nächste Aufgabe, vier Kacheln (öffnen dieselbe Anfrage),
- * laufende Aufträge, Neues in der Nähe, „Entdecken“. Sicherheit, Start-Region und „Selbst Kurier werden“ stehen im Menü.
+ * Vorlage des Eigentümers (31.12.2026): weißer Kopf, „Wie können wir dir helfen?“, eine Leiste (OneBar) und Beispiele. Darunter wie bisher
+ * Aufgabe, vier Kacheln, laufende Aufträge, Neues in der Nähe und „Entdecken“ (Wunsch Eigentümer: sonst ist die Seite zu leer).
  */
-import { useState } from 'react';
-import { Platform, Pressable, TextInput, View } from 'react-native';
+import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Button, Card, Icon, IconFill, LinkBtn, Screen, Sheet, T, Task } from './ui';
-import { type IconName } from './Icon';
+import { Bell, Button, Card, Icon, IconFill, LinkBtn, Screen, Sheet, T, Task } from './ui';
+import { HomeMenu } from './HomeMenu';
+import { MeButton } from './MeButton';
+import { OneBar } from './OneBar';
 import { DraftCard } from './DraftCard';
-import { WishBox } from './WishBox';
 import { SavedDrafts } from './SavedDrafts';
 import { PickupCodeReminder, useCodeToSend } from './PickupCode';
-import { runningInfo } from './Start';
-import { HomeHero, HomeSheet, homeCard } from './HomeHero';
+import { Logo, runningInfo } from './Start';
 import { HomeHead, HomeNow, HomeRows, HomeTiles } from './HomeParts';
-import { splitAd } from '@/lib/adfill';
+import { type IconName } from './Icon';
 import { useGroupsLive } from '@/lib/groups';
-import { C, F, line } from '@/lib/theme';
-import { useSession, refreshAll, marketPath } from '@/lib/session';
 import { useMarketLive } from '@/lib/market';
 import { shopsLive } from '@/lib/shops';
 import { sitesLive } from '@/lib/local';
+import { useServicesLive } from '@/lib/services';
+import { C, line } from '@/lib/theme';
+import { useSession, refreshAll, marketPath } from '@/lib/session';
 import { NearbySection } from '@/components/Nearby';
 import { ServiceNow } from '@/components/ServiceParts';
-import { useServicesLive } from '@/lib/services';
 import { AdSlot } from '@/components/AdSlot';
 import { useNow, useOrders } from '@/lib/hooks';
 import { firstName } from '@/lib/format';
@@ -70,23 +69,6 @@ export function NextTask({ active, unrated }: { active: Order[]; unrated?: Order
   return null;
 }
 
-/** Suchfeld: Bezeichnung eintippen → Transportanfrage öffnet sich mit diesem Gegenstand */
-function RequestSearch({ onBook }: { onBook: (title: string) => void }) { // nimmt auch einen Anzeigen-Link
-  const [text, setText] = useState('');
-  const go = () => { onBook(text.trim()); setText(''); };
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, ...homeCard, backgroundColor: C.float, borderRadius: 28, minHeight: 56, paddingLeft: 18, paddingRight: 6 }}>
-      <Icon name="search" size={22} color={C.blue} />
-      <TextInput value={text} onChangeText={setText} onSubmitEditing={go} returnKeyType="go" maxLength={600} placeholder="Gegenstand oder Link einfügen" placeholderTextColor={C.muted} accessibilityLabel="Was soll transportiert werden?"
-        style={[{ flex: 1, minWidth: 0, fontFamily: F.regular, fontSize: 16, color: C.ink, paddingVertical: 14 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
-      <Pressable onPress={go} accessibilityRole="button" accessibilityLabel="Anfrage starten"
-        style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, backgroundColor: pressed ? C.fillDark : C.fill, alignItems: 'center', justifyContent: 'center' })}>
-        <Icon name="arrow" size={20} color="#fff" />
-      </Pressable>
-    </View>
-  );
-}
-
 /** Einstieg in die Transportanfrage: jede Kachel öffnet dieselbe Anfrage, passend vorausgewählt (?art=…, siehe request.tsx) */
 const KINDS: { art: string; label: string; icon: IconName }[] = [
   { art: 'einzeln', label: 'Einzelner Gegenstand', icon: 'box' },
@@ -119,6 +101,23 @@ function Discover() {
   ]} /></View>;
 }
 
+/** Weißer Kopf wie in der Vorlage: Menü, Logo, Glocke, eigenes Bild; ohne Foto, damit die Leiste die Seite trägt */
+function Top({ name }: { name: string }) {
+  const insets = useSafeAreaInsets();
+  return <View>
+    <View style={{ flexDirection: 'row', alignItems: 'center', paddingTop: insets.top + 6, paddingHorizontal: 10 }}>
+      <HomeMenu role="customer" />
+      <View style={{ flex: 1, alignItems: 'center' }}><Logo height={32} /></View>
+      <Bell /><MeButton />
+    </View>
+    <View style={{ paddingHorizontal: 22, paddingTop: 20, paddingBottom: 16, gap: 4 }}>
+      <T w="medium" size={20} color={C.navy}>Hallo {name}!</T>
+      <T accessibilityRole="header" w="bold" size={32} color={C.navy} style={{ lineHeight: 38, letterSpacing: -0.6 }}>Wie können wir dir helfen?</T>
+      <T size={16} color={C.muted} style={{ marginTop: 4 }}>Schreib, sprich oder füge den Link einer Anzeige ein.</T>
+    </View>
+  </View>;
+}
+
 export function CustomerHome() {
   const { me, logout } = useSession();
   const active = useOrders('active', true);
@@ -132,15 +131,14 @@ export function CustomerHome() {
     const pathname = me.registration.done < me.registration.steps ? '/customer/verify' as const : '/customer/request' as const;
     router.push(params ? { pathname, params } : pathname);
   };
-  const book = (title = '') => { const ad = splitAd(title); open(ad ? { ad: ad.url } : title ? { title: title.slice(0, 80) } : undefined); };
   const unrated = past.data?.find(x => x.status === 'delivered' && !x.myRating && x.times.delivered && now - x.times.delivered < 14 * 86400_000);
   const running = active.data ?? [];
 
   return (
     <Screen bleed padded={false} gap={0} onRefresh={refreshAll}>
-      <HomeHero greeting={`Hallo ${me.firstName}!`} title="Was soll transportiert werden?" role="customer" />
-      <HomeSheet>
-        <RequestSearch onBook={book} />
+      <Top name={me.firstName} />
+      <View style={{ paddingHorizontal: 18, paddingBottom: 18, gap: 18 }}>
+        <OneBar onRequest={open} />
         <DraftCard />
 
         {me.registration.done < me.registration.steps && (
@@ -153,13 +151,12 @@ export function CustomerHome() {
 
         <NextTask active={running} unrated={unrated} />
         <HomeTiles items={KINDS.map(k => ({ icon: k.icon, label: k.label, onPress: () => open({ art: k.art }) }))} />
-        <WishBox />
         <Running orders={running} /><ServiceNow role="customer" />
         <SavedDrafts />
         <AdSlot place="home" />
         <NearbySection />
         <Discover />
-      </HomeSheet>
+      </View>
       <Sheet visible={driverInfo} onClose={closeInfo} title={own ? 'Das ist dein Kundenkonto' : 'Als Kurier loslegen'}
         actions={<><Button label="Kurierkonto anlegen" onPress={async () => { closeInfo(); await logout(); await refreshAll(); router.push({ pathname: '/register', params: { role: 'driver' } }); }} /><Button label={own ? 'Als Kunde weiter' : 'Abbrechen'} kind="link" onPress={closeInfo} /></>}>
         {own && <T>Zu dieser E-Mail-Adresse gibt es schon ein Kundenkonto, deshalb bist du jetzt als Kunde angemeldet. Für dein Kurierkonto brauchst du eine andere E-Mail-Adresse.</T>}

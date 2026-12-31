@@ -12,7 +12,7 @@ test('Maße: Zahl passender Kuriere vor dem Abschicken, danach „angefragt“, 
   await logout(page);
 
   await register(page, 'customer', { first: 'Mia', last: 'Maß', email: kunde }); await verifyCustomer(page);
-  await btn(page, 'Anfrage starten').click();
+  await btn(page, 'Transport selbst anfragen').click();
   await fill(page, 'Bezeichnung', 'Kommode');
   await page.getByRole('button', { name: /Größe \(ca\.\)/ }).filter({ visible: true }).first().click(); await page.getByText(/^Mittel/).last().click();
   await see(page, 'Maße in cm (optional)');
