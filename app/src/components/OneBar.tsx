@@ -27,17 +27,32 @@ import { useDictation } from '@/lib/speech';
 import { C, F, line, paint } from '@/lib/theme';
 import { routeOf } from '@/lib/wish';
 
+/** Beispiel im leeren Feld, wie von Hand geschrieben (Wunsch Eigentümer 31.12.2026): Buchstabe für Buchstabe, kurz stehen lassen,
+ *  wieder löschen, nächstes. Steht still, solange run false ist (dann der feste Text) */
+function useTyped(words: string[], run: boolean) {
+  const [at, setAt] = useState({ word: 0, n: 0, back: false });
+  const word = words[at.word % words.length];
+  useEffect(() => {
+    if (!run) return;
+    const full = !at.back && at.n >= word.length, empty = at.back && at.n <= 0;
+    const t = setTimeout(() => setAt(a => full ? { ...a, back: true } : empty ? { word: a.word + 1, n: 0, back: false } : { ...a, n: a.n + (a.back ? -1 : 1) }),
+      full ? 1600 : empty ? 350 : at.back ? 35 : 75);
+    return () => clearTimeout(t);
+  }, [run, at, word]);
+  return run ? word.slice(0, at.n) : '';
+}
+
 type Shown = { say?: string; hits?: Hit[]; links?: { label: string; to: string }[]; transport?: string; alarm?: 'emergency' | 'fraud'; point?: Pointer };
 
 export function OneBar({ onRequest }: { onRequest: (params?: { title?: string; art?: string; ad?: string }) => void }) {
   const { me } = useSession(), mic = useDictation(), { cancel } = mic;
   const [look, setLook] = useState(false);
-  const [text, setText] = useState(''), [shown, setShown] = useState<Shown | null>(null), [busy, setBusy] = useState(false), [more, setMore] = useState(false), [turn, setTurn] = useState(0);
+  const [text, setText] = useState(''), [shown, setShown] = useState<Shown | null>(null), [busy, setBusy] = useState(false), [more, setMore] = useState(false), [here, setHere] = useState(true);
   const market = useMarketLive(), groups = useGroupsLive() && !!me, services = useServicesLive(), shops = shopsLive(), sites = sitesLive(), still = useReducedMotion();
-  useFocusEffect(useCallback(() => cancel, [cancel]));
+  useFocusEffect(useCallback(() => { setHere(true); return () => { setHere(false); cancel(); }; }, [cancel])); // auf anderen Seiten tippt nichts weiter
   // Nur Beispiele zu Bereichen, die offen sind
   const examples = ['Transport für ein Sofa', 'Umzug nächste Woche', ...(market ? ['Suche ein Fahrrad'] : []), ...(shops || sites ? ['Blumenladen in der Nähe'] : []), ...(services ? ['Handwerker finden'] : [])];
-  useEffect(() => { if (still || text) return; const t = setInterval(() => setTurn(n => n + 1), 3500); return () => clearInterval(t); }, [still, text]);
+  const typed = useTyped(examples, here && !still && !text && !mic.listening);
   if (!me) return null;
   const ki = !!me.ai?.available && me.ai.on, searchable = market || shops || sites;
   const chat = (wish: string) => { cancel(); keepWish(me.id, wish || null); setText(''); setShown(null); router.push('/customer/ki' as any); };
@@ -77,7 +92,7 @@ export function OneBar({ onRequest }: { onRequest: (params?: { title?: string; a
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, ...homeCard, backgroundColor: C.float, borderRadius: 34, minHeight: 68, paddingLeft: 18, paddingRight: 8 }}>
       <Icon name="search" size={24} color={C.blue} />
       <TextInput value={text} onChangeText={t => { if (mic.listening) cancel(); setText(t); setShown(null); }} onSubmitEditing={() => go(text)} returnKeyType="go" maxLength={600} accessibilityLabel="Was brauchst du?"
-        placeholder={mic.listening ? 'Ich höre zu …' : turn ? examples[(turn - 1) % examples.length] : 'z. B. Sofa, Umzug, Hilfe …'} placeholderTextColor={C.muted}
+        placeholder={mic.listening ? 'Ich höre zu …' : still ? 'z. B. Sofa, Umzug, Hilfe …' : typed} placeholderTextColor={C.muted}
         style={[{ flex: 1, minWidth: 0, marginLeft: 8, fontFamily: F.regular, fontSize: 16.5, color: C.ink, paddingVertical: 18 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
       <View style={{ width: 1, height: 32, backgroundColor: C.line }} />
       <MicButton mic={mic} before={text} onText={setText} />
