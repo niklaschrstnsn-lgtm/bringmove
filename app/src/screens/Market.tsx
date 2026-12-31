@@ -69,9 +69,12 @@ export default function Market({ tab }: { tab?: boolean }) {
   const ownSell = me?.role !== 'customer';
   const { run, busy } = useAction();
   const meta = useMarketMeta();
-  const { search } = useLocalSearchParams<{ search?: string }>();
-  const [text, setText] = useState('');
-  const [q, setQ] = useState('');
+  const { search, q: asked } = useLocalSearchParams<{ search?: string; q?: string }>();
+  const [text, setText] = useState(asked ?? '');
+  const [q, setQ] = useState(asked ?? '');
+  // Aus dem KI-Chat mit Suchwort geöffnet, während die Seite schon offen war
+  const [seen, setSeen] = useState(asked);
+  if (asked !== seen) { setSeen(asked); setText(asked ?? ''); setQ(asked ?? ''); }
   const [cat, setCat] = useState('');
   const [sort, setSort] = useState<Sort>('new');
   const [delivery, setDelivery] = useState(false);

@@ -1,6 +1,7 @@
 /* Privater Chat zwischen zwei Leuten aus der Community (Vorlage des Eigentümers, Bild 5): Kopf mit „Online“, Blasen mit Haken, Eingabe mit Foto und Smileys.
  * Die Unterhaltung selbst steckt in app/chat/[thread].tsx, hier steht nur das Aussehen. */
 import { useState } from 'react';
+import { Bubble } from '@/components/Bubbles';
 import { ActivityIndicator, Modal, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -32,15 +33,15 @@ export function PersonHead({ p, onReport, onChanged }: { p: ChatPerson; onReport
     <BlockSheet id={p.id} name={p.name} visible={sheet === 'block'} onClose={() => setSheet('')} onDone={onChanged} />
   </View>;
 }
-export function PersonBubble({ m }: { m: Message }) {
+export function PersonBubble({ m, tail }: { m: Message; tail?: boolean }) {
   const [open, setOpen] = useState(false), insets = useSafeAreaInsets(), text = !m.photo || m.body !== 'Foto';
-  return <View style={{ maxWidth: '78%', alignSelf: m.mine ? 'flex-end' : 'flex-start', backgroundColor: m.mine ? CO.fill : CO.bubble, borderRadius: 16, paddingHorizontal: m.photo ? 5 : 14, paddingTop: m.photo ? 5 : 10, paddingBottom: 7 }}>
+  return <View style={{ marginBottom: tail ? 6 : 0 }}><Bubble mine={m.mine} tail={tail} pad={!m.photo}>
     {m.photo && <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel="Foto vergrößern"><Photo source={{ uri: m.photo }} resizeMode="cover" style={{ width: 230, maxWidth: '100%', height: 180, borderRadius: 12, backgroundColor: C.soft2 }} /></Pressable>}
-    <View style={{ paddingHorizontal: m.photo ? 9 : 0, paddingTop: m.photo && text ? 7 : 0 }}>{text && <T raw size={16} color={m.mine ? '#fff' : C.navy}>{m.body}</T>}
+    <View style={{ paddingHorizontal: m.photo ? 9 : 0, paddingTop: m.photo && text ? 7 : 0 }}>{text && <T raw size={16} color={m.mine ? '#fff' : C.ink}>{m.body}</T>}
       <View accessibilityLabel={m.mine ? `${hm(m.at)}, ${m.read ? 'gelesen' : 'gesendet'}` : hm(m.at)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4, marginTop: 2 }}><T size={12} color={m.mine ? pen('#E3EAFE') : C.muted}>{hm(m.at)}</T>{m.mine && <Icon name={m.read ? 'checks' : 'check'} size={17} color="#fff" strokeWidth={2.2} />}</View></View>
     <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}><View style={{ flex: 1, backgroundColor: '#000', justifyContent: 'center' }}><Photo source={{ uri: m.photo ?? undefined }} resizeMode="contain" style={{ width: '100%', height: '80%' }} accessibilityLabel="Foto" />
       <Pressable onPress={() => setOpen(false)} accessibilityRole="button" accessibilityLabel="Foto schließen" style={{ position: 'absolute', top: insets.top + 12, right: 14, width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(255,255,255,.18)', alignItems: 'center', justifyContent: 'center' }}><Icon name="x" size={24} color="#fff" /></Pressable></View></Modal>
-  </View>;
+  </Bubble></View>;
 }
 export const Smileys = ({ onPick }: { onPick: (s: string) => void }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>{SMILEYS.map(s => <Pressable key={s} onPress={() => onPick(s)} accessibilityRole="button" accessibilityLabel={`Smiley ${s}`} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><T raw size={25} style={{ lineHeight: 32 }}>{s}</T></Pressable>)}</View>;
 export const RoundButton = ({ icon, label, onPress, busy, blue }: { icon: 'clip' | 'smile' | 'send'; label: string; onPress: () => void; busy?: boolean; blue?: boolean }) => <Pressable onPress={onPress} disabled={busy} accessibilityRole="button" accessibilityLabel={label} style={{ width: blue ? 48 : 42, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', ...(blue ? { backgroundColor: CO.fill } : {}) }}>

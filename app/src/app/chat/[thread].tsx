@@ -3,9 +3,9 @@ import { ActivityIndicator, Pressable, ScrollView, TextInput, View, KeyboardAvoi
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, CopyBtn, ErrorText, Field, HeaderSub, Icon, MAX_W, Radio, Sheet, T, Thumb, ToastView, Photo, PhotoBusy } from '@/components/ui';
+import { Button, CopyBtn, ErrorText, Field, Icon, MAX_W, Radio, Sheet, T, ToastView, Photo, PhotoBusy } from '@/components/ui';
 import { LoadState } from '@/components/LoadState';
-import { C, F, ground, isGlass, line, paint, pen } from '@/lib/theme';
+import { C, F, ground, isGlass, line, pen } from '@/lib/theme';
 import { refreshAll, useSession } from '@/lib/session';
 import { ApiError, get, post, type Message, type Replies, type Thread } from '@/lib/api';
 import { useAction, useOrder } from '@/lib/hooks';
@@ -13,6 +13,7 @@ import { ping } from '@/lib/sound';
 import { pickPhotos, preparePhoto } from '@/lib/photos';
 import { PersonBubble, PersonHead, RoundButton, Smileys } from '@/components/PersonChat';
 import { dayKey, dayTitle, hm } from '@/lib/format';
+import { Bubble, ChatHead, FloatButton, onlyEmoji } from '@/components/Bubbles';
 
 /** Gründe zum Melden eines Gesprächspartners (Schlüssel wie REPORT_REASONS im Backend) */
 const CHAT_REPORT: [string, string][] = [['fraud', 'Betrugsversuch (z. B. Vorkasse, fremder Bezahllink)'], ['offensive', 'Beleidigend oder belästigend'], ['duplicate', 'Spam oder Werbung'], ['contact', 'Will außerhalb von BringMove abwickeln'], ['other', 'Sonstiges']];
@@ -95,30 +96,35 @@ export default function Chat() {
   const sendReport = async () => { if (await run(() => post(`/threads/${encodeURIComponent(key)}/report`, { reason, details }), { title: 'Danke – wir prüfen den Chat' })) { setReport(false); setReason(''); setDetails(''); setReported(true); } };
   return (
     <KeyboardAvoidingView style={[{ flex: 1, backgroundColor: C.card }, isGlass() && ground()]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={{ paddingTop: insets.top }}>{person ? <PersonHead p={person} onReport={() => { setError(null); setReport(true); }} onChanged={() => void rq.refetch()} /> : <><HeaderSub title={t?.title ?? (aboutListing ? 'Frage zum Angebot' : 'Chat')}
-        right={canReport ? <Pressable onPress={() => { setError(null); setReport(true); }} accessibilityRole="button" accessibilityLabel="Gesprächspartner melden" hitSlop={8} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="flag" size={21} color={C.muted} /></Pressable> : undefined} />
-        {t && about && <Pressable accessibilityRole="button" accessibilityLabel={`${t.subtitle} ansehen`} onPress={() => router.push(about as any)} style={{ borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.line }}>
-          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>
-            {t.image && <Thumb uri={t.image} size={36} radius={8} />}<T w="medium" size={14.5} color={C.navy} numberOfLines={1} style={{ flex: 1 }}>{t.subtitle}</T><Icon name="right" size={18} color={C.muted} /></View></Pressable>}</>}
+      <View style={{ paddingTop: insets.top }}>{person ? <PersonHead p={person} onReport={() => { setError(null); setReport(true); }} onChanged={() => void rq.refetch()} />
+        : <ChatHead name={t?.title ?? (aboutListing ? 'Frage zum Angebot' : 'Chat')} avatarUrl={t?.person?.avatarUrl} face={isSupport ? <View style={{ width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', backgroundColor: C.soft }}><Icon name="headset" size={28} color={C.blue} /></View> : undefined}
+          sub={t?.subtitle && t.subtitle !== t.title ? t.subtitle : undefined} onName={t && about ? () => router.push(about as any) : undefined} nameLabel={t?.subtitle ? `${t.subtitle} ansehen` : undefined}
+          right={canReport ? <FloatButton label="Gesprächspartner melden" onPress={() => { setError(null); setReport(true); }}><Icon name="flag" size={21} color={C.navy} /></FloatButton> : undefined} />}
       </View>
-      <ScrollView ref={scroll} contentContainerStyle={{ padding: 16, gap: 8, width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>
+      <ScrollView ref={scroll} contentContainerStyle={{ padding: 16, gap: 4, width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>
         <LoadState q={msgs} what="Chat" />
-        {(msgs.data ?? []).map((m, i, all) => <Fragment key={m.id}>
-          {(!i || dayKey(all[i - 1].at) !== dayKey(m.at)) && <T w="medium" size={12.5} color={C.muted} center style={{ marginTop: i ? 10 : 0 }}>{dayTitle(m.at)}</T>}
+        {(msgs.data ?? []).map((m, i, all) => {
+          const next = all[i + 1], fresh = !i || dayKey(all[i - 1].at) !== dayKey(m.at), gap = fresh || m.at - all[i - 1].at > 15 * 60_000;
+          const tail = !next || next.mine !== m.mine || !!next.system !== !!m.system || onlyEmoji(next.body) || next.at - m.at > 15 * 60_000 || dayKey(next.at) !== dayKey(m.at);
+          const big = !m.bot && !m.photo && onlyEmoji(m.body);
+          return <Fragment key={m.id}>
+          {gap && <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 4, marginTop: i ? 12 : 0, marginBottom: 2 }}>{fresh && <T w="bold" size={12} color={C.muted}>{dayTitle(m.at)}</T>}<T size={12} color={C.muted}>{hm(m.at)}</T></View>}
           {m.system && !m.bot
           ? <T size={12.5} color={C.muted} center style={{ paddingHorizontal: 24, paddingVertical: 4 }}>{m.body}</T>
-          : isPerson ? <PersonBubble m={m} />
-          : <View style={{ maxWidth: '80%', alignSelf: m.mine ? 'flex-end' : 'flex-start', backgroundColor: m.mine ? C.fill : paint('#F0F2F7'), borderRadius: 12, borderBottomRightRadius: m.mine ? 4 : 12, borderBottomLeftRadius: m.mine ? 12 : 4, paddingHorizontal: 13, paddingVertical: 9 }}>
-              {m.bot && <T w="bold" size={12.5} color={C.blue}>BringMove-Assistent</T>}
-              <T raw={m.mine || !m.bot && !(isSupport && m.body.startsWith('Willkommen bei BringMove!'))} color={m.mine ? '#fff' : C.ink}>{m.body}</T><T size={11} color={m.mine ? pen('#CDDAFC') : C.muted} style={{ textAlign: 'right' }}>{hm(m.at)}</T></View>}
+          : isPerson ? <PersonBubble m={m} tail={tail} />
+          : <View style={{ gap: 2, marginBottom: tail ? 6 : 0 }}>
+              {m.bot && <T w="medium" size={12} color={C.muted} style={{ marginLeft: 14 }}>BringMove-Assistent</T>}
+              {big ? <T raw size={52} style={{ lineHeight: 66, alignSelf: m.mine ? 'flex-end' : 'flex-start' }}>{m.body}</T>
+                : <Bubble mine={m.mine} tail={tail}><T raw={m.mine || !m.bot && !(isSupport && m.body.startsWith('Willkommen bei BringMove!'))} size={17} color={m.mine ? '#fff' : C.ink}>{m.body}</T></Bubble>}</View>}
+          {m.mine && !m.system && i === all.map(x => x.mine && !x.system).lastIndexOf(true) && !isPerson && <T w="medium" size={12} color={C.muted} style={{ alignSelf: 'flex-end', marginTop: -4, marginRight: 4 }}>{m.read ? 'Gelesen' : 'Zugestellt'}</T>}
           {isOrder && me?.role === 'driver' && !m.mine && !m.system && /\d{6}/.test(m.body) && <CodeFromChat orderId={key.slice(6)} body={m.body} />}
-        </Fragment>)}
+        </Fragment>; })}
         {!!helper?.links.length && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{helper.links.map(l => <Button key={l.to + l.label} small kind="outline" label={l.label} onPress={() => router.push(l.to as any)} />)}</View>}
         {msgs.data && !msgs.data.length && <T size={13} color={C.muted} center>{transport ? 'Wähle unten eine Nachricht aus.' : 'Schreib die erste Nachricht.'}</T>}
         {reported && <View accessibilityRole="alert" style={{ alignSelf: 'center', backgroundColor: C.soft, borderRadius: 13, paddingHorizontal: 12, paddingVertical: 8 }}><T size={13} color={C.navy} center>Gemeldet – danke! Unser Team prüft den Chat. Antworte nicht auf Bitten um Vorkasse oder fremde Bezahllinks.</T></View>}
       </ScrollView>
       <ToastView footer />
-      <View style={{ padding: 12, paddingBottom: 12 + insets.bottom, gap: 8, borderTopWidth: 1, borderTopColor: C.line }}>
+      <View style={{ padding: 12, paddingBottom: 12 + insets.bottom, gap: 8, }}>
         {!canWrite ? <T size={isPerson ? 14 : 13} color={C.muted} center>{!isPerson ? 'Dieser Chat ist abgeschlossen.' : person?.blocked ? `Du hast ${person.name} blockiert. Über die drei Punkte oben kannst du das ändern.` : 'Du kannst dieser Person gerade nicht schreiben.'}</T>
         : locked && !isOrder ? <T size={13.5} color={C.muted} center>Dieser Chat ist für dich gesperrt, weil mehrmals Kontaktdaten oder Absprachen außerhalb von BringMove erkannt wurden. Unser Team sieht sich das an.</T>
         : transport ? <>
@@ -135,14 +141,16 @@ export default function Chat() {
             <Icon name="warn" size={18} color={C.orange} /><T size={13} color={C.ink} style={{ flex: 1 }}>{blocked}</T></View>}
           {loadingPhoto ? <PhotoBusy style={{ alignSelf: 'flex-start', marginLeft: 44, width: 84, height: 84, borderRadius: 12 }} /> : photo && <View style={{ alignSelf: 'flex-start', marginLeft: 44 }}><Photo source={{ uri: photo.uri }} resizeMode="cover" style={{ width: 84, height: 84, borderRadius: 12 }} accessibilityLabel="Ausgewähltes Foto" /><Pressable onPress={() => setPhoto(null)} accessibilityRole="button" accessibilityLabel="Foto entfernen" hitSlop={10} style={{ position: 'absolute', top: 4, right: 4, width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(4,11,46,.72)', alignItems: 'center', justifyContent: 'center' }}><Icon name="x" size={16} color="#fff" /></Pressable></View>}
           {isPerson && smileys && <Smileys onPick={s => setText(x => x + s)} />}
-          <View style={{ flexDirection: 'row', gap: isPerson ? 6 : 8, alignItems: 'flex-end', ...(isPerson ? { width: '100%' as const, maxWidth: MAX_W, alignSelf: 'center' as const } : {}) }}>
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>
             {isPerson && <RoundButton icon="clip" label="Foto anhängen" busy={loadingPhoto} onPress={() => void addPhoto()} />}
-            <View style={isPerson ? { flex: 1, flexDirection: 'row', alignItems: 'flex-end', borderRadius: 24, borderWidth: 1, borderColor: line('#D9DFEC'), backgroundColor: C.card, paddingRight: 4 } : { flex: 1 }}>
-            <TextInput ref={input} multiline rows={1} submitBehavior="submit" value={text} onChangeText={setText} placeholder="Nachricht schreiben …" accessibilityLabel="Nachricht schreiben" placeholderTextColor={pen('#9AA3BA')} onSubmitEditing={() => send()}
-              onKeyPress={e => { const k = e.nativeEvent as any; if (Platform.OS === 'web' && k.key === 'Enter' && !k.shiftKey && !k.isComposing) { e.preventDefault(); void send(); } }} returnKeyType="send"
-              style={[{ flex: isPerson ? 1 : undefined, borderWidth: isPerson ? 0 : 1.5, borderColor: C.field, borderRadius: isPerson ? 24 : 8, paddingHorizontal: 14, paddingTop: isPerson ? 13 : 11, paddingBottom: 11, minHeight: isPerson ? 48 : 46, maxHeight: INPUT_MAX, fontFamily: F.regular, fontSize: 16, color: C.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
-            {isPerson && <RoundButton icon="smile" label={smileys ? 'Smileys schließen' : 'Smiley einfügen'} onPress={() => setSmileys(!smileys)} />}</View>
-            {isPerson ? <RoundButton blue icon="send" label="Senden" busy={sending || loadingPhoto} onPress={() => void send()} /> : <Pressable onPress={() => send()} disabled={sending} style={{ width: 46, height: 46, borderRadius: 16, backgroundColor: C.fill, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Senden">{sending ? <ActivityIndicator color="#fff" /> : <Icon name="send" size={20} color="#fff" />}</Pressable>}
+            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-end', borderRadius: 24, borderWidth: 1, borderColor: line('#D9DFEC'), backgroundColor: C.card, paddingRight: 4 }}>
+              <TextInput ref={input} multiline rows={1} submitBehavior="submit" value={text} onChangeText={setText} placeholder="Nachricht schreiben …" accessibilityLabel="Nachricht schreiben" placeholderTextColor={pen('#9AA3BA')} onSubmitEditing={() => send()}
+                onKeyPress={e => { const k = e.nativeEvent as any; if (Platform.OS === 'web' && k.key === 'Enter' && !k.shiftKey && !k.isComposing) { e.preventDefault(); void send(); } }} returnKeyType="send"
+                style={[{ flex: 1, minWidth: 0, borderWidth: 0, borderRadius: 24, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 11, minHeight: 46, maxHeight: INPUT_MAX, fontFamily: F.regular, fontSize: 16, color: C.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
+              {isPerson && <RoundButton icon="smile" label={smileys ? 'Smileys schließen' : 'Smiley einfügen'} onPress={() => setSmileys(!smileys)} />}
+              <Pressable onPress={() => send()} disabled={sending || loadingPhoto} accessibilityRole="button" accessibilityLabel="Senden" style={({ pressed }) => ({ width: 36, height: 36, margin: 5, marginRight: 1, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? C.fillDark : C.bubble || C.fill, opacity: text.trim() || photo ? 1 : 0.45 })}>
+                {sending || loadingPhoto ? <ActivityIndicator color="#fff" /> : <Icon name="send" size={18} color="#fff" />}</Pressable>
+            </View>
           </View>
         </>}
       </View>
