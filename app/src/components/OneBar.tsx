@@ -13,6 +13,8 @@ import { Button, Icon, LinkBtn, Sheet, T } from './ui';
 import { type IconName } from './Icon';
 import { splitAd } from '@/lib/adfill';
 import { keepWish } from '@/lib/ai';
+import { pointerFor, type Pointer } from '@/lib/pointer';
+import { EasySheet } from './EasySwitch';
 import { findIn, type Hit } from '@/lib/find';
 import { useGroupsLive } from '@/lib/groups';
 import { type Wanted } from '@/lib/kigespraech';
@@ -25,10 +27,11 @@ import { useDictation } from '@/lib/speech';
 import { C, F, line, paint } from '@/lib/theme';
 import { routeOf } from '@/lib/wish';
 
-type Shown = { say?: string; hits?: Hit[]; links?: { label: string; to: string }[]; transport?: string; alarm?: 'emergency' | 'fraud' };
+type Shown = { say?: string; hits?: Hit[]; links?: { label: string; to: string }[]; transport?: string; alarm?: 'emergency' | 'fraud'; point?: Pointer };
 
 export function OneBar({ onRequest }: { onRequest: (params?: { title?: string; art?: string; ad?: string }) => void }) {
   const { me } = useSession(), mic = useDictation(), { cancel } = mic;
+  const [look, setLook] = useState(false);
   const [text, setText] = useState(''), [shown, setShown] = useState<Shown | null>(null), [busy, setBusy] = useState(false), [more, setMore] = useState(false), [turn, setTurn] = useState(0);
   const market = useMarketLive(), groups = useGroupsLive() && !!me, services = useServicesLive(), shops = shopsLive(), sites = sitesLive(), still = useReducedMotion();
   useFocusEffect(useCallback(() => cancel, [cancel]));
@@ -57,7 +60,8 @@ export function OneBar({ onRequest }: { onRequest: (params?: { title?: string; a
     if (!said) { request(''); return; }
     const ad = splitAd(said);
     if (ad) { setText(''); setShown(null); onRequest({ ad: ad.url }); return; }
-    const route = routeOf(said);
+    const route = routeOf(said), point = route.to === 'stop' ? null : pointerFor(said, { services, market, talk: false, easy: true });
+    if (point) { setShown({ say: point.say, point }); return; }
     if (route.to === 'stop') setShown({ say: route.way.say, alarm: route.way.alarm ? (route.way.kind === 'fraud' ? 'fraud' : 'emergency') : undefined, links: route.way.alarm ? [] : route.way.buttons.filter(b => !b.to.startsWith('/customer/anfrage')) });
     else if (route.to === 'search') void search(route.wanted);
     else if (route.to === 'transport') { if (ki && said.split(/\s+/).length > 3) chat(said); else request(route.title); }
@@ -85,6 +89,7 @@ export function OneBar({ onRequest }: { onRequest: (params?: { title?: string; a
     {(busy || !!shown) && <View style={{ gap: 9 }} accessibilityLiveRegion="polite">
       {busy && <T size={14.5} color={C.muted}>Einen Moment …</T>}
       {!!shown?.say && <T size={15.5} color={C.navy}>{shown.say}</T>}
+      {!!shown?.point?.label && <Button small label={shown.point.label} onPress={() => { if (shown.point!.action === 'easy') setLook(true); else router.push(shown.point!.to as any); }} />}
       {shown?.alarm && <AlarmNote kind={shown.alarm} />}
       {!!shown?.hits && <HitList hits={shown.hits} onOpen={to => router.push(to as any)} />}
       {shown?.links?.map(b => <Button key={b.to} small kind="outline" label={b.label} onPress={() => router.push(b.to as any)} />)}
@@ -103,6 +108,7 @@ export function OneBar({ onRequest }: { onRequest: (params?: { title?: string; a
         : <LinkBtn label="KI-Assistent einschalten" size={14.5} onPress={() => router.push('/ki-hilfe' as any)} />)}
     </View>
 
+    <EasySheet visible={look} onClose={() => setLook(false)} />
     <Sheet visible={more} onClose={() => setMore(false)} title="Beispiele">
       {examples.map(e => <Button key={e} small kind="outline" label={e} onPress={() => { setMore(false); setText(e); go(e); }} />)}
     </Sheet>

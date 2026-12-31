@@ -59,6 +59,9 @@ test('Kunde: die eine Leiste – Transport, Notfall, Handwerker, Beispiele', asy
   await ask('Mein Vater ist gestürzt'); // Notfall: feste Antwort statt Anfrage
   await expect(page.getByText(/112/).filter({ visible: true }).first()).toBeVisible();
   await ask('Suche'); await expect(page.getByText('Wonach suchst du genau?').filter({ visible: true })).toBeVisible();
+  await ask('Kann jemand ein Regal aufbauen?'); // Helfer sind in der Demo zu: ehrlich sagen
+  await expect(page.getByText(/Helfer und Handwerker vermitteln wir noch nicht/).filter({ visible: true })).toBeVisible();
+  await ask('Die Schrift ist mir zu klein'); await expect(btn(page, 'Große, einfache Ansicht')).toBeVisible();
   await ask('Sofa'); // Wort allein: Treffer und der Weg zur Anfrage
   await expect(page.getByText(/Zu „Sofa“ finden wir gerade nichts/).filter({ visible: true })).toBeVisible();
   await expect(btn(page, 'Transport für „Sofa“ anfragen')).toBeVisible();

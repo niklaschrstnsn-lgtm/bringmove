@@ -14,6 +14,8 @@ import { Button, Icon, LinkBtn, Photo, Screen, T } from '@/components/ui';
 import { askChat, keepWish, wishOf, type ChatFields } from '@/lib/ai';
 import { canCall, useCall } from '@/lib/call';
 import { keepSpoken } from '@/lib/gespraech';
+import { pointerFor, type Pointer } from '@/lib/pointer';
+import { EasySheet } from '@/components/EasySwitch';
 import { dataOf, haveOf, readPlaces, searchFor, stopFor, type Places, type Wanted } from '@/lib/kigespraech';
 import { Bubble, ChatHead } from '@/components/Bubbles';
 import { useMarketLive } from '@/lib/market';
@@ -36,6 +38,7 @@ export default function AiChat() {
   const [lines, setLines] = useState<Line[]>([]), [fields, setFields] = useState<ChatFields>({}), [places, setPlaces] = useState<Places>(EMPTY), [asking, setAsking] = useState<string | null>(null);
   const [priceWanted, setPriceWanted] = useState(false), [done, setDone] = useState(false), [down, setDown] = useState(''), [text, setText] = useState(''), [busy, setBusy] = useState(false), [stop, setStop] = useState<Stop | null>(null);
   const on = !!me?.ai?.available && me.ai.on, market = useMarketLive(), groups = useGroupsLive(), services = useServicesLive();
+  const [pointer, setPointer] = useState<Pointer | null>(null), [look, setLook] = useState(false); // vorhandene Funktion, die zum Satz passt
   const [wanted, setWanted] = useState<Wanted | null>(null), [hits, setHits] = useState<Hit[]>([]); // Suche erkannt und ihre Treffer
 
   const heard = useRef<(words: string) => void>(() => {});
@@ -44,7 +47,7 @@ export default function AiChat() {
   const reply = (shown: Line[], text: string, listen = true) => { setLines([...shown, { text }]); if (call.active.current) call.say(text, listen); };
 
   const answer = async (words: string) => {
-    mic.cancel(); call.hush(); setText(''); setStop(null); setDown(''); setWanted(null); setHits([]);
+    mic.cancel(); call.hush(); setText(''); setStop(null); setDown(''); setWanted(null); setHits([]); setPointer(null);
     const shown = [...lines, { me: true, text: words }]; setLines(shown);
     const halt = stopFor(words);
     if (halt) { // nichts geht an die KI
@@ -65,6 +68,9 @@ export default function AiChat() {
       reply(shown, !found ? 'Die Suche klappt gerade nicht. Versuch es bitte gleich noch einmal.' : found.length ? `Das habe ich zu ${what} in BringMove gefunden.` : `Zu ${what} finde ich gerade nichts in BringMove.`, false);
       return;
     }
+    // Mitten in einer Anfrage ist „bitte aufbauen“ eine Antwort, kein neuer Wunsch. Ansicht und Vorlesen gehen immer
+    const point = pointerFor(words, { services, market, talk: canCall(), easy: true });
+    if (point && (point.action || (!fields.title && !asking))) { setPointer(point); reply(shown, point.say, false); return; }
     const nextPlaces = readPlaces(words, places, asking, me?.homeAddress); setPlaces(nextPlaces); setBusy(true);
     const r = await askChat({ lines: shown.map(l => ({ me: !!l.me, text: l.text })), fields, have: haveOf(nextPlaces), priceWanted });
     setBusy(false);
@@ -89,9 +95,9 @@ export default function AiChat() {
     if (me.registration.done < me.registration.steps) { router.push('/customer/verify'); return; }
     call.end(); keepSpoken(me.id, dataOf(fields, places)); router.replace(`/customer/request?step=${self ? 1 : 4}&ki=1` as any);
   };
-  const restart = () => { mic.cancel(); call.end(); setFields({}); setPlaces(EMPTY); setAsking(null); setPriceWanted(false); setDone(false); setDown(''); setStop(null); setText(''); setWanted(null); setHits([]); setLines([{ text: 'Gern, von vorn. Was soll transportiert werden?' }]); };
+  const restart = () => { mic.cancel(); call.end(); setFields({}); setPlaces(EMPTY); setAsking(null); setPriceWanted(false); setDone(false); setDown(''); setStop(null); setText(''); setWanted(null); setHits([]); setPointer(null); setLines([{ text: 'Gern, von vorn. Was soll transportiert werden?' }]); };
   /** Foto geschickt: Die KI nennt Gegenstand und Größe, eigene Angaben bleiben stehen */
-  const photo = (uri: string) => { mic.cancel(); setStop(null); setDown(''); setWanted(null); setHits([]); setBusy(true); setLines(x => [...x, { me: true, text: '(Foto geschickt)', photo: uri }]); };
+  const photo = (uri: string) => { mic.cancel(); setStop(null); setDown(''); setWanted(null); setHits([]); setPointer(null); setBusy(true); setLines(x => [...x, { me: true, text: '(Foto geschickt)', photo: uri }]); };
   const seen = (idea: ItemIdea | null, message: string | null) => {
     setBusy(false);
     const say = (text: string) => setLines(x => [...x, { text }]);
@@ -130,6 +136,15 @@ export default function AiChat() {
       {wanted.kind === 'group' && groups && <Button small label="Alle Gruppen ansehen" onPress={() => { call.end(); router.push('/groups' as any); }} />}
       <Button small kind="outline" label="Ich will etwas transportieren" onPress={() => void answer(wanted.item ? `Ich will etwas transportieren: ${wanted.item}` : 'Ich will etwas transportieren')} />
     </View>}
+    {pointer && !busy && <View style={{ gap: 8 }}>
+      {!!pointer.label && <Button small label={pointer.label} onPress={() => {
+        if (pointer.action === 'easy') { setLook(true); return; }
+        if (pointer.action === 'talk') { setPointer(null); mic.cancel(); call.start(pointer.say); return; }
+        call.end(); router.push(pointer.to as any);
+      }} />}
+      <Button small kind="outline" label="Ich will etwas transportieren" onPress={() => void answer('Ich will etwas transportieren')} />
+    </View>}
+    <EasySheet visible={look} onClose={() => setLook(false)} />
     {stop?.alarm && <AlarmNote kind={stop.alarm} />}
     {!!stop?.links.length && <View style={{ gap: 8 }}>{stop.links.map(b => <Button key={b.to} small kind="outline" label={b.label} onPress={() => router.push(b.to as any)} />)}</View>}
     {!!down && <View style={{ gap: 8 }} accessibilityLiveRegion="polite"><T size={15} color={C.navy}>{down}</T><Button small label="Selbst weiter ausfüllen" onPress={() => finish(true)} /></View>}

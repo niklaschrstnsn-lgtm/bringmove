@@ -1,5 +1,6 @@
 /* Die KI führt das Gespräch (customer/ki.tsx, docs/KI_GESPRAECH.md). Die Antworten von Mistral sind nachgestellt, es geht nichts ins Internet. */
 import { test, expect, type Page } from '@playwright/test';
+import { pointerFor } from '../../../app/src/lib/pointer';
 import { du, haveOf, readPlaces, searchFor, stopFor } from '../../../app/src/lib/kigespraech';
 import { back, btn, email, fill, itemBasics, logout, open, register, sell, skipBoost, verifyCustomer, watchErrors, withPhoto } from './helpers';
 
@@ -123,4 +124,27 @@ test('Mit der KI sprechen: Sie liest vor, hört zu und antwortet, bis man aufleg
   await shot(page, 'sprechen');
   await btn(page, 'Auflegen').click(); await expect(btn(page, 'Mit der KI sprechen')).toBeVisible();
   expect(sent).toHaveLength(2);
+});
+
+test('Die App zeigt, was BringMove schon kann: Regeln', () => {
+  const all = { services: true, market: true, talk: true, easy: true }, none = { services: false, market: false, talk: false, easy: false };
+  for (const [said, label] of [['Kann jemand ein Regal aufbauen?', 'Helfer anfragen'], ['Mein Garten muss gemacht werden.', 'Helfer anfragen'], ['Ich brauche eine Reinigungskraft', 'Helfer anfragen'],
+    ['Kannst du das für mich verkaufen?', 'Artikel verkaufen'], ['Ich möchte mein altes Fahrrad loswerden.', 'Artikel verkaufen'], ['Ich kenne mich mit Apps nicht aus.', 'Große, einfache Ansicht'], ['Kannst du mir das vorlesen?', 'Mit der KI sprechen']])
+    expect.soft(pointerFor(said, all)?.label, said).toBe(label);
+  for (const said of ['Ich muss ein Sofa bringen lassen', 'Kann jemand mein Bett abbauen und mitnehmen?', 'Gartenmöbel nach Mainz', 'Ein Sofa', 'Ich brauche jemanden, der mein Sofa holt', 'Rheinstraße 12, 64283'])
+    expect.soft(pointerFor(said, all), said).toBeNull();
+  // Zu ist zu: ehrlich sagen, kein Knopf
+  expect(pointerFor('Kannst du das verkaufen?', none)).toMatchObject({ say: expect.stringContaining('noch nicht offen') });
+  expect(pointerFor('Kann jemand ein Regal aufbauen?', none)?.label).toBeUndefined();
+});
+
+test('Die App zeigt, was BringMove schon kann: im Chat, ohne die KI zu fragen', async ({ page }) => {
+  const sent = await mistral(page, []);
+  await start(page, 'Zora', 'Ich kenne mich mit Apps nicht aus');
+  await expect(seen(page, 'BringMove gibt es auch groß und einfach')).toBeVisible();
+  await write(page, 'Kann jemand ein Regal aufbauen?');
+  await expect(seen(page, /Helfer und Handwerker vermitteln wir noch nicht/)).toBeVisible();
+  await write(page, 'Ich kenne mich mit Apps nicht aus');
+  await btn(page, 'Große, einfache Ansicht').click(); await expect(seen(page, 'Sind Sie sicher?')).toBeVisible();
+  expect(sent).toHaveLength(0);
 });
