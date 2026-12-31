@@ -1,3 +1,4 @@
+import { orderState } from '@/lib/orderstate';
 import { withAgreed } from '@/components/CarryPledge';
 import { DetailRows } from '@/components/RequestDetails';
 import { LiveBadge } from '@/components/LiveShare';
@@ -55,12 +56,12 @@ export default function OrderDetail() {
         {o.issue.stage === 'pickup' && <LinkBtn label="Kostenlos stornieren" color={C.red} onPress={() => setCancel(true)} />}</Task>}
       <CourierNow o={o} />
       {sendCode && <PickupCodeTask o={o} />}
-      {IDX[o.status] != null && <Card padded><StatusSteps labels={['Bestätigt', 'Abholung', 'Unterwegs', 'Zustellung']} current={IDX[o.status]} /></Card>}
+      {IDX[o.status] != null && <Card padded><StatusSteps labels={['Gebucht', 'Abholung', 'Unterwegs', 'Zustellung']} current={IDX[o.status]} /></Card>}
       {o.status === 'open' && o.direct?.waiting && <Soft style={{ gap: 8 }}><Chip label="Direktbuchung · Warte auf Bestätigung" tone="blue" dot />
         <T>{o.direct.driver?.company ?? o.direct.driver?.name} bestätigt deine Buchung (Gesamtpreis <T w="bold">{money(o.direct.price)}</T>, „{o.direct.listingTitle}“). Du wirst benachrichtigt.</T>
         <T size={13} color={C.muted}>Kann der Kurier nicht, wird deine Anfrage automatisch für alle Kuriere in der Nähe sichtbar.</T>
         <LinkBtn label="Buchung zurückziehen" color={C.red} size={14} onPress={() => setCancel(true)} /></Soft>}
-      {o.status === 'open' && !o.direct?.waiting && <Soft style={{ gap: 8 }}><Chip label={o.reopened ? 'Wieder offen' : 'Warte auf Angebote'} tone="blue" dot /><T>{o.offerCount ? `${o.offerCount} Angebot${o.offerCount === 1 ? '' : 'e'}` : 'Noch keine Angebote'} · veröffentlicht {ago(o.createdAt)}</T>
+      {o.status === 'open' && !o.direct?.waiting && <Soft style={{ gap: 8 }}><Chip label={orderState(o).label} tone={o.offerCount ? 'green' : 'blue'} dot /><T>{orderState(o).text} Veröffentlicht {ago(o.createdAt)}.</T>
         {o.offerCount ? <OfferFaces id={o.id} /> : <WaitBar label="Warten auf Angebote" />}
         {o.offerCount > 0 && <Button label="Angebote vergleichen" onPress={() => router.push(`/customer/offers/${o.id}`)} />}
         {o.canEdit && <Button label="Anfrage bearbeiten" kind="outline" onPress={() => router.push({ pathname: '/customer/request', params: { edit: o.id } })} />}
@@ -86,7 +87,7 @@ export default function OrderDetail() {
         {o.express && o.status === 'open' && <Row icon="clock" label="Sofort-Transport" value={o.express.offersOpen ? o.express.offerLabel : 'Angebotszeit vorbei'} />}
         {o.items && <View><Row icon="box" label="Gegenstände" value={`${o.items.pieces} Teile`} />
           <View style={{ paddingHorizontal: 16, paddingBottom: 14, marginTop: -4 }}><ItemsList items={o.items} stage={o.status === 'delivered' ? 'delivery' : ['in_transit', 'at_dropoff'].includes(o.status) ? 'pickup' : undefined} /></View></View>}
-        {!!o.weight && <Row icon="box" label="Gewicht" value={weightLabel(o.weight)} />}
+        {!!o.weight && <Row icon="box" label="Gewicht" value={weightLabel(o.weight)} />}        {!!o.dims && <Row icon="expand" label="Maße" value={[o.dims.length, o.dims.width, o.dims.height].map(v => v || '?').join(' × ') + ' cm'} />}
         {!!o.ad && <Row icon="send" label="Anzeige" value={o.ad.site ?? 'Link'} onPress={() => { void Linking.openURL(o.ad!.url); }} />}
         {!!o.notes && <Row icon="doc" label="Hinweise" value={<T raw w="medium" size={15} style={{ textAlign: 'right', flexShrink: 1, maxWidth: '55%' }}>{o.notes}</T>} />}
       </List>

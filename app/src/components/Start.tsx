@@ -1,4 +1,5 @@
 /* Bausteine der Startseite (Landingpage + Einstieg für Kunden und Fahrer) */
+import { orderState } from '@/lib/orderstate';
 import { useState, type ReactNode } from 'react';
 import { LEGAL_LABEL, openLegal } from '@/lib/legal';
 import { Image, ImageBackground, Pressable, View, useWindowDimensions } from 'react-native';
@@ -156,15 +157,11 @@ export function HelpCard() {
 }
 
 /* ---------- Laufende Aufträge (nur echte Daten) ---------- */
-const STATUS: Record<string, { label: string; tone: 'blue' | 'green' | 'orange' }> = {
-  open: { label: 'Warte auf Angebote', tone: 'blue' }, confirmed: { label: 'Bestätigt', tone: 'green' }, at_pickup: { label: 'Kurier am Abholort', tone: 'blue' },
-  in_transit: { label: 'Unterwegs', tone: 'blue' }, at_dropoff: { label: 'Kurier am Lieferort', tone: 'orange' },
-};
 /** Kurier ist zur Abholung losgefahren, aber noch nicht da */
 export const onWay = (o: Order) => o.status === 'confirmed' && !!o.times.setOff;
 /** Stand, Kurzinfo und Ziel eines laufenden Auftrags */
 export function runningInfo(o: Order) {
-  const st = o.status === 'open' && o.offerCount ? { label: `${o.offerCount} Angebot${o.offerCount > 1 ? 'e' : ''}`, tone: 'green' as const } : onWay(o) ? { label: 'Kurier auf dem Weg zur Abholung', tone: 'blue' as const } : STATUS[o.status];
+  const { label, tone } = orderState(o), st = { label, tone: tone === 'grey' ? 'blue' as const : tone };
   const info = o.status === 'in_transit' ? `Lieferung nach ${short(o.drop.district)}` : o.status === 'open' ? `${short(o.pickup.district)} → ${short(o.drop.district)}` : o.window.label;
   const to = o.status === 'open' && o.offerCount ? `/customer/offers/${o.id}` : o.status === 'in_transit' ? `/customer/track/${o.id}` : o.status === 'at_dropoff' ? `/customer/code/${o.id}` : `/customer/order/${o.id}`;
   return { ...st, info: `${info}${o.driver ? ` · ${o.driver.name}` : ''}`, to };

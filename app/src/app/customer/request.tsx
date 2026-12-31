@@ -27,7 +27,7 @@ import { useQuery } from '@tanstack/react-query';
 import { get, post } from '@/lib/api';
 
 import { usePlace, zipOk, zipProblem, type Place } from '@/lib/places';
-import { publishDraft, saveRequest, reqFromOrder, reqFromTalk, dayToDate, dateToDay, dayText, isDay, isIsoDay, MAX_DAYS, type Req } from '@/lib/draft';
+import { publishDraft, saveRequest, dimsBody, reqFromOrder, reqFromTalk, dayToDate, dateToDay, dayText, isDay, isIsoDay, MAX_DAYS, type Req } from '@/lib/draft';
 import { spokenFor } from '@/lib/gespraech';
 import { DayPicker } from '@/components/DayPicker';
 import { ASK_ITEM, forbiddenItem, FORBIDDEN_TEXT, itemRule } from '@/lib/regeln';
@@ -46,6 +46,7 @@ function errorsFor(r: Req, step: number, slotsOn: (day: string) => string[], pl:
     });
     if (!r.category) e.category = 'Bitte wähle eine Kategorie.';
   } else if (step === 1 && !r.purchaseId) {
+    if (Object.values(r.dims ?? {}).some(v => v && !(/^\d{1,3}$/.test(v.trim()) && +v >= 1 && +v <= 600))) e.dims = 'Bitte Maße als ganze Zentimeter angeben (1 bis 600).';
     if (r.title.trim().length < 3) e.title = 'Bitte gib eine Bezeichnung ein.';
     else if (forbiddenItem(r.title)) e.title = FORBIDDEN_TEXT;
     if (!r.category) e.category = 'Bitte wähle eine Kategorie.';
@@ -126,6 +127,19 @@ const RANK: Record<string, number> = { XS: 0, S: 1, M: 2, L: 3 };
 const MARKET_CAT: Record<string, string> = { moebel: 'Möbel', haushalt: 'Elektrogeräte', elektronik: 'Elektrogeräte', fahrrad: 'Fahrrad & Sport', sport: 'Fahrrad & Sport' };
 
 /** Gewicht aus der Anzeige übernehmen; „Schwer“ schlägt wie im Formular 1 Helfer vor */
+const dimsLine = (d: { length: number; width: number; height: number }) => [d.length, d.width, d.height].map(v => v || '?').join(' × ') + ' cm';
+/** Echte Zahl: so viele Kuriere fragen wir an, wenn der Kunde abschickt. Nie Namen, nie „gefunden“. */
+function CourierCount({ n, dims, big }: { n: number; dims: boolean; big: boolean }) {
+  return <View accessibilityLabel="Passende Kuriere" style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingHorizontal: 4 }}>
+    <Glyph name="users" size={28} />
+    <View style={{ flex: 1, gap: 2 }}>
+      <T w="semibold" size={15} color={C.navy}>{n ? `${n} ${n === 1 ? 'Kurier' : 'Kuriere'} mit passendem Fahrzeug in der Gegend` : 'Gerade kein passender Kurier gemeldet'}</T>
+      <T size={13} color={C.navySoft}>{n ? 'Wenn du abschickst, fragen wir sie an. Zugesagt hat damit noch niemand.' : 'Du kannst trotzdem abschicken. Kuriere, die später online gehen, sehen deine Anfrage.'}{n && big && !dims ? ' Mit Maßen fragen wir nur die an, bei denen es sicher passt.' : ''}</T>
+    </View></View>;
+}
+/** Maße aus dem Inserat (Breite, Tiefe, Höhe in cm), nur was der Verkäufer eingetragen hat */
+const dimsFromAttrs = (a?: Record<string, string | number> | null) => { const v = (k: string) => (a?.[k] != null && a[k] !== '' ? String(a[k]) : '');
+  return a && (v('width') || v('depth') || v('height')) ? { dims: { length: v('width'), width: v('depth'), height: v('height') } } : {}; };
 const weightFromItem = (w: string | null | undefined, helpers?: number) => w ? { weight: w, ...(w === 'heavy' && !helpers ? { helpers: 1 } : {}) } : {};
 
 /** Anzeigen-Link übernehmen: Titel, Kategorie und Größe nur vorschlagen, wenn der Kunde dort noch nichts eingetragen hat */
@@ -169,7 +183,7 @@ function Wizard({ ki, edit, step0, saved, from, listing, item, purchase, ad, tit
       sellerName: store.name, sellerPhone: store.businessInfo?.phone ?? '', notes: `Abholung im Laden „${store.name}“. Die Ware ist direkt beim Laden bezahlt, nicht beim Kurier.` };
     // Marktplatz-Kauf: Artikel und Stadtteil des Verkäufers übernehmen
     if (item) return { ...withHome, title: item.title.slice(0, 80), category: MARKET_CAT[item.category] ?? 'Sonstiges', size: item.size, pickupZip: item.zip, sellerName: item.seller?.name ?? '',
-      value: item.price ? String(item.price).replace('.', ',') : '', notes: `Marktplatz-Kauf „${item.title}“. Bezahlung des Artikels privat, nicht beim Kurier.`, ...weightFromItem(item.weight, withHome.helpers) };
+      value: item.price ? String(item.price).replace('.', ',') : '', notes: `Marktplatz-Kauf „${item.title}“. Bezahlung des Artikels privat, nicht beim Kurier.`, ...weightFromItem(item.weight, withHome.helpers), ...dimsFromAttrs(item.attrs) };
     // Start mit Anzeigen-Link (z. B. /customer/request?ad=…): neue Anfrage, Vorschlag aus dem Link
     // … oder mit einer Bezeichnung aus dem Suchfeld der Startseite (?title=…); unbekannte Begriffe: Kategorie und Größe wählt der Kunde selbst
     const start = ad && adGuess(ad) ? fillFrom({ ...withHome, adUrl: ad }, {}, readAd(ad, '')).req : title?.trim() ? { ...withHome, title: title.trim().slice(0, 80), ...(textGuess(title) ?? { category: '', size: '' }) }
@@ -190,6 +204,9 @@ function Wizard({ ki, edit, step0, saved, from, listing, item, purchase, ad, tit
     ...(need !== 'any' ? { vehicleNeed: need } : {}),
     ...(r.multi && r.items?.length ? { items: r.items.map(i => ({ quantity: i.quantity, size: i.size })) } : {}) };
   const estimate = useQuery({ queryKey: ['estimate', JSON.stringify(estBody)], queryFn: () => post<{ min: number; max: number; modes?: Mode[] }>('/orders/estimate', estBody), enabled: (!listing || listing.mode !== 'car') && !!r.category && !!r.size, staleTime: 60_000 });
+  // Wie viele Kuriere würden wir anfragen? (cargo.ts) Gleiche Regeln wie die Meldung beim Abschicken, nur die Zahl
+  const fitBody = { ...estBody, dims: r.multi ? null : dimsBody(r.dims), ...(r.day && r.slot && !isExpress ? { date: dayToDate(r.day), slot: r.slot } : {}) };
+  const fit = useQuery({ queryKey: ['fit', JSON.stringify(fitBody)], queryFn: () => post<{ couriers: number | null; checkedDims?: boolean }>('/orders/fit', fitBody), enabled: !listing && !edit && /^\d{5}$/.test(r.pickupZip) && !!r.size, staleTime: 30_000 });
   // Festpreis mit Rad oder zu Fuß: vor dem Buchen sagen, wenn Strecke, Gewicht oder Stückzahl nicht passen (prüft auch das Backend)
   const tooMuch = !!listing?.limits && !!estimate.data?.modes && !estimate.data.modes.includes(listing.mode);
   const [step, setStep] = useState(saved ? Math.min(saved.step, oldTime ? 3 : 4) : ki && !spokenFor(me?.id) ? 1 : step0);
@@ -388,6 +405,10 @@ function Wizard({ ki, edit, step0, saved, from, listing, item, purchase, ad, tit
           return { ...x, weight: k, helpers: k === 'heavy' && !(x.helpers ?? 0) && maxHelpers > 0 ? 1 : x.helpers };
         })} />
         {r.weight === 'heavy' && (listing ? listing.helpers > 0 : true) && <T size={13} color={C.muted}>Wir haben 1 Helfer vorgeschlagen – in Schritt 3 bei „Tragehilfe“ änderbar.</T>}
+        {!r.multi && (['M', 'L'].includes(r.size) || r.category === 'Möbel') && <><Label>Maße in cm (optional)</Label>
+          <View style={{ flexDirection: 'row', gap: 8 }}>{([['length', 'Länge'], ['width', 'Breite'], ['height', 'Höhe']] as const).map(([k, l]) =>
+            <Field key={k} half label={l} value={r.dims?.[k] ?? ''} onChangeText={(v: string) => setR(x => ({ ...x, dims: { ...x.dims, [k]: v.replace(/[^\d]/g, '').slice(0, 3) } }))} keyboardType="number-pad" suffix="cm" />)}</View>
+          {errs.dims ? <ErrorText>{errs.dims}</ErrorText> : <T size={13} color={C.muted}>Damit fragen wir nur Kuriere an, in deren Fahrzeug es passt.</T>}</>}
         {!purchase && <>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><T w="bold" size={16} color={C.navy}>Fotos (optional, aber hilfreich)</T><Pressable accessibilityRole="button" accessibilityLabel="Tipps zu Fotos" onPress={() => setPhotoInfo(true)} hitSlop={8}><IconFill name="info" size={20} /></Pressable></View>
         <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -475,7 +496,7 @@ function Wizard({ ki, edit, step0, saved, from, listing, item, purchase, ad, tit
         {tooMuch && listing?.limits && <Info icon="alert">{`Das passt nicht zu diesem Angebot. ${comesWith(listing).split(' · ')[0]}: höchstens ${listing.limits.pieces} Teile, ${listing.limits.kg}\u00A0kg und ${listing.limits.km}\u00A0km. Ändere deine Angaben oder stell eine normale Anfrage.`}</Info>}
         <Lines>
         <Sum big icon={CAT_ICON[r.category] ?? 'box'} label={r.multi && !purchase ? `Gegenstände (${piecesIn(r.items ?? [])} Teile)` : r.title}
-          value={r.multi && !purchase ? `${(r.items ?? []).map(itemLine).join('\n')}\n${r.category} · Größtes Teil: ${sizeName(r.size)} · Gewicht: ${weightLabel(r.weight ?? 'unknown')}` : `1 Stück · ${r.category} · Größe: ${sizeName(r.size)}\nGewicht: ${weightLabel(r.weight ?? 'unknown')}`}
+          value={r.multi && !purchase ? `${(r.items ?? []).map(itemLine).join('\n')}\n${r.category} · Größtes Teil: ${sizeName(r.size)} · Gewicht: ${weightLabel(r.weight ?? 'unknown')}` : `1 Stück · ${r.category} · Größe: ${sizeName(r.size)}\nGewicht: ${weightLabel(r.weight ?? 'unknown')}${dimsBody(r.dims) ? `\nMaße: ${dimsLine(dimsBody(r.dims)!)}` : ''}`}
           image={r.photos[0] ? r.photos[0].local ?? r.photos[0].url : undefined} onPress={() => setStep(1)} />
         <Sum icon="pin" label="Abholung" value={`${r.pickupStreet}, ${zipName(r.pickupZip)}`} onPress={purchase ? undefined : () => setStep(2)} />
         <Sum icon="pin" label="Lieferung" value={`${r.dropStreet}, ${zipName(r.dropZip)}`} onPress={() => setStep(3)} />
@@ -500,6 +521,7 @@ function Wizard({ ki, edit, step0, saved, from, listing, item, purchase, ad, tit
             <T size={13} color={C.navySoft}>{fees.direct ? 'Nur zur Orientierung, ohne Gebühren.' : 'Inkl. Servicegebühr, nur zur Orientierung.'} Kuriere schicken dir ihre eigenen Preise, du wählst aus.</T>
             {(estimate.data.modes?.length ?? 0) > 1 && <View style={{ marginTop: 6, gap: 4 }}><T size={13} w="semibold" color={C.navy}>Liefern können:</T><ModeLine modes={estimate.data.modes!} color={C.navy} /></View>}</View>
         </View>}
+        {!listing && !edit && fit.data?.couriers != null && <CourierCount n={fit.data.couriers} dims={!!fit.data.checkedDims} big={['M', 'L'].includes(r.size)} />}
         {netErr ? <Soft style={{ flexDirection: 'row', gap: 14 }}><Icon name="wifiOff" size={40} /><View style={{ flex: 1 }}><T w="bold" size={18} color={C.navy}>Verbindung unterbrochen</T><T color={C.muted}>Deine Eingaben bleiben gespeichert. Bitte versuche es erneut.</T></View></Soft>
           : <Info>{listing ? `Nur ${listing.driver?.company ?? listing.driver?.name} sieht deine Buchung – zunächst nur mit Stadtteil. Nach der Bestätigung gilt der Festpreis von ${money(listing.price)}. Kann der Kurier nicht, wird deine Anfrage für alle Kuriere sichtbar.` : 'Kuriere sehen vorerst nur den Stadtteil. Die genaue Adresse wird erst nach deiner Bestätigung freigegeben.'}</Info>}
         {!listing && !edit && <ContractNotice variant="request" />}

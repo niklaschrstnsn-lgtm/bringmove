@@ -13,6 +13,7 @@ import { fitsSchedule } from './availability.ts';
 import { fittingModes, tripKmOf, type Mode } from './modes.ts';
 import { vehicleInfo } from './vehicles.ts';
 import { limitReached } from './privatelimit.ts';
+import { rememberReach } from './cargo.ts';
 
 // Format nicht umbauen: website/build.mjs liest RADIUS_OPTIONS per Regex
 export const RADIUS_OPTIONS = [2, 5, 10, 15, 25, 50];
@@ -42,19 +43,30 @@ const fitsText = (d: Row, mode: Mode) => mode === 'car' && !vehicleInfo(d).fits 
 
 /** Fahrer im Umkreis über eine neue oder wieder freie Anfrage informieren */
 /** Meldet die Anfrage allen passenden Kurieren und gibt zurück, wie viele das waren */
+/** Welche Kuriere würden wir zu dieser Anfrage gerade anfragen? Gleiche Regeln für die Meldung und für die Zahl vor dem Abschicken.
+ *  Ohne Datum (z. B. auf einer Inseratsseite) zählt der Kalender nicht. */
+export function fittingCouriers(o: Row, exceptDriver?: string | string[] | null): { d: Row; mode: Mode }[] {
+  const drivers = all(`SELECT * FROM drivers WHERE verification = 'verified' AND selfie_status = 'ok' AND (online = 1 OR notify_offline = 1)`);
+  const out: { d: Row; mode: Mode }[] = [];
+  for (const d of drivers) {
+    if ([exceptDriver].flat().includes(d.user_id) || d.user_id === o.customer_id || !testVisible(o, d.user_id) || !inRadius(d, o) || (o.win_date && !fitsSchedule(d, o.win_date, o.win_slot))) continue;
+    const [mode] = fittingModes(d, o, tripKmOf(o));
+    if (!mode) continue; // passt nicht zu Transportart/Fahrzeug (auch nach Maßen, cargo.ts)
+    if (limitReached(d.user_id)) continue; // privat und Jahresgrenze erreicht: kann gerade nichts annehmen
+    out.push({ d, mode });
+  }
+  return out;
+}
+
 export function notifyNearby(o: Row, kind: 'new' | 'reopened' | 'changed', exceptDriver?: string | string[] | null): number {
   let sent = 0;
-  const drivers = all(`SELECT * FROM drivers WHERE verification = 'verified' AND selfie_status = 'ok' AND (online = 1 OR notify_offline = 1)`);
   // Sofort-Transport (express.ts): nur solange die Angebotsfrist läuft
   const express = expressOf(o.id);
   if (express && now() >= express.offer_deadline_at) return 0;
-  for (const d of drivers) {
-    if ([exceptDriver].flat().includes(d.user_id) || d.user_id === o.customer_id || !testVisible(o, d.user_id) || !inRadius(d, o) || !fitsSchedule(d, o.win_date, o.win_slot)) continue;
-    const [mode] = fittingModes(d, o, tripKmOf(o));
-    if (!mode) continue; // passt nicht zu Transportart/Fahrzeug
-    if (limitReached(d.user_id)) continue; // privat und Jahresgrenze erreicht: kann gerade nichts annehmen
+  for (const { d, mode } of fittingCouriers(o, exceptDriver)) {
     const dist = distanceKm(d, o);
     sent++;
+    rememberReach(o.id, d.user_id);
     notify(d.user_id, {
       type: 'new_request',
       title: express ? `Sofort-Transport in deiner Nähe – Angebote bis ${hm(express.offer_deadline_at)} Uhr` : kind === 'new' ? 'Neue Transportanfrage in deiner Nähe' : kind === 'changed' ? 'Geänderte Anfrage in deiner Nähe' : 'Auftrag in deiner Nähe wieder frei',

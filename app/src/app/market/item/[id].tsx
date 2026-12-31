@@ -75,6 +75,10 @@ export default function ItemScreen() {
   const meta = useMarketMeta();
   const { run, busy, error, setError } = useAction();
   const q = useQuery({ queryKey: ['market-item', id], queryFn: () => get<MarketItem>(`/market/items/${id}`) });
+  // Wie viele Kuriere in der Gegend des Verkäufers hätten ein passendes Fahrzeug? (nur die Zahl, cargo.ts)
+  const it = q.data, a = it?.attrs ?? {}, cm = (k: string) => Number(a[k]) || 0;
+  const fitBody = it ? { pickupZip: it.zip, size: it.size, weight: it.weight ?? 'unknown', ...(cm('width') || cm('depth') || cm('height') ? { dims: { length: cm('width'), width: cm('depth'), height: cm('height') } } : {}) } : null;
+  const fit = useQuery({ queryKey: ['fit', JSON.stringify(fitBody)], queryFn: () => post<{ couriers: number | null }>('/orders/fit', fitBody), enabled: !!it?.bringmove && !it.mine && it.kind !== 'wanted', staleTime: 60_000 });
   const [sheet, setSheet] = useState<SheetKind>(null), [imprint, setImprint] = useState(false);
   const [handover, setHandover] = useState<'pickup' | 'bringmove'>('pickup');
   const [privateOk, setPrivateOk] = useState(false);
@@ -159,7 +163,7 @@ export default function ItemScreen() {
         {i.attributes.map(a => <Row key={a.label} icon={a.label === 'Maße' ? 'expand' : 'task'} label={a.label} value={a.value} />)}
         {!!weightLabel(i.weight) && <Row icon="users" label="Gewicht" value={weightLabel(i.weight)} />}
       </List>
-      {i.bringmove && !i.mine && !wanted && <Info>Lieferung mit BringMove: Ein Kurier aus deiner Region holt den Artikel ab und bringt ihn zu dir – ca. {money(i.transport.from)}–{money(i.transport.to)} je nach Kurier. Den Transport buchst du, sobald der Verkäufer zugesagt hat.</Info>}
+      {i.bringmove && !i.mine && !wanted && <Info>Lieferung mit BringMove: Ein Kurier aus deiner Region holt den Artikel ab und bringt ihn zu dir – ca. {money(i.transport.from)}–{money(i.transport.to)} je nach Kurier. Den Transport buchst du, sobald der Verkäufer zugesagt hat.{fitText(fit.data?.couriers)}</Info>}
       {!i.mine && <SellerCard i={i} />}
       {!i.mine && !wanted && <SellerTypeNote business={i.business} />}
       {i.businessInfo && <><List><Row icon="doc" label={i.mine ? 'Dein Impressum' : 'Impressum & Widerruf'} value={imprint ? 'schließen' : 'ansehen'} onPress={() => setImprint(!imprint)} /></List>{imprint && <Impressum b={i.businessInfo} />}</>}
@@ -262,3 +266,5 @@ export default function ItemScreen() {
     </Screen>
   );
 }
+/** Zusatz zur Lieferung: echte Zahl passender Kuriere, ohne Zusage */
+const fitText = (n: number | null | undefined) => n ? ` In der Gegend des Verkäufers fahren gerade ${n} ${n === 1 ? 'Kurier' : 'Kuriere'} mit passendem Fahrzeug.` : '';

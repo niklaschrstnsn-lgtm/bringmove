@@ -55,7 +55,7 @@ test('Direkt bezahlen: Kunde sieht nur den Lieferpreis, Kurier bestätigt das Ge
   await shot(page, '1-kunde-buchen');
   await consentWithdrawal(page);
   await btn(page, 'Zahlungspflichtig buchen').click();
-  await expect(text(page, 'Bestätigt')).toBeVisible();
+  await expect(text(page, 'Gebucht')).toBeVisible();
   const pickup = await readCode(page, 'Abholcode für den Verkäufer');
   await back(page); await logout(page);
 
