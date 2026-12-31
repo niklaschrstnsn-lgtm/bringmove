@@ -47,6 +47,7 @@ export default function OrderDetail() {
   const sendCode = codeToSend(o); // Verkäufer ohne Handynummer: Kunde schickt den Abholcode selbst
   return (
     <Screen header={<HeaderSub title="Auftrag" />}>
+      {o.test && <Info icon="info">Testauftrag: Nur Kuriere mit Testkonto sehen ihn. Andere Kuriere werden nicht benachrichtigt.</Info>}
       {o.delay?.status === 'pending' && d && <Task icon="clock" title={`${d.name} verspätet sich`} text={`Neue Ankunftszeit: ${o.delay.time} Uhr statt ${o.window.slot} Uhr`}><Button label="Antworten" onPress={() => router.push(`/customer/delay/${o.id}`)} style={{ marginTop: 8 }} /></Task>}
       {o.issue && !o.issue.resolved && <Task icon="alert" kicker="Wichtig" title={o.issue.stage === 'pickup' ? 'Abholung war nicht möglich' : 'Übergabe war nicht möglich'}
         text={`${o.issue.label}${o.issue.note ? ` – ${o.issue.note}` : ''}. ${o.issue.stage === 'pickup' ? 'Wähle einen neuen Termin oder storniere kostenlos.' : 'Wähle einen neuen Liefertermin.'}`}>
