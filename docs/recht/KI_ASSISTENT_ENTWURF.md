@@ -1,6 +1,6 @@
 # KI-Assistent: Anbieter und Datenschutztext (Entwurf)
 
-Stand: 31.12.2026. **Nicht veröffentlichen, bevor der Eigentümer den Text freigegeben hat.** Nicht anwaltlich geprüft.
+Stand: 31.12.2026. **Der Eigentümer hat den Datenschutztext am 31.12.2026 freigegeben.** Er geht erst zusammen mit der eingeschalteten KI-Hilfe online. Nicht anwaltlich geprüft.
 
 Codewort: Der Eigentümer hat am 31.12.2026 in seiner eigenen Nachricht „Verschmelzen“ geschrieben. Schritt 1 aus `docs/VERSCHMELZEN.md` ist geprüft und steht auf STOPP, bis die Punkte unten erledigt sind. Entscheidung des Eigentümers am selben Tag: Mistral, EU-Server, höchstens 10 € im Monat.
 
@@ -47,3 +47,13 @@ Offen: Liste der Unterauftragnehmer (Trust Center) ansehen; mit dem Schlüssel p
 > **Keine Entscheidung durch die KI:** Sie macht nur Vorschläge. Du prüfst sie und schickst die Anfrage selbst ab. Sie bucht, bezahlt und storniert nie.
 >
 > Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Du kannst sie jederzeit im Profil mit Wirkung für die Zukunft widerrufen. Danach wird nichts mehr gesendet.
+
+## Stand der Umsetzung (31.12.2026)
+- Sicherungspunkt: `main` = `c278ec8`, Prototyp `prototype/all-in-one` = `486e123` (nur gelesen). Der Tag `vor-verschmelzen-2026-12-31` ließ sich aus der Cloud-Umgebung nicht hochladen (403).
+- Fertig: `backend/src/assistant.ts` (Filter, Aufruf beim EU-Server, Prüfung der Antwort), noch mit nichts verbunden. Nur mit nachgestellten Antworten getestet, noch nicht mit einem echten Schlüssel.
+
+## Vorgelegte Datenbankänderungen (noch NICHT freigegeben, noch nicht gebaut)
+1. `ai_consents`: Konto, Fassung des Zustimmungstextes, zugestimmt am, widerrufen am. Wird mit dem Konto gelöscht.
+2. `ai_calls`: Konto, Zeit, Zweck, Modell, Menge, Kosten, Ergebnis. Nie der Text. Löschung nach 90 Tagen und mit dem Konto.
+
+Bestehende Tabellen und Daten bleiben unverändert. Geplante Grenzen: 10 € im Monat insgesamt, 30 Aufrufe je Konto und Tag.
