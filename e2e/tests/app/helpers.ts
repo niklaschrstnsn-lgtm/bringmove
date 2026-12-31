@@ -304,7 +304,9 @@ export async function home(page: Page) {
   const on = page.getByRole('tab', { selected: true });
   await on.first().waitFor({ timeout: 3000 }).catch(() => {}); // Leiste braucht nach „Zurück“ einen Moment
   if (await on.count()) await on.last().click();
-  await expect(page.getByText('Wie können wir dir helfen?').filter({ visible: true }).first()).toBeInViewport();
+  const title = page.getByText('Wie können wir dir helfen?').filter({ visible: true }).first();
+  await title.scrollIntoViewIfNeeded(); // die Seite ist länger als das Handy, sie kann weiter unten stehen
+  await expect(title).toBeInViewport();
 }
 
 /** Marktplatz: verkaufen / Gesuch aufgeben – Kunden über „Anfragen“ in der Leiste, sonst über den Knopf auf der Seite */

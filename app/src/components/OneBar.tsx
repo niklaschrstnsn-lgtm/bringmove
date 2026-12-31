@@ -92,7 +92,7 @@ export function OneBar({ onRequest }: { onRequest: (params?: { title?: string; a
     </View>}
 
     {!shown && !busy && <Pressable onPress={() => setMore(true)} accessibilityRole="button" accessibilityLabel="Beispiele für deine Suche" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 22, backgroundColor: paint('#EAF0FD'), borderWidth: 1, borderColor: line('#EAF0FD'), opacity: pressed ? 0.75 : 1 })}>
-      <Icon name="info" size={28} color={C.blue} />
+      <Icon name="help" size={28} color={C.blue} />
       <View style={{ flex: 1, gap: 2 }}><T w="bold" size={15.5} color={C.navy}>Beispiele für deine Suche:</T><T size={14} color={C.muted}>{examples.slice(0, 4).map(e => `„${e}“`).join(', ')} …</T></View>
       <Icon name="right" size={20} color={C.blue} />
     </Pressable>}
