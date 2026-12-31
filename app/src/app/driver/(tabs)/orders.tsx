@@ -14,8 +14,9 @@ import { MarketLocked, OtherJobs, marketOpen, useOtherJobs } from '@/components/
 import { FadeIn } from '@/components/anim';
 import { SearchStrip } from '@/components/Searching';
 import { useNow } from '@/lib/hooks';
+import { MODE_LABEL } from '@/components/Modes';
 
-const SORTS: Record<string, string> = { new: 'Neueste zuerst', distance: 'Nächste zuerst', time: 'Frühestes Zeitfenster', price: 'Geringster Warenwert' };
+const SORTS: Record<string, string> = { new: 'Neueste zuerst', distance: 'Nächste zuerst', time: 'Frühestes Zeitfenster', price: 'Geringster Warenwert', guide: 'Höchster Richtwert' };
 export default function DriverOrders() {
   const params = useLocalSearchParams<{ seg?: string }>();
   const { me } = useSession();
@@ -23,10 +24,14 @@ export default function DriverOrders() {
   const [sort, setSort] = useState('new');
   const [filter, setFilter] = useState('Alle');
   const [everywhere, setEverywhere] = useState(false);
+  const [mode, setMode] = useState<'all' | 'car' | 'cargobike' | 'bike' | 'foot'>('all');
+  const myModes = me?.driver?.modes ?? [];
+  const byMode = (list?: Order[]) => mode === 'all' ? list : list?.filter(o => o.fitModes?.includes(mode));
   const area = me?.driver?.workArea;
   const now = useNow();
   const market = useQuery({ queryKey: ['market', sort, everywhere], queryFn: () => get<Order[]>(`/driver/market?sort=${sort}${everywhere ? '&all=1' : ''}`), enabled: seg === 'near' && marketOpen(me), refetchInterval: 8000 });
   const others = useOtherJobs(everywhere, seg === 'near' && marketOpen(me) && !me?.employer);
+  const jobs = byMode(market.data), otherJobs = others.data ?? []; // „Weitere Aufträge“ passen meist gerade nicht zur Transportart, deshalb ungefiltert
   const offers = useQuery({ queryKey: ['myOffers'], queryFn: () => get<any[]>('/driver/offers'), enabled: seg === 'offers' });
   const rides = useQuery({ queryKey: ['rides'], queryFn: () => get<Order[]>('/driver/rides'), enabled: seg === 'history' });
   const cases = useQuery({ queryKey: ['cases'], queryFn: () => get<Case[]>('/cases'), enabled: seg === 'history' });
@@ -59,6 +64,8 @@ export default function DriverOrders() {
         <Pressable accessibilityRole="button" onPress={() => setSort(Object.keys(SORTS)[(Object.keys(SORTS).indexOf(sort) + 1) % Object.keys(SORTS).length])} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', alignSelf: 'flex-start', borderWidth: 1, borderColor: C.line, borderRadius: 13, paddingHorizontal: 14, paddingVertical: 10 }}><T w="medium" color={C.navy}>{SORTS[sort]}</T><Icon name="down" size={16} /></Pressable>
         {/* Zwei klare Möglichkeiten statt eines Knopfs, der heimlich umschaltet. Ohne PLZ und feste Zeiten gibt es nichts zu wählen. */}
         {(!!area?.baseZip || !!me?.driver?.availability?.limited) && <Segmented value={everywhere ? 'all' : 'near'} onChange={v => setEverywhere(v === 'all')} options={[{ value: 'near', label: area?.baseZip ? `Umkreis ${area.radiusKm} km` : 'Zu meinen Zeiten' }, { value: 'all', label: 'Alle Aufträge' }]} />}
+        {/* Mehrere Transportarten: nach einer filtern (nur Anzeige, der Server zeigt ohnehin nur Passendes) */}
+        {myModes.length > 1 && <Segmented value={mode} onChange={v => setMode(v as typeof mode)} options={[{ value: 'all', label: 'Alle Arten' }, ...myModes.map(m => ({ value: m, label: MODE_LABEL[m] }))]} />}
         {!area?.baseZip && <T size={13} color={C.muted}>Mit deiner PLZ zeigen wir dir nur Aufträge in deiner Nähe und wie weit sie entfernt sind.</T>}
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
           <Pressable onPress={() => router.push('/driver/area')} accessibilityRole="button" style={{ flexDirection: 'row', gap: 4, alignItems: 'center', borderWidth: 1, borderColor: C.line, borderRadius: 13, paddingHorizontal: 12, paddingVertical: 8 }}>
@@ -70,11 +77,11 @@ export default function DriverOrders() {
         {!marketOpen(me) && <MarketLocked me={me} />}
         {market.isError && !market.data && <Empty icon="box" title="Aufträge konnten nicht geladen werden" text="Prüfe deine Internetverbindung. Wir versuchen es gleich noch einmal." />}
         {marketOpen(me) && !me?.driver?.online && <Info>Du bist offline. Geh online, um Angebote abzugeben.</Info>}
-        {!!market.data?.length && !!others.data?.length && <T w="bold" size={17} color={C.navy}>Passt zu dir</T>}
-        {marketOpen(me) && !market.isError && <SearchStrip key={String(everywhere)} count={market.data?.length} />}
-        {(market.data ?? []).map((o, i) => <FadeIn key={o.id} delay={Math.min(i, 5) * 80}>{card(o)}</FadeIn>)}
-        {market.data && !market.data.length && <Empty title={everywhere ? 'Aktuell keine neuen Anfragen' : 'Keine passenden Anfragen'} text={everywhere ? 'Wir benachrichtigen dich, sobald neue Aufträge eingehen.' : 'Sobald es eine Anfrage gibt, die zu dir passt, siehst du sie hier.'} />}
-        {!!market.data && <OtherJobs jobs={others.data ?? []} card={card} />}
+        {!!jobs?.length && !!otherJobs.length && <T w="bold" size={17} color={C.navy}>Passt zu dir</T>}
+        {marketOpen(me) && !market.isError && <SearchStrip key={String(everywhere)} count={jobs?.length} />}
+        {(jobs ?? []).map((o, i) => <FadeIn key={o.id} delay={Math.min(i, 5) * 80}>{card(o)}</FadeIn>)}
+        {jobs && !jobs.length && <Empty title={mode !== 'all' ? `Gerade nichts für ${MODE_LABEL[mode]}` : everywhere ? 'Aktuell keine neuen Anfragen' : 'Keine passenden Anfragen'} text={everywhere ? 'Wir benachrichtigen dich, sobald neue Aufträge eingehen.' : 'Sobald es eine Anfrage gibt, die zu dir passt, siehst du sie hier.'} />}
+        {!!market.data && <OtherJobs jobs={otherJobs} card={card} />}
       </>}
       {seg === 'offers' && (offers.data?.length ? offers.data.map(f => <OfferRow key={f.id} f={f} />) : <Empty icon="euro" title="Noch keine Angebote" text="Gib bei offenen Aufträgen dein erstes Angebot ab." />)}
       {seg === 'history' && <>

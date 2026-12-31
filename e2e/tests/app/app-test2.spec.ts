@@ -100,6 +100,13 @@ test('Kurier: Karte mit Strecke und Richtpreis, Preis eintippen, Rechtstext im S
   // 19. Karte
   await expect(seen(page, /Strecke \d+(,\d)? km/).first()).toBeVisible();
   await expect(seen(page, /^(Richtpreis \d+–\d+ €|Fahrtkosten ca\. )/).first()).toBeVisible();
+  // Fahrzeit grob geschätzt, Sortierung nach Richtwert (Bestandsaufnahme P1-2)
+  await expect(seen(page, /Fahrzeit ca\. \d+ (Min\.|Std\.)/).first()).toBeVisible();
+  for (const label of ['Nächste zuerst', 'Frühestes Zeitfenster', 'Geringster Warenwert', 'Höchster Richtwert']) {
+    await page.getByRole('button', { name: /^(Neueste zuerst|Nächste zuerst|Frühestes Zeitfenster|Geringster Warenwert)$/ }).filter({ visible: true }).first().click();
+    await expect(page.getByRole('button', { name: label, exact: true }).filter({ visible: true })).toBeVisible();
+  }
+  await expect(seen(page, /^Kommode/).first()).toBeVisible();
   await shot(page, 'auftragsliste');
 
   // 17./18. Angebotsseite
