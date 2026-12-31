@@ -8,7 +8,7 @@ import { thingOf, wayFor, type Way } from './wegweiser';
 import type { AiSuggestion } from './ai';
 
 type Spot = { street?: string; zip?: string; /** vom Kunden bestätigt */ ok?: boolean; floor?: number; lift?: boolean };
-export type Data = { title?: string; titleOk?: boolean; itemOk?: string; size?: string; assembly?: string; pickup: Spot; /** '' = unbekannt */ person?: string; /** '' = keine Nummer */ phone?: string; phoneOk?: boolean; drop: Spot; helpers?: number; /** JJJJ-MM-TT */ day?: string; slot?: string };
+export type Data = { title?: string; titleOk?: boolean; itemOk?: string; size?: string; assembly?: string; pickup: Spot; /** '' = unbekannt */ person?: string; /** '' = keine Nummer */ phone?: string; phoneOk?: boolean; drop: Spot; helpers?: number; /** JJJJ-MM-TT */ day?: string; slot?: string; /** Maße als Hinweis für den Kurier (kichat.ts) */ note?: string };
 export type Step = 'was' | 'wasOk' | 'erlaubt' | 'groesse' | 'montage' | 'abholort' | 'abholortOk' | 'abholstock' | 'abhollift' | 'person' | 'nummer' | 'nummerOk' | 'ziel' | 'zielOk' | 'zielstock' | 'ziellift' | 'tragen' | 'tag' | 'uhr' | 'pruefen' | 'falsch' | 'fertig';
 export type Talk = { d: Data; past: Data[]; misses: number; /** nach „Nein“ bei der Zusammenfassung */ wrong?: boolean; done?: boolean };
 /** Was die Seite dazugibt: Adresse des Kunden, mögliche Tage und Zeiten, nachgeschlagene Postleitzahlen */
@@ -207,8 +207,8 @@ const NOT_UNDERSTOOD = 'Das habe ich leider nicht verstanden.';
 
 /** Eine Antwort verarbeiten. Verändert talk nicht, gibt den neuen Stand zurück */
 /** KI-Hilfe: Vorschlag zur ersten Antwort einfügen. Nur was noch fehlt und möglich ist; den Gegenstand bestätigt der Kunde wie immer mit „Ja“ */
-export function withAi(before: Talk, h: Heard, s: AiSuggestion, env: Env): Heard {
-  const known = h.talk.d.title, title = known ?? (s.title && itemRule(s.title)?.kind !== 'block' && ['move', 'ask'].includes(wayFor(s.title).kind) ? s.title : undefined);
+export function withAi(before: Talk, h: Heard, s: AiSuggestion, env: Env, /** Bezeichnung der KI geht vor (KI-Assistent) */ first = false): Heard {
+  const known = h.talk.d.title, better = s.title && itemRule(s.title)?.kind !== 'block' && ['move', 'ask'].includes(wayFor(s.title).kind) ? s.title : undefined, title = first ? better ?? known : known ?? better;
   if (!title) return h;
   const day = s.day && env.days.includes(s.day) ? s.day : undefined, slot = day && s.slot && env.slots(day).includes(s.slot) ? s.slot : undefined;
   const d: Data = { ...h.talk.d, title, titleOk: false, size: s.size ?? h.talk.d.size, ...(s.assembly && furnitureIn({ ...h.talk.d, title }) ? { assembly: s.assembly } : {}), ...(s.helpers !== undefined ? { helpers: s.helpers } : {}), ...(day ? { day, slot } : {}) };

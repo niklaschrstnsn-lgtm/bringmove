@@ -1,5 +1,6 @@
 import { patch, post, uploadPhoto, type Order } from './api';
 import { addDays, isoDate } from './format';
+import type { Data } from './gespraech';
 import { itemsTitle, largestSize, type ItemIn } from '@/components/Items';
 import { effectiveNeed, type VehicleNeed } from '@/components/VehicleNeed';
 import { expressOpenNow } from '@/components/Express';
@@ -74,3 +75,8 @@ async function bodyOf(r: Req) {
 export const publishDraft = async (r: Req, extra: Record<string, unknown> = {}) => post<Order>('/orders', { ...(await bodyOf(r)), ...extra });
 /** Offene Anfrage ändern (nur solange kein Angebot angenommen ist) */
 export const saveRequest = async (id: string, r: Req) => patch<Order>(`/orders/${id}`, await bodyOf(r));
+
+/** Angaben aus „Sprechen wie am Telefon“ (customer/sprechen.tsx) und dem KI-Assistenten (customer/ki.tsx) */
+export const reqFromTalk = (d: Data): Partial<Req> => ({ title: d.title ?? '', itemOk: d.itemOk, size: d.size ?? '', assembly: d.assembly as Req['assembly'], helpers: d.helpers,
+  pickupStreet: d.pickup.street ?? '', pickupZip: d.pickup.zip ?? '', pickupFloor: d.pickup.floor, pickupElevator: d.pickup.lift, sellerName: d.person ?? '', sellerPhone: d.phone ?? '', noSellerPhone: !d.phone,
+  dropStreet: d.drop.street ?? '', dropZip: d.drop.zip ?? '', dropFloor: d.drop.floor, dropElevator: d.drop.lift, ...(d.day ? { day: dateToDay(d.day), slot: d.slot ?? '' } : {}) });

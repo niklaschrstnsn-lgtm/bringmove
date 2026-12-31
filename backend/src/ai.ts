@@ -5,24 +5,35 @@
  *  - Im Protokoll steht nie der Text. Löschung nach KEEP_DAYS und mit dem Konto.
  *  - Nichts in Buchung, Zahlung oder Storno darf dieses Modul benutzen. */
 import type { FastifyInstance } from 'fastify';
-import { AI_MODEL, MAX_ANSWER_TOKENS, costMicros, suggest } from './assistant.ts';
+import { AI_MODEL, ASKING, MAX_ANSWER_TOKENS, MAX_CHAT_TOKENS, chat, costMicros, suggest, type ChatFields, type ChatLine } from './assistant.ts';
 import { requireAuth } from './auth.ts';
 import { config } from './config.ts';
 import { all, id, now, one, run } from './db.ts';
-import { addDays, berlinDate, fail } from './domain.ts';
+import { DISTRICTS, SLOTS, addDays, berlinDate, fail } from './domain.ts';
+import { estimateFor } from './orders.ts';
+import { searchTowns, town } from './plz.ts';
+import { serviceCents } from './pricing.ts';
+import { isServiced, serviceAreas } from './serviceareas.ts';
 import { isShopAccount } from './shopaccount.ts';
 import { throttle } from './ratelimit.ts';
 import { requireStaff } from './staff.ts';
 
 const DAY = 86400_000;
 export const KEEP_DAYS = 90, PER_DAY = 30, AHEAD_DAYS = 14;
+/** Gespräch: ein Aufruf je Antwort des Kunden, deshalb eigene Grenzen (alle Zwecke zusammen) */
+export const CHAT_PER_DAY = 150, CHAT_PER_MINUTE = 20, MAX_CHAT_LINES = 60;
 /** Text geändert → neue Fassung, dann fragt die App erneut */
-export const CONSENT = { version: '2026-12-31', text: [
+export const CONSENT = { version: '2026-12-31-gespraech', text: [
+  'Die KI versteht, was du schreibst oder sagst, fragt nach und füllt die Anfrage mit dir aus. Kurze Fragen zu BringMove beantwortet sie auch. Deine Nachrichten gehen dafür an Mistral AI in Frankreich. Adressen, Telefonnummern und E-Mail-Adressen nehmen wir vorher heraus, soweit unser Filter sie erkennt.',
+  'Bitte nenne nichts Vertrauliches, zum Beispiel zu deiner Gesundheit.',
+  'Die KI kann sich irren. Prüfe die Angaben, bevor du sie abschickst. Preise sind nur Richtwerte der App, den Preis nennt der Kurier. Die KI bucht und bezahlt nie für dich.'] };
+/** Frühere Fassungen, zum Nachlesen (Text geändert → neue Fassung oben) */
+export const CONSENT_ARCHIVE = [{ version: '2026-12-31', text: [
   'Die KI versteht, was du schreibst oder sagst, und füllt die Anfrage für dich aus. Dein Text geht dafür an Mistral AI in Frankreich. Adressen, Telefonnummern und E-Mail-Adressen nehmen wir vorher heraus, soweit unser Filter sie erkennt.',
   'Bitte nenne nichts Vertrauliches, zum Beispiel zu deiner Gesundheit.',
-  'Die KI kann sich irren. Prüfe die Angaben, bevor du sie abschickst. Die KI bucht und bezahlt nie für dich.'] };
+  'Die KI kann sich irren. Prüfe die Angaben, bevor du sie abschickst. Die KI bucht und bezahlt nie für dich.'] }];
 /** Obergrenze für einen Aufruf: Anweisung, Antwortformat und Text bleiben sicher unter 2.500 Token */
-const RESERVE = costMicros(2500, MAX_ANSWER_TOKENS);
+const RESERVE = costMicros(2500, MAX_ANSWER_TOKENS), CHAT_RESERVE = costMicros(6000, MAX_CHAT_TOKENS);
 const REASON = 'Die KI-Hilfe ist gerade nicht verfügbar. Füll die Anfrage bitte selbst aus.';
 
 export function aiAvailable(uid: string): boolean {
@@ -53,6 +64,36 @@ export const aiExport = (uid: string) => ({
   zustimmungen: all('SELECT version, granted_at, revoked_at FROM ai_consents WHERE user_id = ? ORDER BY granted_at', uid).map(r => ({ fassung: r.version, eingeschaltet: iso(r.granted_at), ausgeschaltet: iso(r.revoked_at) })),
   nutzung: all('SELECT at, purpose, model, input_tokens, output_tokens, cost_micros, result FROM ai_calls WHERE user_id = ? ORDER BY at', uid).map(r => ({ am: iso(r.at), zweck: r.purpose, modell: r.model, eingabe: r.input_tokens, antwort: r.output_tokens, kostenEuro: r.cost_micros / 1e6, ergebnis: r.result })) });
 
+
+/* ---------- Gespräch (docs/KI_GESPRAECH.md) ---------- */
+/** Ort oder Stadtteil aus dem Gespräch → PLZ und ob wir dort fahren. null = kennen wir nicht */
+export function townInfo(name: string): { name: string; zip: string; serviced: boolean } | null {
+  const n = name.trim().toLowerCase();
+  if (n.length < 2) return null;
+  const d = Object.entries(DISTRICTS).find(([, x]) => x.name.toLowerCase() === n || x.name.toLowerCase().endsWith('-' + n));
+  if (d) return { name: d[1].name, zip: d[0], serviced: isServiced(d[0]) };
+  const hit = searchTowns(name, 3).find(t => t.name.toLowerCase() === n || t.name.toLowerCase().startsWith(n + ' ')) ?? null, t = hit && town(hit.name, hit.state);
+  return t ? { name: t.name, zip: t.zips.find(isServiced) ?? t.zips[0], serviced: t.zips.some(isServiced) } : null;
+}
+const areaNames = () => { const n = serviceAreas().filter(a => a.active).map(a => a.name); return n.length ? n.slice(0, 4).join(', ') : ''; };
+export const notStarted = (where: string) => { const areas = areaNames();
+  return `In ${where} sind wir leider noch nicht gestartet${areas ? `, zurzeit fahren wir in ${areas}` : ''}. Abholung und Lieferung müssen dort liegen. Kann ich dir dort bei etwas helfen?`; };
+const euro = (c: number) => `${Math.round(c / 100)}`;
+/** Was noch fehlt, in der Reihenfolge, in der die KI fragt. Fertig = leer */
+export function missingOf(f: ChatFields, have: { pickupAddress?: boolean; dropAddress?: boolean }): string[] {
+  const big = f.size === 'M' || f.size === 'L';
+  return [!f.title && 'item', !f.size && 'size', !have.pickupAddress && !f.pickupTown && 'pickupTown', !have.dropAddress && !f.dropTown && 'dropTown', !f.day && 'day', !f.slot && 'slot',
+    big && f.pickupFloor === undefined && 'pickupFloor', big && f.dropFloor === undefined && 'dropFloor', !have.pickupAddress && 'pickupAddress', !have.dropAddress && 'dropAddress'].filter(Boolean) as string[];
+}
+const FIELD_KEYS = ['title', 'size', 'assembly', 'helpers', 'day', 'slot', 'pickupTown', 'dropTown', 'pickupFloor', 'pickupLift', 'dropFloor', 'dropLift', 'measure', 'weight'] as const;
+/** Angaben der App: nur bekannte Felder und einfache Werte; geprüft werden sie beim Abschicken in der Übersicht wie immer */
+function fieldsFrom(raw: unknown): ChatFields {
+  const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : {}, out: Record<string, unknown> = {};
+  for (const k of FIELD_KEYS) { const v = r[k]; if ((typeof v === 'string' && v.length <= 80) || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) out[k] = v; }
+  return out as ChatFields;
+}
+const DONE = 'Super, ich habe alles. Ich öffne dir jetzt die Übersicht. Schau noch einmal drüber, abgeschickt wird erst mit deinem Tipp.';
+
 /** Für Tests austauschbar */
 export const provider: { fetcher?: typeof fetch } = {};
 
@@ -75,7 +116,7 @@ export function registerAiRoutes(app: FastifyInstance) {
     if (!aiAvailable(a.userId)) fail(503, 'ai_off', REASON);
     if (!aiConsent(a.userId)) fail(403, 'ai_consent', 'Bitte schalte die KI-Hilfe zuerst ein.');
     if (typeof text !== 'string' || !text.trim() || text.length > 2000) fail(400, 'validation', 'Bitte beschreib kurz, was transportiert werden soll.');
-    if (one('SELECT COUNT(*) n FROM ai_calls WHERE user_id = ? AND at > ?', a.userId, now() - DAY)!.n >= PER_DAY) fail(429, 'ai_limit', 'Für heute ist die KI-Hilfe aufgebraucht. Füll die Anfrage bitte selbst aus.');
+    if (one("SELECT COUNT(*) n FROM ai_calls WHERE user_id = ? AND at > ? AND purpose = 'anfrage'", a.userId, now() - DAY)!.n >= PER_DAY) fail(429, 'ai_limit', 'Für heute ist die KI-Hilfe aufgebraucht. Füll die Anfrage bitte selbst aus.');
     if (spent() + RESERVE > config.aiMonthlyEuro * 1e6) fail(503, 'ai_budget', REASON);
     throttle('ai:' + a.userId, 6, 60_000, 'Einen Moment bitte, dann geht es weiter.');
     const cid = id('aic'), u = one('SELECT first_name, last_name FROM users WHERE id = ?', a.userId)!, today = berlinDate();
@@ -87,6 +128,53 @@ export function registerAiRoutes(app: FastifyInstance) {
     if (!aiConsent(a.userId)) fail(403, 'ai_consent', 'Die KI-Hilfe ist ausgeschaltet.'); // während des Aufrufs widerrufen
     if (r.ok) return { suggestion: r.suggestion, message: null };
     return { suggestion: null, message: r.reason === 'private' ? 'In deinem Text steht noch etwas Persönliches. Wir haben ihn nicht gesendet. Adresse und Nummer trägst du gleich selbst ein.' : REASON };
+  });
+
+  /** Ein Schritt im Gespräch. Adressen, Namen und Nummern liest die App selbst aus und schickt nur „vorhanden“ und die PLZ (have).
+   *  reply null = ohne KI weiter, die App zeigt message und bietet das Formular an. Preise und Gebiete kommen nie von der KI. */
+  app.post('/api/ai/chat', async req => {
+    const a = requireAuth(req, 'customer'), b = (req.body ?? {}) as { lines?: unknown; fields?: unknown; have?: { pickupAddress?: unknown; dropAddress?: unknown; pickupZip?: unknown; dropZip?: unknown }; priceWanted?: unknown };
+    if (!aiAvailable(a.userId)) fail(503, 'ai_off', REASON);
+    if (!aiConsent(a.userId)) fail(403, 'ai_consent', 'Bitte schalte die KI-Hilfe zuerst ein.');
+    const lines = Array.isArray(b.lines) ? b.lines.slice(-MAX_CHAT_LINES) as { me?: unknown; text?: unknown }[] : [];
+    if (!lines.length || lines.some(l => typeof l?.text !== 'string' || (l.text as string).length > 2000) || lines.at(-1)!.me !== true || !String(lines.at(-1)!.text).trim()) fail(400, 'validation', 'Bitte schreib kurz, was du brauchst.');
+    if (one('SELECT COUNT(*) n FROM ai_calls WHERE user_id = ? AND at > ?', a.userId, now() - DAY)!.n >= CHAT_PER_DAY) fail(429, 'ai_limit', 'Für heute ist die KI-Hilfe aufgebraucht. Füll die Anfrage bitte selbst aus.');
+    if (spent() + CHAT_RESERVE > config.aiMonthlyEuro * 1e6) fail(503, 'ai_budget', REASON);
+    throttle('aichat:' + a.userId, CHAT_PER_MINUTE, 60_000, 'Einen Moment bitte, dann geht es weiter.');
+    const zipOf = (v: unknown) => typeof v === 'string' && /^\d{5}$/.test(v) ? v : undefined;
+    const have = { pickupAddress: b.have?.pickupAddress === true, dropAddress: b.have?.dropAddress === true, pickupZip: zipOf(b.have?.pickupZip), dropZip: zipOf(b.have?.dropZip) };
+    const before = fieldsFrom(b.fields), today = berlinDate(), days = Array.from({ length: AHEAD_DAYS + 1 }, (_, i) => addDays(today, i));
+    // Postleitzahl außerhalb: gar nicht erst fragen, sondern gleich sagen
+    for (const k of ['pickupZip', 'dropZip'] as const) { const z = have[k]; if (z && !isServiced(z)) return { reply: notStarted(`der Postleitzahl ${z}`), fields: before, asking: null, missing: missingOf(before, have), done: false, clear: [k === 'pickupZip' ? 'pickupAddress' : 'dropAddress'] }; }
+    const facts = (['pickupTown', 'dropTown'] as const).flatMap(k => { const t = before[k] && townInfo(before[k]!); return t ? [`${t.name}: ${t.serviced ? 'Wir fahren dort.' : 'Dort sind wir noch nicht gestartet.'}`] : []; });
+    const state = { ...before, pickupAddress: have.pickupAddress ? 'vorhanden' : 'fehlt', dropAddress: have.dropAddress ? 'vorhanden' : 'fehlt', fehlt: missingOf(before, have) };
+    const u = one('SELECT first_name, last_name FROM users WHERE id = ?', a.userId)!, cid = id('aic');
+    run('INSERT INTO ai_calls (id, user_id, at, purpose, model, input_tokens, output_tokens, cost_micros, result) VALUES (?,?,?,?,?,0,0,?,?)', cid, a.userId, now(), 'gespraech', AI_MODEL, CHAT_RESERVE, 'running');
+    const r = await chat({ lines: lines.map(l => ({ me: l.me === true, text: String(l.text) })) as ChatLine[], state, facts, names: [u.first_name, u.last_name], today, days, slots: SLOTS, key: config.mistralKey, fetcher: provider.fetcher });
+    const cost = r.ok || r.reason !== 'timeout' ? r.costMicros : CHAT_RESERVE;
+    run('UPDATE ai_calls SET input_tokens = ?, output_tokens = ?, cost_micros = ?, result = ? WHERE id = ?', r.input, r.output, cost, r.ok ? 'ok' : r.reason, cid);
+    if (!aiConsent(a.userId)) fail(403, 'ai_consent', 'Die KI-Hilfe ist ausgeschaltet.');
+    if (!r.ok) return { reply: null, message: r.reason === 'private' ? 'In deiner Nachricht steht etwas Persönliches, das ich nicht weitergeben darf. Schreib es bitte ohne Namen und Nummern.' : REASON };
+    const fields: ChatFields = { ...before, ...r.answer.fields };
+    let reply = r.answer.reply;
+    // Orte prüft der Server: Wo wir noch nicht fahren, sagt er es sofort und vergisst den Ort
+    for (const k of ['pickupTown', 'dropTown'] as const) {
+      if (!fields[k] || fields[k] === before[k]) continue;
+      const t = townInfo(fields[k]!);
+      if (t && !t.serviced) { reply = notStarted(t.name); delete fields[k]; return { reply, fields, asking: k, missing: missingOf(fields, have), done: false }; }
+    }
+    const missing = missingOf(fields, have), done = !missing.length;
+    // Preis erst, wenn Größe und bei Großem beide Stockwerke bekannt sind; bis dahin merkt es sich die App (priceWanted)
+    const wants = r.answer.wantsPrice || b.priceWanted === true, big = fields.size === 'M' || fields.size === 'L';
+    const priceReady = !!fields.size && !(big && (fields.pickupFloor === undefined || fields.dropFloor === undefined));
+    if (wants && priceReady) {
+      const zip = (k: 'pickup' | 'drop') => have[`${k}Zip`] ?? (fields[`${k}Town`] ? townInfo(fields[`${k}Town`]!)?.zip : undefined);
+      const est = estimateFor({ size: fields.size, helpers: fields.helpers ?? (fields.size === 'L' || fields.weight === 'heavy' ? 1 : 0), pickupFloor: fields.pickupFloor, dropFloor: fields.dropFloor, pickupElevator: fields.pickupLift, dropElevator: fields.dropLift,
+        pickupZip: zip('pickup'), dropZip: zip('drop'), weight: fields.weight, assembly: fields.assembly, category: fields.assembly ? 'Möbel' : undefined }, serviceCents());
+      reply = `Grob kannst du mit ${euro(est.min)} bis ${euro(est.max)} € rechnen, das ist nur ein Richtwert. Den endgültigen Preis nennt dir der Kurier. ${done ? '' : reply}`.trim();
+    }
+    if (done) reply = wants && priceReady ? `${reply} ${DONE}` : DONE;
+    return { reply, fields, priceWanted: wants && !priceReady, asking: done ? null : r.answer.asking ?? (ASKING as readonly string[]).find(x => x === missing[0]) ?? null, missing, done };
   });
   app.get('/api/staff/ai', async req => { requireStaff(req, 'stats.read'); return aiStats(); });
 }

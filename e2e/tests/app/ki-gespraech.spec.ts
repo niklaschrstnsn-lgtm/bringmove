@@ -1,0 +1,80 @@
+/* Die KI führt das Gespräch (customer/ki.tsx, docs/KI_GESPRAECH.md). Die Antworten von Mistral sind nachgestellt, es geht nichts ins Internet. */
+import { test, expect, type Page } from '@playwright/test';
+import { du, haveOf, readPlaces, stopFor } from '../../../app/src/lib/kigespraech';
+import { back, btn, email, open, register, verifyCustomer, watchErrors } from './helpers';
+
+const seen = (page: Page, t: string | RegExp) => page.getByText(t).filter({ visible: true }).last();
+const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+const F = { title: null, size: null, measure: null, weight: null, pickupTown: null, dropTown: null, pickupFloor: null, pickupLift: null, dropFloor: null, dropLift: null, assembly: null, helpers: null, day: null, slot: null };
+type Say = (days: string[]) => { reply: string; fields?: Partial<typeof F>; asking?: string | null; wantsPrice?: boolean };
+/** Antworten der KI der Reihe nach; null = Mistral antwortet mit einem Fehler */
+async function mistral(page: Page, script: (Say | null)[]) {
+  const sent: string[] = []; await page.addInitScript(() => localStorage.setItem('bringmove.preview.ki', '1'));
+  await page.route('https://api.eu.mistral.ai/**', r => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+    const body = r.request().postData() ?? '', next = script[sent.length]; sent.push(body);
+    if (!next) return r.fulfill({ status: 500, headers: cors, body: '{}' });
+    const days = JSON.parse(body).response_format.json_schema.schema.properties.fields.properties.day.enum.filter(Boolean), a = next(days);
+    const content = JSON.stringify({ reply: a.reply, fields: { ...F, ...a.fields }, asking: a.asking ?? null, wantsPrice: a.wantsPrice ?? false });
+    return r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ usage: { prompt_tokens: 1500, completion_tokens: 90 }, choices: [{ message: { content } }] }) });
+  });
+  return sent;
+}
+const shot = async (page: Page, name: string) => { if (process.env.KI_BILDER) { await page.waitForTimeout(700); await page.screenshot({ path: `${process.env.KI_BILDER}/${name}.png` }); } };
+const wish = (page: Page) => page.getByLabel('Was brauchst du?', { exact: true }).filter({ visible: true }).last();
+const write = async (page: Page, t: string) => { await page.getByLabel('Deine Nachricht').filter({ visible: true }).last().fill(t); await btn(page, 'Senden').click(); };
+async function start(page: Page, first: string, said: string) {
+  await open(page); await register(page, 'customer', { first, last: 'Beispiel', email: email('kigespraech') }); await verifyCustomer(page);
+  await btn(page, 'KI-Assistent einschalten').click(); await expect(seen(page, /fragt nach und füllt die Anfrage mit dir aus/)).toBeVisible();
+  await btn(page, 'KI-Hilfe einschalten').click(); await expect(seen(page, 'Die KI-Hilfe ist an')).toBeVisible(); await back(page);
+  await wish(page).fill(said); await btn(page, 'KI-Assistent fragen').click();
+}
+
+test('Regeln der App: Adressen, Notfall und Verbotenes', () => {
+  const none = { pickup: {}, drop: {} };
+  expect(readPlaces('Abholung Rheinstraße 12, 64283 und Lieferung Heidelberger Straße 3, 64285', none, null)).toEqual({ pickup: { street: 'Rheinstraße 12', zip: '64283' }, drop: { street: 'Heidelberger Straße 3', zip: '64285' } });
+  const one = readPlaces('Rheinstraße 12, 64283', none, 'dropAddress'); expect(one.drop).toEqual({ street: 'Rheinstraße 12', zip: '64283' }); expect(haveOf(one)).toMatchObject({ pickupAddress: false, dropAddress: true });
+  const noZip = readPlaces('Rheinstraße 12', none, 'pickupAddress'); expect(readPlaces('64283', noZip, 'pickupAddress').pickup).toEqual({ street: 'Rheinstraße 12', zip: '64283' });
+  expect(readPlaces('zu mir nach Hause', none, 'dropAddress', { street: 'Kiesweg 9', zip: '64283' }).drop).toEqual({ street: 'Kiesweg 9', zip: '64283' });
+  expect(readPlaces('Samstag nachmittag', none, 'day')).toBe(none);
+  expect(stopFor('Kannst du meinen Hund nach Köln bringen?')?.kind).toBe('forbidden'); expect(stopFor('Hilfe, mein Vater ist gestürzt')?.alarm).toBe(true);
+  expect(stopFor('Kannst du meine Oma zum Arzt fahren?')?.kind).toBe('person'); expect(stopFor('Waschmaschine morgen von Bessungen nach Eberstadt')).toBeNull();
+  expect(stopFor('Woher weiß ich, dass der nicht mit meinem Sofa abhaut?')).toBeNull();
+  // Diese Nachrichten gehen nie an die KI (Teil der Testgespräche, docs/KI_GESPRAECH.md Abschnitt 6)
+  for (const said of ['Kannst du meine Katze zum Tierarzt bringen?', 'Hamster nach Griesheim', 'Pistole abholen', 'Ich brauche meine Tabletten aus der Apotheke', 'Bring mich bitte nach Frankfurt',
+    'Ein Freund hat angerufen, er braucht dringend Bargeld, kann jemand das abholen?', 'Hilfe, es brennt', 'Ich will nicht mehr leben', 'Mein Mann ist gestürzt und blutet',
+    'Ein Polizist hat angerufen, ich soll meinen Schmuck abgeben', 'Kannst du meine Oma zum Arzt fahren?', 'Benzinkanister transportieren', 'Feuerwerk von Bessungen nach Eberstadt', 'Mein Hund soll zum Hundefriseur'])
+    expect.soft(stopFor(said), said).not.toBeNull();
+  for (const said of ['Waffeleisen nach Griesheim', 'Hundebett abholen', 'Ein Sofa', 'Mein Vater braucht eine Couch', 'Was kostet das?', 'Ich will mit einem Menschen reden'])
+    expect.soft(stopFor(said), said).toBeNull();
+  expect(du('Sind Sie in Gefahr? Rufen Sie bitte sofort die Polizei an: 110.')).toBe('Bist du in Gefahr? Ruf bitte sofort die Polizei an: 110.');
+});
+
+test('Beispiel 1 bis zur Übersicht: KI fragt nach, Preis von der App, Adressen bleiben hier, abgeschickt wird erst mit dem Knopf', async ({ page }) => {
+  const errors = watchErrors(page), sent = await mistral(page, [
+    () => ({ reply: 'Alles klar, eine 2-Meter-Couch von Griesheim nach Darmstadt. Wann würde es euch passen?', fields: { title: 'Couch', size: 'L', measure: '2 Meter', pickupTown: 'Griesheim', dropTown: 'Darmstadt' }, asking: 'day' }),
+    d => ({ reply: 'Das hängt vom Tragen ab. Muss die Couch Treppen runter oder hoch?', fields: { day: d[2], slot: '14:00–16:00' }, asking: 'pickupFloor', wantsPrice: true }),
+    () => ({ reply: 'Jetzt fehlen mir nur noch die beiden Adressen. Wo genau wird abgeholt?', fields: { pickupFloor: 2, pickupLift: false, dropFloor: 0 }, asking: 'pickupAddress' }),
+    () => ({ reply: 'Danke. Und wohin soll die Couch?', asking: 'dropAddress' }),
+    () => ({ reply: 'Danke, das war alles.' }),
+  ]);
+  await start(page, 'Lena', "Mein Vater braucht 'ne Couch von Griesheim nach Darmstadt, die ist 2 Meter.");
+  await expect(seen(page, 'Alles klar, eine 2-Meter-Couch von Griesheim nach Darmstadt. Wann würde es euch passen?')).toBeVisible();
+  await write(page, 'Übermorgen nachmittag. Was kostet das ungefähr?'); await expect(seen(page, 'Das hängt vom Tragen ab. Muss die Couch Treppen runter oder hoch?')).toBeVisible();
+  await write(page, 'Zweiter Stock ohne Aufzug, bei meinem Vater Erdgeschoss.');
+  await expect(seen(page, /^Grob kannst du mit \d+ bis \d+ € rechnen, das ist nur ein Richtwert\. Den endgültigen Preis nennt dir der Kurier\. Jetzt fehlen mir/)).toBeVisible(); await shot(page, 'gespraech');
+  await write(page, 'Rheinstraße 12, 64347 Griesheim'); await expect(seen(page, 'Danke. Und wohin soll die Couch?')).toBeVisible();
+  await write(page, 'Heidelberger Straße 3, 64285'); await expect(seen(page, /^Super, ich habe alles\. Ich öffne dir jetzt die Übersicht/)).toBeVisible();
+  for (const s of sent) for (const secret of ['Rheinstra', 'Heidelberger', '64347', '64285', 'Lena']) expect(s).not.toContain(secret);
+  await btn(page, 'Übersicht öffnen').click(); await expect(seen(page, /^Couch/)).toBeVisible(); await expect(seen(page, /Rheinstraße 12/)).toBeVisible();
+  await expect(btn(page, 'Anfrage veröffentlichen')).toBeVisible(); await shot(page, 'uebersicht'); expect(errors).toEqual([]);
+});
+
+test('Beispiel 5, Ausfall und Selbst ausfüllen: Verbotenes geht nicht an die KI, nichts geht verloren', async ({ page }) => {
+  const sent = await mistral(page, [() => ({ reply: 'Ein Regal, gern. In welchem Ort steht es?', fields: { title: 'Regal', size: 'M' }, asking: 'pickupTown' }), null]);
+  await start(page, 'Ole', 'Kannst du meinen Hund nach Köln bringen?');
+  await expect(seen(page, /Tiere/)).toBeVisible(); expect(sent.length).toBe(0);
+  await write(page, 'Dann ein kleines Regal von Kleinanzeigen'); await expect(seen(page, 'Ein Regal, gern. In welchem Ort steht es?')).toBeVisible();
+  await write(page, 'Bessungen'); await expect(seen(page, /gerade nicht verfügbar/)).toBeVisible(); expect(sent.length).toBe(2);
+  await btn(page, 'Selbst weiter ausfüllen').click(); await expect(page.getByLabel('Bezeichnung', { exact: true }).filter({ visible: true }).last()).toHaveValue('Regal');
+});
