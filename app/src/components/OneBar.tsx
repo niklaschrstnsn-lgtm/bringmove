@@ -1,6 +1,6 @@
-/* Die eine Leiste der Startseite (Vorlage des Eigentümers, 31.12.2026): schreiben, sprechen oder fotografieren, die App findet den Weg.
+/* Die eine Leiste der Startseite (Vorlage des Eigentümers, 31.12.2026): schreiben oder sprechen, die App findet den Weg.
  * Ohne KI: Anzeigen-Link und Transport → Anfrage, „Suche …“ → echte Treffer, Handwerker → Helfer, Notfall und Verbotenes → feste Antwort.
- * Ganze Sätze gehen in den KI-Chat, aber nur, wenn die KI eingeschaltet ist. Die Kamera gibt es nur, wenn Fotos für die KI möglich sind. */
+ * Ganze Sätze gehen in den KI-Chat, aber nur, wenn die KI eingeschaltet ist. Fotos gibt es nur im Chat (Wunsch Eigentümer 31.12.2026). */
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, TextInput, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
@@ -9,7 +9,7 @@ import { HitList } from './HitList';
 import { homeCard } from './HomeHero';
 import { MicButton } from './MicButton';
 import { useReducedMotion } from './anim';
-import { Button, Icon, LinkBtn, Sheet, T } from './ui';
+import { Button, Icon, Sheet, T } from './ui';
 import { type IconName } from './Icon';
 import { splitAd } from '@/lib/adfill';
 import { keepWish } from '@/lib/ai';
@@ -89,15 +89,14 @@ export function OneBar({ onRequest }: { onRequest: (params?: { title?: string; a
     <Icon name={icon} size={filled ? 20 : 24} color={filled ? '#fff' : C.blue} /></Pressable>;
 
   return <View style={{ gap: 12 }}>
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, ...homeCard, backgroundColor: C.float, borderRadius: 34, minHeight: 68, paddingLeft: 18, paddingRight: 8 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, ...homeCard, backgroundColor: C.float, borderRadius: 34, minHeight: 68, marginHorizontal: -8, paddingLeft: 16, paddingRight: 6 }}>
       <Icon name="search" size={24} color={C.blue} />
       <TextInput value={text} onChangeText={t => { if (mic.listening) cancel(); setText(t); setShown(null); }} onSubmitEditing={() => go(text)} returnKeyType="go" maxLength={600} accessibilityLabel="Was brauchst du?"
         placeholder={mic.listening ? 'Ich höre zu …' : still ? 'z. B. Sofa, Umzug, Hilfe …' : typed} placeholderTextColor={C.muted}
         style={[{ flex: 1, minWidth: 0, marginLeft: 8, fontFamily: F.regular, fontSize: 16.5, color: C.ink, paddingVertical: 18 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
       <View style={{ width: 1, height: 32, backgroundColor: C.line }} />
       <MicButton mic={mic} before={text} onText={setText} />
-      {text.trim() ? round('Los', 'arrow', () => go(text), true)
-        : !!me.ai?.photo && Platform.OS === 'web' ? round('Foto suchen', 'camera', () => { if (!ki) { router.push('/ki-hilfe' as any); return; } keepWish(me.id, null); router.push('/customer/ki?foto=1' as any); }) : null}
+      {!!text.trim() && round('Los', 'arrow', () => go(text), true)}
     </View>
     {!!mic.problem && <T size={13.5} color={C.red} accessibilityLiveRegion="polite">{mic.problem}</T>}
 
@@ -116,12 +115,6 @@ export function OneBar({ onRequest }: { onRequest: (params?: { title?: string; a
       <View style={{ flex: 1, gap: 2 }}><T w="bold" size={15.5} color={C.navy}>Beispiele für deine Suche:</T><T size={14} color={C.muted}>{examples.slice(0, 4).map(e => `„${e}“`).join(', ')} …</T></View>
       <Icon name="right" size={20} color={C.blue} />
     </Pressable>}
-
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 22, rowGap: 4 }}>
-      <LinkBtn label="Transport selbst anfragen" size={14.5} onPress={() => request(text.trim())} />
-      {me.ai?.available && (ki ? <LinkBtn label="KI-Assistent fragen" size={14.5} onPress={() => chat(text.trim())} />
-        : <LinkBtn label="KI-Assistent einschalten" size={14.5} onPress={() => router.push('/ki-hilfe' as any)} />)}
-    </View>
 
     <EasySheet visible={look} onClose={() => setLook(false)} />
     <Sheet visible={more} onClose={() => setMore(false)} title="Beispiele">

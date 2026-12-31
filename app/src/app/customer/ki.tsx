@@ -4,7 +4,7 @@
  * Fällt die KI aus, geht es mit dem Formular weiter, mit allem, was schon gesagt wurde. */
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Platform, Pressable, TextInput, View } from 'react-native';
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { AlarmNote } from '@/components/AiFill';
 import { ChatPhoto, type ItemIdea } from '@/components/ChatPhoto';
 import { HitList } from '@/components/HitList';
@@ -28,13 +28,13 @@ import { marketPath, useSession } from '@/lib/session';
 import { useDictation } from '@/lib/speech';
 import { C, F } from '@/lib/theme';
 
-type Line = { me?: boolean; text: string; photo?: string };
+type Line = { me?: boolean; text: string; photo?: string; /** nur auf dem Gerät, geht nie an die KI (die Begrüßung nennt den Vornamen) */ local?: boolean };
 const SIZE_WORD: Record<string, string> = { XS: 'sehr klein, passt in einen Rucksack', S: 'klein, wie ein Karton', M: 'mittel, wie ein Stuhl', L: 'groß, wie ein Sofa oder Schrank' };
 type Stop = { alarm?: 'emergency' | 'fraud'; links: { label: string; to: string }[] };
 const EMPTY: Places = { pickup: {}, drop: {} };
 
 export default function AiChat() {
-  const { me } = useSession(), { foto } = useLocalSearchParams<{ foto?: string }>(), [first] = useState(() => wishOf(me?.id)), mic = useDictation(), end = useRef<any>(null);
+  const { me } = useSession(), [first] = useState(() => wishOf(me?.id)), mic = useDictation(), end = useRef<any>(null);
   const [lines, setLines] = useState<Line[]>([]), [fields, setFields] = useState<ChatFields>({}), [places, setPlaces] = useState<Places>(EMPTY), [asking, setAsking] = useState<string | null>(null);
   const [priceWanted, setPriceWanted] = useState(false), [done, setDone] = useState(false), [down, setDown] = useState(''), [text, setText] = useState(''), [busy, setBusy] = useState(false), [stop, setStop] = useState<Stop | null>(null);
   const on = !!me?.ai?.available && me.ai.on, market = useMarketLive(), groups = useGroupsLive(), services = useServicesLive();
@@ -72,17 +72,20 @@ export default function AiChat() {
     const point = pointerFor(words, { services, market, talk: canCall(), easy: true });
     if (point && (point.action || (!fields.title && !asking))) { setPointer(point); reply(shown, point.say, false); return; }
     const nextPlaces = readPlaces(words, places, asking, me?.homeAddress); setPlaces(nextPlaces); setBusy(true);
-    const r = await askChat({ lines: shown.map(l => ({ me: !!l.me, text: l.text })), fields, have: haveOf(nextPlaces), priceWanted });
+    const r = await askChat({ lines: shown.filter(l => !l.local).map(l => ({ me: !!l.me, text: l.text })), fields, have: haveOf(nextPlaces), priceWanted });
     setBusy(false);
     if (!r.reply) { const why = r.message ?? 'Die KI-Hilfe ist gerade nicht verfügbar.'; setDown(why); if (call.active.current) { call.say(why, false); } return; }
     if (r.clear?.length) setPlaces(p => ({ pickup: r.clear!.includes('pickupAddress') ? {} : p.pickup, drop: r.clear!.includes('dropAddress') ? {} : p.drop }));
-    setFields(r.fields ?? fields); setAsking(r.asking ?? null); setPriceWanted(!!r.priceWanted); setDone(!!r.done); reply(shown, r.reply, !r.done);
+    setFields(r.fields ?? fields); setAsking(r.asking ?? null); setPriceWanted(!!r.priceWanted); setDone(!!r.done);
+    // Sobald klar ist, worum es geht, fragt der Chat einmal nach Fotos (nur wo Fotos für die KI möglich sind)
+    const askPhoto = !!me?.ai?.photo && Platform.OS === 'web' && !fields.title && !!r.fields?.title && !r.done && !shown.some(l => l.photo);
+    reply(shown, askPhoto ? `${r.reply} Hast du auch ein Foto davon? Dann schick es mir über die Kamera, das ist freiwillig.` : r.reply, !r.done);
   };
   useEffect(() => { heard.current = words => void answer(words); });
   const begin = useEffectEvent(() => {
     if (!me) return;
     keepWish(me.id, null); keepSpoken(me.id, null);
-    setLines([{ text: `Hallo ${me.firstName}! Ich bin der KI-Assistent von BringMove, ein Computer. Sag mir einfach, was du suchst oder was transportiert werden soll.` }]);
+    setLines([{ local: true, text: `Hallo ${me.firstName}! Ich bin der KI-Assistent von BringMove, ein Computer. Sag mir einfach, was du suchst oder was transportiert werden soll.` }]);
     if (first) setTimeout(() => void answer(first), 0);
   });
   useEffect(() => { const t = setTimeout(() => begin(), 0); return () => clearTimeout(t); }, []);
@@ -121,7 +124,7 @@ export default function AiChat() {
       {canCall() && !stop?.alarm && <Button small kind="outline" icon="phone" label="Mit der KI sprechen" disabled={busy || !lines.length} onPress={() => { mic.cancel(); call.start([...lines].reverse().find(l => !l.me)?.text ?? 'Was soll transportiert werden?'); }} />}
       {!!mic.problem && <T size={14} color={C.red} accessibilityLiveRegion="polite">{mic.problem}</T>}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <ChatPhoto openNow={!!foto} disabled={busy} onPhoto={photo} onIdea={seen} />
+        <ChatPhoto disabled={busy} onPhoto={photo} onIdea={seen} />
         <TextInput value={text} onChangeText={t => { if (mic.listening) mic.cancel(); setText(t); }} onSubmitEditing={send} returnKeyType="send" maxLength={600} accessibilityLabel="Deine Nachricht" placeholder={mic.listening ? 'Ich höre zu …' : 'Schreib oder sprich …'} placeholderTextColor={C.muted}
           style={[{ flex: 1, minWidth: 0, minHeight: 48, borderRadius: 24, borderWidth: 1, borderColor: mic.listening ? C.red : C.line, backgroundColor: C.card, paddingHorizontal: 18, fontFamily: F.regular, fontSize: 16, color: C.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
         <MicButton mic={mic} before={text} onText={setText} />

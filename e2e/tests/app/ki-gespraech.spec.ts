@@ -22,13 +22,14 @@ async function mistral(page: Page, script: (Say | null)[]) {
   return sent;
 }
 const shot = async (page: Page, name: string) => { if (process.env.KI_BILDER) { await page.waitForTimeout(700); await page.screenshot({ path: `${process.env.KI_BILDER}/${name}.png` }); } };
-const wish = (page: Page) => page.getByLabel('Was brauchst du?', { exact: true }).filter({ visible: true }).last();
+/** KI-Assistent über das Menü der Startseite: ohne Zustimmung zur Einwilligung, sonst in den Chat */
+const assistant = async (page: Page) => { await btn(page, 'Menü öffnen').click(); await btn(page, 'KI-Assistent').click(); };
 const write = async (page: Page, t: string) => { await page.getByLabel('Deine Nachricht').filter({ visible: true }).last().fill(t); await btn(page, 'Senden').click(); };
 async function start(page: Page, first: string, said: string) {
   await open(page); await register(page, 'customer', { first, last: 'Beispiel', email: email('kigespraech') }); await verifyCustomer(page);
-  await btn(page, 'KI-Assistent einschalten').click(); await expect(seen(page, /fragt nach und füllt die Anfrage mit dir aus/)).toBeVisible();
+  await assistant(page); await expect(seen(page, /fragt nach und füllt die Anfrage mit dir aus/)).toBeVisible();
   await btn(page, 'KI-Hilfe einschalten').click(); await expect(seen(page, 'Die KI-Hilfe ist an')).toBeVisible(); await back(page);
-  await wish(page).fill(said); await btn(page, 'KI-Assistent fragen').click();
+  await assistant(page); await write(page, said);
 }
 
 test('Regeln der App: Adressen, Notfall und Verbotenes', () => {
@@ -92,8 +93,8 @@ test('Suchen in BringMove: echte Treffer im Chat, ehrlich wenn nichts da ist, ni
   await fill(page, 'Titel', 'Sofa grau'); await page.getByRole('button', { name: /Kategorie/ }).filter({ visible: true }).first().click(); await seen(page, 'Möbel & Wohnen').click(); await itemBasics(page);
   await fill(page, 'Preis', '80'); await fill(page, 'PLZ', '64285'); await btn(page, 'Veröffentlichen').click(); await skipBoost(page); await back(page); await logout(page);
   await register(page, 'customer', { first: 'Suse', last: 'Beispiel', email: email('kisuche') }); await verifyCustomer(page, '0151 44440009');
-  await btn(page, 'KI-Assistent einschalten').click(); await btn(page, 'KI-Hilfe einschalten').click(); await expect(seen(page, 'Die KI-Hilfe ist an')).toBeVisible(); await back(page);
-  await wish(page).fill('Suche ein Sofa'); await btn(page, 'KI-Assistent fragen').click();
+  await assistant(page); await btn(page, 'KI-Hilfe einschalten').click(); await expect(seen(page, 'Die KI-Hilfe ist an')).toBeVisible(); await back(page);
+  await assistant(page); await write(page, 'Suche ein Sofa');
   await expect(seen(page, 'Das habe ich zu „Sofa“ in BringMove gefunden.')).toBeVisible();
   await expect(btn(page, 'Marktplatz: Sofa grau')).toBeVisible();
   await write(page, 'Ich suche nur eins'); await expect(btn(page, 'Marktplatz: Sofa grau')).toBeVisible();

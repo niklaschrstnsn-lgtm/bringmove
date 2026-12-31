@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { open, register, verifyCustomer, onboardDriver, email, watchErrors, btn, back, tap, logout, account } from './helpers';
+import { open, register, verifyCustomer, onboardDriver, email, watchErrors, btn, back, tap, logout, account, newRequest } from './helpers';
 
 // Startseiten nach dem Entwurf des Eigentümers (21.12.2026)
 test('Kunde: Suchfeld der Startseite öffnet die Anfrage mit dem Gegenstand', async ({ page }) => {
@@ -56,13 +56,13 @@ test('Kunde: die eine Leiste – Transport, Notfall, Handwerker, Beispiele', asy
   await verifyCustomer(page, '0151 44443337');
   const bar = page.getByLabel('Was brauchst du?').filter({ visible: true });
   const ask = async (t: string) => { await bar.fill(t); await btn(page, 'Los').click(); };
-  await ask('Mein Vater ist gestürzt'); // Notfall: feste Antwort statt Anfrage
-  await expect(page.getByText(/112/).filter({ visible: true }).first()).toBeVisible();
-  await ask('Suche'); await expect(page.getByText('Wonach suchst du genau?').filter({ visible: true })).toBeVisible();
   // Das Beispiel im leeren Feld wird Buchstabe für Buchstabe geschrieben und wieder gelöscht: alle Zwischenstände mitschreiben
   await bar.evaluate(e => { const w = window as any; w.seen = []; new MutationObserver(() => w.seen.push(e.getAttribute('placeholder'))).observe(e, { attributes: true, attributeFilter: ['placeholder'] }); });
   await expect.poll(() => page.evaluate(() => (window as any).seen.join('|')), { timeout: 15000 }).toMatch(/Tra\|Tran\|Trans\|Transp/);
   await expect.poll(() => page.evaluate(() => (window as any).seen.join('|')), { timeout: 15000 }).toMatch(/Transp\|Trans\|Tran\|Tra/);
+  await ask('Mein Vater ist gestürzt'); // Notfall: feste Antwort statt Anfrage
+  await expect(page.getByText(/112/).filter({ visible: true }).first()).toBeVisible();
+  await ask('Suche'); await expect(page.getByText('Wonach suchst du genau?').filter({ visible: true })).toBeVisible();
   await ask('Kann jemand ein Regal aufbauen?'); // Helfer sind in der Demo zu: ehrlich sagen
   await expect(page.getByText(/Helfer und Handwerker vermitteln wir noch nicht/).filter({ visible: true })).toBeVisible();
   await ask('Die Schrift ist mir zu klein'); await expect(btn(page, 'Große, einfache Ansicht')).toBeVisible();
@@ -91,7 +91,7 @@ test('Kunde: Liste „Transport anfragen“ öffnet dieselbe Anfrage, passend vo
   await expect(page.getByText('Gegenstand 2').filter({ visible: true })).toBeVisible();
   await back(page);
   // Einzeln: Kategorie wählt der Kunde selbst
-  await btn(page, 'Einzelner Gegenstand').click(); await step1();
+  await newRequest(page); await step1();
   await expect(radio('Einzelner Gegenstand')).toBeChecked();
   await expect(radio('Kategorie Möbel')).not.toBeChecked();
   await back(page);

@@ -1,7 +1,7 @@
 /* Transportanfrage als Entwurf speichern (Wunsch Eigentümer 23.12.2026): speichern, weitermachen, veröffentlichen, löschen;
  * nur für das eigene Konto, nie automatisch veröffentlicht */
 import { test, expect, type Page } from '@playwright/test';
-import { open, register, verifyCustomer, logout, login, email, watchErrors, btn, fill, tap, publish, pickSlot, home, orders } from './helpers';
+import { open, register, verifyCustomer, logout, login, email, watchErrors, btn, fill, tap, publish, pickSlot, home, orders, newRequest } from './helpers';
 
 test.use({ actionTimeout: 15_000 });
 const visible = (page: Page, text: string | RegExp) => expect(page.getByText(text).filter({ visible: true }).last()).toBeVisible();
@@ -44,7 +44,7 @@ test('Entwurf speichern, nach dem Neuladen weitermachen und veröffentlichen', a
   await expect(row(page, 'Eichenregal')).toBeVisible();
 
   // Eine zweite Anfrage lässt den Entwurf in Ruhe – auch wenn sie verworfen wird
-  await btn(page, 'Einzelner Gegenstand').click();
+  await newRequest(page);
   await fill(page, 'Bezeichnung', 'Hocker');
   await closeForm(page);
   await btn(page, 'Verwerfen').click();

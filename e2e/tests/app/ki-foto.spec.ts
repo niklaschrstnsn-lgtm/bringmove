@@ -41,8 +41,8 @@ test('Foto im KI-Chat: Zustimmung, Gegenstand und Größe, danach geht das Gespr
     return r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ usage: { prompt_tokens: 3000, completion_tokens: 30 }, choices: [{ message: { content: JSON.stringify({ title: 'Graues Sofa', size: 'L' }) } }] }) });
   });
   await open(page); await register(page, 'customer', { first: 'Franz', last: 'Beispiel', email: email('kichatfoto') }); await verifyCustomer(page);
-  await btn(page, 'KI-Assistent einschalten').click(); await btn(page, 'KI-Hilfe einschalten').click(); await expect(seen(page, 'Die KI-Hilfe ist an')).toBeVisible(); await back(page);
-  await btn(page, 'KI-Assistent fragen').click();
+  await btn(page, 'Menü öffnen').click(); await btn(page, 'KI-Assistent').click(); await btn(page, 'KI-Hilfe einschalten').click(); await expect(seen(page, 'Die KI-Hilfe ist an')).toBeVisible(); await back(page);
+  await btn(page, 'Menü öffnen').click(); await btn(page, 'KI-Assistent').click();
   await btn(page, 'Foto schicken').click();
   await expect(seen(page, 'Fotografiere nur den Gegenstand.')).toBeVisible();
   await btn(page, 'Fotos für die KI erlauben').click();

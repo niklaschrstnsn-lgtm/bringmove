@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { open, register, verifyCustomer, onboardDriver, goOnline, login, logout, email, watchErrors, btn, fill, tap, back, home, createRequest, fillRequest, publish, consentWithdrawal, orders } from './helpers';
+import { open, register, verifyCustomer, onboardDriver, goOnline, login, logout, email, watchErrors, btn, fill, tap, back, home, createRequest, fillRequest, publish, consentWithdrawal, orders, newRequest } from './helpers';
 
 // App-Test vom 25.12.2026, Teil 2: Design und Bedienung
 const seen = (page: Page, text: string | RegExp) => page.getByText(text, { exact: typeof text === 'string' }).filter({ visible: true });
@@ -176,7 +176,7 @@ test('Registrierung zeigt alle Fehler auf einmal; schmales Handy; Hilfe mit eine
   await register(page, 'customer', { first: 'Nina', last: 'Schmal', email: email('schmal') });
   await verifyCustomer(page);
   await shot(page, 'start-320');
-  await btn(page, 'Einzelner Gegenstand').click();
+  await newRequest(page);
   for (const label of ['Einzelner Gegenstand', 'Mehrere Gegenstände']) {
     const tile = page.getByRole('radio', { name: new RegExp(label) }).filter({ visible: true }).last();
     expect(await tile.evaluate(el => { // F. kein Text ragt aus der Kachel
