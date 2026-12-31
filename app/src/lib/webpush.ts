@@ -10,7 +10,8 @@ export type WebPushState = 'unsupported' | 'ios-install' | 'denied' | 'off' | 'o
 const w = () => (Platform.OS === 'web' && typeof window !== 'undefined' ? (window as any) : null);
 const scope = () => { const p = w()?.location?.pathname ?? '/'; return /^\/(app|laden)(?=\/|$)/.exec(p)?.[0].concat('/') ?? '/'; };
 const isIos = () => { const n = w()?.navigator; return !!n && (/iPad|iPhone|iPod/.test(n.userAgent) || (n.platform === 'MacIntel' && n.maxTouchPoints > 1)); };
-const standalone = () => !!(w()?.matchMedia?.('(display-mode: standalone)').matches || w()?.navigator?.standalone);
+/** Vom Home-Bildschirm geöffnet: ganzer Bildschirm, ohne Leiste des Browsers */
+export const standalone = () => !!(w()?.matchMedia?.('(display-mode: standalone)').matches || w()?.navigator?.standalone);
 const supported = () => { const x = w(); return !!x && 'serviceWorker' in x.navigator && 'PushManager' in x && 'Notification' in x; };
 const toKey = (b64: string) => { const s = atob(b64.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (b64.length % 4)) % 4)); return Uint8Array.from(s, c => c.charCodeAt(0)); };
 const sameKey = (a: ArrayBuffer | null | undefined, b: Uint8Array) => { if (!a) return false; const x = new Uint8Array(a); return x.length === b.length && x.every((v, i) => v === b[i]); };
