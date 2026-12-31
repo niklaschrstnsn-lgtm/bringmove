@@ -66,7 +66,8 @@
   }
   /** Betrieb: Hintergrundaufgaben (jobs.ts) und Servicegebiete (serviceareas.ts) – unter Statistik */
   async function systemCards() {
-    const [jobs, areas] = await Promise.all([api('GET', '/staff/jobs'), api('GET', '/staff/service-areas')]);
+    const [jobs, areas, ai] = await Promise.all([api('GET', '/staff/jobs'), api('GET', '/staff/service-areas'), api('GET', '/staff/ai')]);
+    const euro = n => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €', AI_RESULT = { ok: 'gelungen', running: 'läuft oder abgebrochen', private: 'nicht gesendet (Persönliches im Text)', empty: 'leer', timeout: 'zu langsam', provider: 'Anbieter nicht erreichbar', answer: 'Antwort unbrauchbar' };
     const sys = can('system.manage');
     return [el('h3', {}, 'Betrieb'),
       el('div', { class: 'card' }, el('div', { class: 'row between' }, el('h2', { style: 'margin:0' }, 'Hintergrundaufgaben'),
@@ -75,6 +76,10 @@
           el('tbody', {}, jobs.map(j => el('tr', {}, el('td', {}, j.label, el('div', { class: 'muted small mono' }, j.name)), el('td', { class: 'small' }, `alle ${j.everyMinutes} Min.`),
             el('td', { class: 'small' }, fmt(j.lastRunAt), j.lastMs != null ? el('div', { class: 'muted small' }, `${j.lastMs} ms · ${j.runs}× gelaufen`) : null),
             el('td', {}, j.lastError ? [pill('Fehler', 'red'), el('div', { class: 'small' }, j.lastError)] : j.overdue ? pill('überfällig', 'orange') : pill('ok', 'green')))))))),
+      el('div', { class: 'card' }, el('div', { class: 'row between' }, el('h2', { style: 'margin:0' }, 'KI-Hilfe'), !ai.key || ai.mode === 'off' ? pill('aus') : ai.mode === 'on' ? pill('für alle Kunden an', 'green') : pill('nur Testkonten', 'orange')),
+        el('p', {}, `Kosten diesen Monat: ${euro(ai.spent)} von höchstens ${euro(ai.limit)}. Kunden mit eingeschalteter KI-Hilfe: ${ai.consents}`),
+        ai.results.length ? el('p', { class: 'small' }, 'Aufrufe: ' + ai.results.map(r => `${r.count}× ${AI_RESULT[r.result] ?? r.result}`).join(', ')) : null,
+        el('p', { class: 'muted small' }, 'Ist die Grenze erreicht, pausiert die KI-Hilfe bis zum nächsten Monat. Die App läuft normal weiter. Texte der Kunden werden nicht gespeichert.')),
       el('div', { class: 'card' }, el('h2', {}, 'Servicegebiete'),
         areas.map(a => el('div', { class: 'row between', style: 'padding:6px 0' },
           el('div', {}, el('strong', {}, a.name), ' ', a.active ? pill('aktiv', 'green') : pill('pausiert', 'orange'), el('div', { class: 'muted small' }, a.districts.map(d => d.name).join(', '))),

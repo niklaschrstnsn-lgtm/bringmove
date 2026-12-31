@@ -120,6 +120,12 @@ export const config = {
   },
   /** Optional: OpenRouteService-Schlüssel für Fahrzeit über echte Straßen und genaue Adress-Koordinaten. Leer = Schätzung */
   orsKey: env.ORS_API_KEY ?? '',
+  /** KI-Hilfe (ai.ts): aus, solange hier nicht ausdrücklich „test“ (nur freigegebene Konten) oder „on“ steht, auch in der Entwicklung */
+  assistant: (env.ASSISTANT_ENABLED === 'on' || env.ASSISTANT_ENABLED === 'test' ? env.ASSISTANT_ENABLED : 'off') as 'off' | 'test' | 'on',
+  mistralKey: env.MISTRAL_API_KEY ?? '',
+  aiPreviewEmails: (env.AI_PREVIEW_EMAILS || env.PHONE_EXEMPT_EMAILS || '').split(/[,;\s]+/).map(e => e.trim().toLowerCase()).filter(Boolean),
+  /** Monatsbudget in Euro. Mehr als 10 € nur nach Entscheidung des Eigentümers (31.12.2026) */
+  aiMonthlyEuro: Math.min(10, Math.max(0, Number(env.AI_MONTHLY_EURO ?? 10) || 0)),
   /** Nur Browser-Demo: Fahrt wird simuliert, weil Kunde und Fahrer im selben Browser sind (kein echtes GPS) */
   simulateDrive: env.DEMO_SIMULATE_DRIVE === 'true' && env.NODE_ENV !== 'production',
   /** Zahlungsanbieter für die Kundenzahlung: 'test' (Testmodus, kein Geld) oder 'stripe' (sobald eingerichtet) */

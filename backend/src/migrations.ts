@@ -954,6 +954,17 @@ export const MIGRATIONS: Migration[] = [
     id: '2026-12-31-01-set-off',
     up: db => { db.exec('ALTER TABLE orders ADD COLUMN set_off_at INTEGER'); },
   },
+  {
+    // KI-Hilfe (ai.ts): Zustimmungen und Protokoll ohne Text. Vom Eigentümer am 31.12.2026 freigegeben
+    id: '2026-12-31-02-ai',
+    up(db) {
+      db.exec('CREATE TABLE ai_consents (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, version TEXT NOT NULL, granted_at INTEGER NOT NULL, revoked_at INTEGER)');
+      db.exec('CREATE INDEX ai_consents_user ON ai_consents(user_id, granted_at)');
+      db.exec(`CREATE TABLE ai_calls (id TEXT PRIMARY KEY, user_id TEXT REFERENCES users(id) ON DELETE SET NULL, at INTEGER NOT NULL, purpose TEXT NOT NULL, model TEXT NOT NULL,
+        input_tokens INTEGER NOT NULL, output_tokens INTEGER NOT NULL, cost_micros INTEGER NOT NULL, result TEXT NOT NULL)`);
+      db.exec('CREATE INDEX ai_calls_at ON ai_calls(at)'); db.exec('CREATE INDEX ai_calls_user ON ai_calls(user_id, at)');
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

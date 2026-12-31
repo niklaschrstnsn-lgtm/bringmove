@@ -46,7 +46,7 @@ test('Fehler, Zeitüberschreitung und Unsinn werfen nie', async () => {
   assert.equal(await reason((async () => { throw new TypeError('offline'); }) as unknown as typeof fetch), 'provider');
   assert.equal(await reason((async () => { throw new DOMException('zu langsam', 'TimeoutError'); }) as unknown as typeof fetch), 'timeout');
 });
-test('Kern ist noch nirgends eingebunden', () => {
+test('Nur ai.ts benutzt den Kern, Buchung und Zahlung haben keinen KI-Pfad', () => {
   const dir = new URL('../src/', import.meta.url);
-  for (const f of readdirSync(dir).filter(f => f.endsWith('.ts') && f !== 'assistant.ts')) assert.ok(!/from '\.\/assistant\.ts'/.test(readFileSync(new URL(f, dir), 'utf8')), f);
+  for (const f of readdirSync(dir).filter(f => f.endsWith('.ts') && f !== 'ai.ts')) { const s = readFileSync(new URL(f, dir), 'utf8'); assert.ok(!/from '\.\/assistant\.ts'/.test(s), f); if (!['app.ts', 'privacy.ts'].includes(f)) assert.ok(!/from '\.\/ai\.ts'/.test(s), f); }
 });

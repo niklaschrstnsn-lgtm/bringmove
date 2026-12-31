@@ -61,6 +61,7 @@ export default function Profile({ page }: { page?: boolean }) {
         {me && !easy.on && <Row icon="sun" label="Design" value={DESIGNS.find(x => x.value === (me.settings.design ?? 'blau'))?.label} onPress={() => router.push('/design')} />}
         <Row icon="lock" label="Passwort" onPress={() => router.push('/password')} />
         <Row icon="shield" label="Sicherheit & Sitzungen" onPress={() => router.push('/security')} />
+        {me?.role === 'customer' && me.ai && <Row icon="chat" label="KI-Hilfe" value={me.ai.on ? 'An' : 'Aus'} onPress={() => router.push('/ki-hilfe' as any)} />}
         {me?.role === 'driver' && <Row icon="pin" label="Live-Standort & Datenschutz" value={d?.locationSharing ? 'Aktiv' : 'Aus'} onPress={() => router.push('/driver/location')} />}
         {groupsLive && <>
           <Row icon="user" label={two('Online anzeigen', 'Andere sehen im privaten Chat, ob du gerade da bist')} right={<Toggle value={me.settings.online !== false} label="Online anzeigen" onChange={v => void run(() => patch('/me', { settings: { online: v } }))} />} />

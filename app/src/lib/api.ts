@@ -113,6 +113,8 @@ export type Me = {
   identityRequest?: { reason: string; at: number } | null;
   /** AGB müssen (noch einmal) bestätigt werden – TermsGate */
   termsRequired?: boolean;
+  /** KI-Hilfe (backend ai.ts): null = nicht zeigen. given = eine Zustimmung besteht, on = sie gilt für den heutigen Text */
+  ai?: { available: boolean; on: boolean; given: boolean } | null;
   /** Läden und Abos für dieses Konto sichtbar (live nur für Vorschau-Konten) */
   shops?: boolean;
   /** Eigene Webseite bauen (lib/local.ts) */

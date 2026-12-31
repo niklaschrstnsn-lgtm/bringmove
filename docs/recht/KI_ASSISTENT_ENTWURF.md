@@ -50,10 +50,12 @@ Offen: Liste der Unterauftragnehmer (Trust Center) ansehen; mit dem Schlüssel p
 
 ## Stand der Umsetzung (31.12.2026)
 - Sicherungspunkt: `main` = `c278ec8`, Prototyp `prototype/all-in-one` = `486e123` (nur gelesen). Der Tag `vor-verschmelzen-2026-12-31` ließ sich aus der Cloud-Umgebung nicht hochladen (403).
-- Fertig: `backend/src/assistant.ts` (Filter, Aufruf beim EU-Server, Prüfung der Antwort), noch mit nichts verbunden. Nur mit nachgestellten Antworten getestet, noch nicht mit einem echten Schlüssel.
+- Teil a: Schalter `ASSISTANT_ENABLED` (leer = aus, `test` = nur Konten aus `AI_PREVIEW_EMAILS` bzw. `PHONE_EXEMPT_EMAILS`, `on` = alle Kunden), Zustimmung und Seite `app/src/app/ki-hilfe.tsx` im Profil.
+- Teil b: `backend/src/assistant.ts` (Filter, Aufruf beim EU-Server, Prüfung der Antwort) und `backend/src/ai.ts` (Zustimmung, Grenzen, Protokoll, `POST /api/ai/request`), Konsole Statistik → Betrieb → „KI-Hilfe“.
+- Noch offen: Teil c (Anfrage ausfüllen) und d (Angebote erklären), echter Aufruf mit Schlüssel, Freigabe des Zustimmungstextes, Datenschutzabschnitt auf der Website.
 
-## Vorgelegte Datenbankänderungen (noch NICHT freigegeben, noch nicht gebaut)
+## Datenbank: Migration `2026-12-31-02-ai` (vom Eigentümer am 31.12.2026 freigegeben)
 1. `ai_consents`: Konto, Fassung des Zustimmungstextes, zugestimmt am, widerrufen am. Wird mit dem Konto gelöscht.
-2. `ai_calls`: Konto, Zeit, Zweck, Modell, Menge, Kosten, Ergebnis. Nie der Text. Löschung nach 90 Tagen und mit dem Konto.
+2. `ai_calls`: Konto, Zeit, Zweck, Modell, Menge, Kosten, Ergebnis. Nie der Text. Löschung nach 90 Tagen. Beim Löschen des Kontos bleiben nur die Kosten des laufenden Monats ohne Bezug zum Konto stehen, damit das Budget stimmt.
 
-Bestehende Tabellen und Daten bleiben unverändert. Geplante Grenzen: 10 € im Monat insgesamt, 30 Aufrufe je Konto und Tag.
+Grenzen: höchstens 10 € im Monat (`AI_MONTHLY_EURO` kann nur senken), 30 Aufrufe je Konto und Tag, 6 je Minute.

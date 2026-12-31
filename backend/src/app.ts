@@ -55,6 +55,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { stripMetadata } from './images.ts';
 import { classifyCase } from './triage.ts';
 import { registerServiceAreaRoutes } from './serviceareas.ts';
+import { aiOut, cleanupAi, forgetAi, registerAiRoutes } from './ai.ts';
 import { loadSwitches, registerSwitchRoutes } from './switches.ts';
 import { registerCockpit } from './cockpit.ts';
 import { registerActivity } from './activity.ts';
@@ -152,6 +153,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       unreadNotifications: unreadNotes(uid),
       unreadMessages: unreadMessages(uid),
       termsRequired: termsRequired(u!),
+      ai: aiOut(uid), // KI-Hilfe: verfügbar und eingeschaltet? null = nichts zeigen (ai.ts)
       shops: shopsFor(uid), // Läden und Abos sichtbar? (live nur für die Vorschau-Konten)
       local: localFor(uid), // eigene Webseite bauen (local.ts)
       shopAccount: isShopAccount(uid), // Konto nur für ein Geschäft: eigener Bereich in der App (shopaccount.ts)
@@ -432,7 +434,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       run(`UPDATE orders SET status = 'cancelled', cancelled_by = 'customer', cancelled_at = ? WHERE customer_id = ? AND status = 'open'`, now(), a.userId);
       run(`UPDATE offers SET status = 'withdrawn' WHERE driver_id = ? AND status = 'pending'`, a.userId);
       rememberPrivateUsage(a.userId); rememberSuspended(a.userId); forgetWatch(a.userId);
-      onAccountDeleted(a.userId); forgetServices(a.userId); forgetShops(a.userId); forgetAds(a.userId); run('DELETE FROM nearby_hidden WHERE user_id = ?', a.userId); forgetLocal(a.userId); forgetLocalFollows(a.userId); forgetGroups(a.userId); forgetPeople(a.userId); forgetShopAccount(a.userId);
+      onAccountDeleted(a.userId); forgetAi(a.userId); forgetServices(a.userId); forgetShops(a.userId); forgetAds(a.userId); run('DELETE FROM nearby_hidden WHERE user_id = ?', a.userId); forgetLocal(a.userId); forgetLocalFollows(a.userId); forgetGroups(a.userId); forgetPeople(a.userId); forgetShopAccount(a.userId);
       onPayeeAccountDeleted(a.userId);
       run(`UPDATE users SET deleted_at = ?, email = ?, first_name = 'Gelöschtes', last_name = 'Konto', phone = NULL, middle_name = NULL, avatar_upload = NULL, bio = NULL, google_sub = NULL, apple_sub = NULL WHERE id = ?`, now(), `deleted-${a.userId}@bringmove.invalid`, a.userId);
       run('UPDATE sessions SET revoked = 1 WHERE user_id = ?', a.userId);
@@ -958,7 +960,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerMarketRoutes(app);
   registerAdRoutes(app);
   registerNearbyRoutes(app);
-  registerServiceRoutes(app);
+  registerServiceRoutes(app); registerAiRoutes(app);
   registerBusinessRoutes(app);
   registerShopRoutes(app); registerShopExtraRoutes(app);
   registerLocalRoutes(app);
@@ -984,6 +986,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerJob('orders.expire', 'Abgelaufene Anfragen schließen', 60_000, () => O.expireOrders());
   registerJob('nearby.cleanup', 'In deiner Nähe: alte Ausblendungen löschen', 24 * 3600_000, () => cleanupNearby());
   registerJob('services.tick', 'Helfer & Handwerker: Fristen und Löschen', 10 * 60_000, () => { servicesTick(); });
+  registerJob('ai.cleanup', 'Datenschutz: Protokoll der KI-Hilfe nach 90 Tagen löschen', 24 * 3600_000, () => cleanupAi());
   registerJob('team.news', 'E-Mail an das Team: Neues zu prüfen', 10 * 60_000, () => { teamNews(); });
   registerJob('ads.tick', 'Anzeigen von Geschäften: Zahlungsfrist und Ende', 10 * 60_000, () => adsTick());
   registerJob('market.tick', 'Marktplatz-Fristen (Reservierung, Abschluss, Erinnerungen)', 5 * 60_000, () => marketTick(true));
