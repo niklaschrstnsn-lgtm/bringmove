@@ -7,11 +7,11 @@
  * Benachrichtigungen über die Glocke oben rechts (/inbox).
  * Geschäfte (Laden-Konto): Start · Artikel · Reservierungen · Nachrichten · Mein Laden (app/shop).
  * Kuriere: Start · Aufträge · „Lieferfahrt“ · Nachrichten · Profil (mit useMarketLive() statt Nachrichten: Markt). */
-import { useState } from 'react';
-import { Platform, Pressable, View, useWindowDimensions } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { Platform, Pressable, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { C, easy, isGlass } from '@/lib/theme';
+import { C, easy, isDark, isGlass } from '@/lib/theme';
 import { Glyph, Icon, IconFill, type IconName } from './Icon';
 import { barBottom, BAR_H, MAX_W, Sheet, T } from './ui';
 import { useDesk } from '@/lib/desk';
@@ -20,12 +20,16 @@ import { useMarketLive } from '@/lib/market';
 import { useServicesLive } from '@/lib/services';
 import { useCommunityBar } from '@/lib/groups';
 import { CO } from './Community';
+import { GlideSpot, useGlide } from './BarGlide';
 
 /** Props wie BottomTabBarProps im Expo Router (SDK 58): Tabs werden über navigateToTab(routeKey) gewechselt */
 type Props = { state: { index: number; routes: { name: string; key: string }[] }; navigateToTab: (routeKey: string) => void; role: 'customer' | 'driver' | 'shop'; disabled?: string[]; midIdle?: boolean; /** Laden: offene Reservierungen */ desk?: number };
 
-/** Durchsichtig mit Weichzeichner; ohne Weichzeichner (Store-App) deutlich dichter, damit die Schrift lesbar bleibt */
-const glassFill: object = Platform.OS === 'web' ? { backgroundColor: 'rgba(255,255,255,0.62)', backdropFilter: 'blur(22px) saturate(180%)', WebkitBackdropFilter: 'blur(22px) saturate(180%)' } : { backgroundColor: 'rgba(250,251,255,0.94)' };
+/** Leicht durchsichtig mit Weichzeichner, bei Glas am stärksten; ohne Weichzeichner (Store-App) deutlich dichter, damit die Schrift lesbar bleibt */
+const barFill = (): object => {
+  const rgb = isDark() ? '26,34,54' : '255,255,255';
+  return Platform.OS === 'web' ? { backgroundColor: `rgba(${rgb},${isGlass() ? 0.62 : 0.8})`, backdropFilter: 'blur(22px) saturate(180%)', WebkitBackdropFilter: 'blur(22px) saturate(180%)' } : { backgroundColor: `rgba(${rgb},0.95)` };
+};
 
 export function TabBar({ state, navigateToTab, role, disabled = [], midIdle, desk }: Props) {
   const insets = useSafeAreaInsets();
@@ -35,9 +39,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle, des
   const choose = (path: '/customer/request' | '/market/sell' | '/market/sell?kind=wanted' | '/listings' | '/groups/write/neu' | '/helfer' | '/customer/orders') => { setPick(false); if (path === '/customer/orders') router.navigate(path); else router.push(path as any); };
   const market = useMarketLive(), active = !community ? at : at === 'gruppen' ? 'community' : ['community', 'messages', 'profile', ...(market ? ['market'] : [])].includes(at) ? at : 'index', helpers = useServicesLive(), width = useWindowDimensions().width, slim = width < 350;
   const fit = width < 430 && { flexBasis: 'auto' as const }; // schmale Handys: jeder Punkt so breit wie sein Wort, „Nachrichten“ muss ganz hineinpassen
-  const deskOn = useDesk();
-  if (deskOn && role === 'shop') return null; // am Computer steht das Menü oben (DeskBar)
-  if (easy.on && role === 'customer') return <EasyBar state={state} navigateToTab={navigateToTab} unread={me?.unreadMessages} bottom={insets.bottom} />;
+  const deskOn = useDesk(), row = useRef<ComponentRef<typeof View>>(null);
   const items: { name: string; label: string; icon: IconName; fill?: 'home' | 'user' | 'team'; badge?: number }[] = community ? [
     { name: 'index', label: 'Start', icon: 'home', fill: 'home' }, { name: 'community', label: 'Community', icon: 'team', fill: 'team' }, { name: 'new', label: '', icon: 'plus' }, ...(market ? [{ name: 'market', label: 'Markt', icon: 'store' as const }] : []),
     { name: 'messages', label: 'Nachrichten', icon: 'msg', badge: me?.unreadMessages }, ...(market ? [] : [{ name: 'profile', label: 'Profil', icon: 'user' as const, fill: 'user' as const }]),
@@ -68,28 +70,33 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle, des
     const route = state.routes.find(r => r.name === target);
     if (route) navigateToTab(route.key);
   };
+  const { glide, over } = useGlide(items.map(i => i.name), active, go);
+  if (deskOn && role === 'shop') return null; // am Computer steht das Menü oben (DeskBar)
+  if (easy.on && role === 'customer') return <EasyBar state={state} navigateToTab={navigateToTab} unread={me?.unreadMessages} bottom={insets.bottom} />;
   return (
     <>
-    <View style={!easy.on ? { position: 'absolute', left: 10, right: 10, bottom: barBottom(insets.bottom), height: BAR_H, justifyContent: 'center', paddingHorizontal: width < 350 ? 4 : 10, borderRadius: 30, borderWidth: 1, borderColor: C.line, maxWidth: MAX_W, marginHorizontal: 'auto', shadowColor: '#0B1F5B', shadowOpacity: 0.16, shadowRadius: 22, shadowOffset: { width: 0, height: 8 }, ...(isGlass() ? glassFill : { backgroundColor: C.card }) } : { paddingTop: 8, paddingHorizontal: 2, paddingBottom: Math.max(insets.bottom, 10) + 4, backgroundColor: C.card, borderTopWidth: 1, borderTopColor: C.line }}>
+    <View style={!easy.on ? { position: 'absolute', left: 10, right: 10, bottom: barBottom(insets.bottom), height: BAR_H, justifyContent: 'center', paddingHorizontal: width < 350 ? 4 : 10, borderRadius: 32, borderWidth: 1, borderColor: C.line, maxWidth: MAX_W, marginHorizontal: 'auto', shadowColor: '#0B1F5B', shadowOpacity: 0.16, shadowRadius: 22, shadowOffset: { width: 0, height: 8 }, ...barFill() } : { paddingTop: 8, paddingHorizontal: 2, paddingBottom: Math.max(insets.bottom, 10) + 4, backgroundColor: C.card, borderTopWidth: 1, borderTopColor: C.line }}>
     {/* am Computer so breit wie der Inhalt (MAX_W), nicht über den ganzen Bildschirm verteilt */}
-    <View accessibilityRole="tablist" accessibilityLabel="Hauptnavigation" style={{ flexDirection: 'row', alignItems: 'flex-end', width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>
+    <View ref={row} {...glide.pan.panHandlers} onLayout={e => glide.bar(row.current, e.nativeEvent.layout.width)} accessibilityRole="tablist" accessibilityLabel="Hauptnavigation" style={[{ flexDirection: 'row', alignItems: 'flex-end', width: '100%', maxWidth: MAX_W, alignSelf: 'center' }, Platform.OS === 'web' && ({ touchAction: 'none', userSelect: 'none' } as object)]}>
+      {!easy.on && <GlideSpot glide={glide} />}
       {items.map((it, i) => {
-        const on = active === it.name, off = disabled.includes(it.name);
+        const press = () => { if (glide.justMoved()) return; glide.go(it.name); go(it.name); }, spot = { onLayout: (e: LayoutChangeEvent) => glide.spot(it.name, { x: e.nativeEvent.layout.x, w: e.nativeEvent.layout.width }) };
+        const on = (over ?? active) === it.name, off = disabled.includes(it.name);
         const color = off ? C.disabled : on ? (community ? CO.blue : C.iconBlue) : C.iconGrey;
-        if (it.name === 'new' && community) return <Pressable key={it.name} onPress={() => go(it.name)} accessibilityRole="tab" accessibilityState={{ selected: false }} accessibilityLabel="Anfragen: Transport, Beitrag und mehr" style={[{ flex: 1, alignItems: 'center', alignSelf: 'center' }, fit]}>
+        if (it.name === 'new' && community) return <Pressable key={it.name} {...spot} onPress={press} accessibilityRole="tab" accessibilityState={{ selected: false }} accessibilityLabel="Anfragen: Transport, Beitrag und mehr" style={[{ flex: 1, alignItems: 'center', alignSelf: 'center' }, fit]}>
           <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: CO.fill, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={26} color="#fff" strokeWidth={2.4} /></View></Pressable>;
         if (i === 2 && role !== 'shop' && !community) {
           const idle = role === 'driver' && midIdle && !on;
           const c = off ? C.disabled : on ? C.iconBlue : idle ? C.greyText : C.iconGrey;
           return (
-            <Pressable key={it.name} onPress={() => go(it.name)} style={[{ flex: 1, alignItems: 'center', gap: 2 }, fit]} accessibilityRole="tab" accessibilityState={{ selected: on, disabled: off }} aria-selected={on} accessibilityLabel={role === 'customer' ? (market ? 'Anfragen: Transport oder Verkauf' : 'Anfragen: Transport und mehr') : it.label.replace('\n', ' ')}>
+            <Pressable key={it.name} {...spot} onPress={press} style={[{ flex: 1, alignItems: 'center', gap: 2 }, fit]} accessibilityRole="tab" accessibilityState={{ selected: active === it.name, disabled: off }} aria-selected={active === it.name} accessibilityLabel={role === 'customer' ? (market ? 'Anfragen: Transport oder Verkauf' : 'Anfragen: Transport und mehr') : it.label.replace('\n', ' ')}>
               <View style={{ height: 28, justifyContent: 'center' }}><Icon name={it.icon} size={25} color={c} strokeWidth={1.8} /></View>
               <T w={on ? 'semibold' : 'medium'} size={slim ? 11 : 12} color={c} numberOfLines={1}>{it.label}</T>
             </Pressable>
           );
         }
         return (
-          <Pressable key={it.name} onPress={() => go(it.name)} style={[{ flex: 1, alignItems: 'center', gap: 3 }, fit]} accessibilityRole="tab" accessibilityLabel={it.name === 'market' ? 'Marktplatz' : `${it.name === 'desk' ? 'Reservierungen' : it.label}${it.badge ? `, ${it.badge} neu` : ''}`} accessibilityState={{ selected: on, disabled: off }} aria-selected={on}>
+          <Pressable key={it.name} {...spot} onPress={press} style={[{ flex: 1, alignItems: 'center', gap: 3 }, fit]} accessibilityRole="tab" accessibilityLabel={it.name === 'market' ? 'Marktplatz' : `${it.name === 'desk' ? 'Reservierungen' : it.label}${it.badge ? `, ${it.badge} neu` : ''}`} accessibilityState={{ selected: active === it.name, disabled: off }} aria-selected={active === it.name}>
             <View style={{ height: 28, justifyContent: 'center' }}>
               {on && it.fill === 'team' ? <Glyph name="teamFill" size={22} color={color} /> : on && it.fill === 'home' ? <Glyph name="home" size={25} color={color} /> : on && it.fill ? <IconFill name="user" size={25} color={color} /> : <Icon name={it.icon} size={25} color={color} strokeWidth={1.8} />}
               {it.badge ? <View style={{ position: 'absolute', top: -2, right: -10, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.redFill, borderWidth: 2, borderColor: C.card, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}><T w="bold" size={10.5} color="#fff" style={{ lineHeight: 12 }}>{it.badge > 99 ? '99+' : it.badge}</T></View> : null}

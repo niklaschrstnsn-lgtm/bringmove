@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { Glyph, Icon, type IconName } from './Icon';
 import { Sheet, T } from './ui';
 import { EASY_LABEL, EasySheet } from './EasySwitch';
+import { canGoFull, FullScreenSheet } from './FullScreen';
 import { C } from '@/lib/theme';
 import { shopsLive } from '@/lib/shops';
 import { localLive, sitesLive } from '@/lib/local';
@@ -41,7 +42,7 @@ const ITEMS: Record<'customer' | 'driver' | 'shop', { icon: IconName; label: str
 };
 
 export function HomeMenu({ role }: { role: 'customer' | 'driver' | 'shop' }) {
-  const [open, setOpen] = useState(false), [look, setLook] = useState(false), { me } = useSession(), groups = useGroupsLive(), market = useMarketLive();
+  const [open, setOpen] = useState(false), [look, setLook] = useState(false), [full, setFull] = useState(false), { me } = useSession(), groups = useGroupsLive(), market = useMarketLive();
   return <>
     <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel="Menü öffnen" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="menu" size={26} color={C.navy} /></Pressable>
     <Sheet visible={open} onClose={() => setOpen(false)} title="Menü">
@@ -50,12 +51,17 @@ export function HomeMenu({ role }: { role: 'customer' | 'driver' | 'shop' }) {
           style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52, borderTopWidth: i ? 1 : 0, borderTopColor: C.line, opacity: pressed ? 0.6 : 1 })}>
           <Glyph name={it.icon} size={24} /><T w="medium" size={16} color={C.navy} style={{ flex: 1 }}>{it.label}</T><Icon name="right" size={18} color={C.navySoft} />
         </Pressable>))}
+        {open && canGoFull() && <Pressable onPress={() => { setOpen(false); setFull(true); }} accessibilityRole="button" accessibilityLabel="Ganzer Bildschirm"
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, borderTopWidth: 1, borderTopColor: C.line, opacity: pressed ? 0.6 : 1 })}>
+          <Icon name="phone" size={24} color={C.blue} /><View style={{ flex: 1 }}><T w="medium" size={16} color={C.navy}>Ganzer Bildschirm</T><T size={13.5} color={C.muted}>BringMove ohne Leisten des Browsers öffnen</T></View><Icon name="right" size={18} color={C.navySoft} />
+        </Pressable>}
         {role === 'customer' && !!me && !me.shopAccount && <Pressable onPress={() => { setOpen(false); setLook(true); }} accessibilityRole="button" accessibilityLabel={EASY_LABEL}
           style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, borderTopWidth: 1, borderTopColor: C.line, opacity: pressed ? 0.6 : 1 })}>
           <Icon name="expand" size={24} color={C.blue} /><View style={{ flex: 1 }}><T w="medium" size={16} color={C.navy}>{EASY_LABEL}</T><T size={13.5} color={C.muted}>Große Schrift und einfache Seiten</T></View><Icon name="right" size={18} color={C.navySoft} />
         </Pressable>}</View>
       {role !== 'shop' && <T size={13.5} color={C.muted}>Start-Region: Darmstadt. Weitere Städte folgen.</T>}
     </Sheet>
+    <FullScreenSheet visible={full} onClose={() => setFull(false)} />
     <EasySheet visible={look} onClose={() => setLook(false)} />
   </>;
 }
