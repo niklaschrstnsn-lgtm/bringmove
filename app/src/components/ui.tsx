@@ -143,11 +143,11 @@ export function Button({ label, onPress, kind = 'primary', disabled, why, loadin
   const { C, st, neo } = useKit();
   const off = disabled || kind === 'grey';
   // Neues Design (21.12.2026): Hauptknopf Blau mit weißer Schrift; zweiter Knopf hellblau wie in der Community
-  const bg = off ? (neo && kind !== 'grey' ? paint('#AFC0EE') : C.grey) : kind === 'primary' ? C.fill : kind === 'danger' ? C.redFill : kind === 'outline' ? (neo ? C.soft : C.card) : 'transparent';
+  const bg = off ? (neo && kind !== 'grey' ? paint('#AFC0EE') : C.grey) : kind === 'primary' ? C.cta || C.fill : kind === 'danger' ? C.redFill : kind === 'outline' ? (neo ? C.soft : C.card) : 'transparent';
   const fg = off ? '#fff' : kind === 'outline' ? (neo ? C.blue : C.navy) : kind === 'link' ? C.blue : '#fff';
   const button = (
     <Pressable disabled={off || loading || done} onPress={onPress} accessibilityRole="button" accessibilityLabel={done ? 'Erledigt' : undefined} accessibilityState={{ disabled: !!off }}
-      style={({ pressed }) => [st.btn, small && { minHeight: 42, paddingVertical: 8, ...(neo ? { borderRadius: 13 } : {}) }, { backgroundColor: pressed && kind === 'primary' ? C.fillDark : bg },
+      style={({ pressed }) => [st.btn, small && { minHeight: 42, paddingVertical: 8, ...(neo ? { borderRadius: 13 } : {}) }, { backgroundColor: pressed && kind === 'primary' ? C.ctaDark || C.fillDark : bg },
         kind === 'outline' && !off && (neo ? pressed && { opacity: 0.8 } : { borderWidth: 1, borderColor: C.lineStrong }), kind === 'link' && { minHeight: 40 }, style]}>
       {done ? <Pop on start><Icon name="check" size={24} color={fg} strokeWidth={3} /></Pop> : loading ? <ActivityIndicator color={fg} /> : <>{icon && <Icon name={icon} size={20} color={fg} />}<T w="semibold" size={small ? 15 : 16} color={fg} center>{label}</T>{arrow && <Icon name="arrow" size={20} color={fg} />}</>}
     </Pressable>

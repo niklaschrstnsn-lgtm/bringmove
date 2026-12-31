@@ -9,8 +9,8 @@ import { CancelSheet } from '@/components/CancelSheet';
 import { Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Avatar, Button, Card, HeaderSub, Icon, Info, LinkBtn, Loading, Screen, Sheet, Stars, T, Thumb } from '@/components/ui';
-import { C, R, paint } from '@/lib/theme';
-import { Glyph, IconFill } from '@/components/Icon';
+import { C, R } from '@/lib/theme';
+import { Glyph } from '@/components/Icon';
 import { CHECKED_TEXT, payMethodText, useFees } from '@/lib/fees';
 import { ContactCheck, contactOpen } from '@/components/ContactCheck';
 import { useMe } from '@/lib/session';
@@ -18,6 +18,10 @@ import { useAction, useOffers, useOrder } from '@/lib/hooks';
 import { post, type Offer } from '@/lib/api';
 import { money, rating, helpersIncl } from '@/lib/format';
 import { CarryLine } from '@/components/CarryPledge';
+
+/** Grünes Kennzeichen mit Haken, wie „Auftrag aktiv“ in den Vorlagen des Eigentümers */
+const GreenTag = ({ text }: { text: string }) => <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', backgroundColor: C.greenBg, borderRadius: 999, paddingVertical: 5, paddingLeft: 5, paddingRight: 11 }}>
+  <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={12} color="#fff" strokeWidth={3} /></View><T w="semibold" size={13} color={C.green}>{text}</T></View>;
 
 export default function Offers() {
   const termsLive = useTermsLive();
@@ -51,19 +55,23 @@ export default function Offers() {
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T w="bold" size={17} color={C.navy}>{list.length} Angebot{list.length > 1 ? 'e' : ''}</T><T size={13} color={C.muted}>Günstigstes zuerst</T></View>
           {list.map((f, i) => (
             <FadeIn key={f.id} delay={Math.min(i, 5) * 90}><Card style={{ overflow: 'hidden', borderColor: C.lineStrong }}>
-              <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14, backgroundColor: C.soft }}>
-                <Glyph name={MODE_ICON[f.mode ?? 'car']} size={36} />
-                <View style={{ flex: 1 }}><T w="semibold" size={15} color={C.navy}>{vehicleText(f.driver, f.mode)}</T>{i === 0 && list.length > 1 && <T w="semibold" size={13} color={C.green}>Günstigstes Angebot</T>}</View>
-                <View style={{ alignItems: 'flex-end' }}><T w="bold" size={22} color={C.navy}>{money(f.deliveryPrice ?? f.price)}</T>
-                  {f.kind && order.wishPrice != null && <T w="medium" size={12.5} color={f.kind === 'counter' ? C.navySoft : C.green}>{f.kind === 'accept' ? 'Zu deinem Wunschpreis' : 'Gegenangebot'}</T>}</View>
-              </View>
               <View style={{ padding: 14, gap: 12 }}>
               <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
                 <Avatar initials={f.driver.initials} uri={f.driver.avatarUrl} />
-                <View style={{ flex: 1, gap: 2 }}><T w="bold" size={16} color={C.navy}>{f.driver.name}</T>
+                <View style={{ flex: 1, gap: 2 }}><T w="bold" size={17} color={C.navy}>{f.driver.name}</T>
                   {f.driver.company && <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}><Icon name="truck" size={15} color={C.blue} /><T w="semibold" size={13} color={C.blue}>{f.driver.company}</T></View>}
                   <Pressable accessibilityRole="button" onPress={() => router.push(`/reviews/${f.driver.id}`)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}><Stars value={f.driver.rating ?? 0} size={15} /><T size={14}>{f.driver.rating ? rating(f.driver.rating) : 'Neu'} · {f.driver.rides} Lieferungen</T></Pressable></View>
+                <View style={{ alignItems: 'flex-end' }}><T w="extrabold" size={24} color={C.navy}>{money(f.deliveryPrice ?? f.price)}</T>
+                  {f.kind && order.wishPrice != null && <T w="medium" size={12.5} color={f.kind === 'counter' ? C.navySoft : C.green}>{f.kind === 'accept' ? 'Zu deinem Wunschpreis' : 'Gegenangebot'}</T>}</View>
+              </View>
+              <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: C.soft, borderRadius: R.field, paddingVertical: 10, paddingHorizontal: 12 }}>
+                <Glyph name={MODE_ICON[f.mode ?? 'car']} size={26} />
+                <T w="semibold" size={14.5} color={C.navy} style={{ flex: 1 }}>{vehicleText(f.driver, f.mode)}</T>
                 {!!f.helpers && <T w="semibold" size={13} color={C.navy}>{helpersIncl(f.helpers)}</T>}
+              </View>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                <GreenTag text="Ausweis und Selfie geprüft" />
+                {i === 0 && list.length > 1 && <GreenTag text="Günstigstes Angebot" />}
               </View>
               {f.driver.bio ? <Pressable accessibilityRole="button" accessibilityLabel={`Profil von ${f.driver.name}`} onPress={() => router.push(`/reviews/${f.driver.id}`)}><T raw size={14} color={C.ink} numberOfLines={2}>„{f.driver.bio}“</T></Pressable> : null}
               <CarryLine wanted={f.carryWanted} pledge={f.carryTo} />
@@ -73,7 +81,6 @@ export default function Offers() {
               </View>
             </Card></FadeIn>
           ))}
-          <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center', padding: 14, borderRadius: R.card, backgroundColor: paint('#EDEEF3') }}><IconFill name="shield" size={32} color={C.greenDot} /><View style={{ flex: 1 }}><T w="semibold" size={15} color={C.navy}>Sicher & transparent</T><T size={14} color={C.navySoft}>Fotos, Codes und Bewertungen</T></View></View>
           <Info>{fees.direct ? `Das sind die Preise, die Kuriere selbst festlegen. Du zahlst sie direkt an den Kurier, dazu kommen keine Gebühren. ${CHECKED_TEXT}` : `Das sind die Lieferpreise, die Kuriere selbst festlegen. Dazu kommen einmalig ${money(fees.serviceFee)} Servicegebühr. Du zahlst beides zusammen über BringMove. ${CHECKED_TEXT}`}</Info>
         </>}
       {order.status === 'open' && <LinkBtn label="Anfrage zurückziehen" color={C.red} onPress={() => setCancel(true)} />}

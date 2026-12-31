@@ -40,11 +40,11 @@ const OLD = {
   float: '#FFFFFF', // Karte, die über ein Foto ragt
   pill: '#E9ECF6',
   // Flächen mit weißer Schrift darauf. Als Schrift und Symbol gelten blue, green, red, orange
-  fill: '#0346AE', fillDark: '#02357F', greenFill: '#1C8A45', redFill: '#D0342C', orangeFill: '#D9661F', deep: '#08123F', deepSoft: '#2B3553',
+  fill: '#0346AE', fillDark: '#02357F', /** Hauptknopf; leer = fill (Vorlagen des Eigentümers 31.12.2026: dunkelblau im Design Blau) */ cta: '', ctaDark: '', greenFill: '#1C8A45', redFill: '#D0342C', orangeFill: '#D9661F', deep: '#08123F', deepSoft: '#2B3553',
 };
 /** Gestaltung der Community für die ganze App (Wunsch Eigentümer, 25.12.2026): kräftiges Blau, helle Kanten, runde Karten.
  *  OLD ist nur noch die Grundlage der einfachen Ansicht. */
-const NORMAL: typeof OLD = { ...OLD, blue: '#0A4AE8', blueDark: '#0839B8', iconBlue: '#0A4AE8', line: '#E3E8F2', lineStrong: '#D5DCEA', soft: '#E4ECFC', fill: '#0A4AE8', fillDark: '#0839B8' };
+const NORMAL: typeof OLD = { ...OLD, blue: '#0A4AE8', blueDark: '#0839B8', iconBlue: '#0A4AE8', line: '#E3E8F2', lineStrong: '#D5DCEA', soft: '#E4ECFC', fill: '#0A4AE8', fillDark: '#0839B8', cta: '#0F2152', ctaDark: '#081538' };
 /** Ansicht „Einfach & groß“ (Vorlage des Eigentümers, 24.12.2026): cremefarbener Grund, Petrol, Grün, Mint */
 const EASY: Partial<typeof OLD> = {
   page: '#FBF7F0', blue: '#0B4A5E', blueDark: '#07364A', navy: '#0C1F3F', navySoft: '#26364F', ink: '#14233D', muted: '#4A5768',
@@ -62,7 +62,7 @@ export const DESIGNS: { value: Design; label: string; text: string }[] = [
 ];
 export const isDesign = (v: unknown): v is Design => DESIGNS.some(d => d.value === v);
 const DARK: typeof OLD = {
-  ...NORMAL, page: '#0E1424', card: '#1A2236', sheet: '#1A2236', float: '#1A2236', pill: '#263253',
+  ...NORMAL, cta: '', ctaDark: '', page: '#0E1424', card: '#1A2236', sheet: '#1A2236', float: '#1A2236', pill: '#263253',
   blue: '#86ABFF', blueDark: '#A9C3FF', fill: '#2F63E6', fillDark: '#2450C4', navy: '#F1F4FB', navySoft: '#D3DBEE', ink: '#E6EBF7', muted: '#A9B3C9', slate: '#A9B9DE',
   line: '#2B3550', field: '#33405F', lineStrong: '#3A4766', soft: '#22304F', soft2: '#1E2840', stepLine: '#3A4B78',
   green: '#5FD08A', greenDot: '#4DB877', greenBg: '#17382A', amber: '#F0B040', amberBg: '#3D3118', orange: '#FF9A5C', orangeFill: '#B9500F', orangeBg: '#3B2A1E', orangeBg2: '#2F241C',
@@ -70,13 +70,13 @@ const DARK: typeof OLD = {
   iconBlue: '#86ABFF', iconNavy: '#C9D8FF', iconGrey: '#A9B3C9', deep: '#26365F', deepSoft: '#33426B',
 };
 const GREEN: typeof OLD = {
-  ...NORMAL, page: '#F5FAF6', pill: '#E2EEE6', blue: '#0B7A55', blueDark: '#075C40', fill: '#0B7A55', fillDark: '#075C40', navy: '#10301F', navySoft: '#24452F', ink: '#163524', muted: '#4C6656', slate: '#3F6650',
+  ...NORMAL, cta: '', ctaDark: '', page: '#F5FAF6', pill: '#E2EEE6', blue: '#0B7A55', blueDark: '#075C40', fill: '#0B7A55', fillDark: '#075C40', navy: '#10301F', navySoft: '#24452F', ink: '#163524', muted: '#4C6656', slate: '#3F6650',
   line: '#D9E8DD', field: '#D5E5DA', lineStrong: '#C3D8CA', soft: '#DFF0E6', soft2: '#EDF6F0', stepLine: '#B5D9C4', greyText: '#4F6858', greyBg: '#E6EFE9', grey: '#A3B8AB', disabled: '#8CA094',
   iconBlue: '#0B7A55', iconNavy: '#10502F', iconGrey: '#48614F', deep: '#123F2A', deepSoft: '#2A5A41',
 };
 /** Seitengrund ist ein Farbverlauf (GLASS_BG), alles darüber halb durchsichtig. Fenster und Schrift bleiben gut lesbar. */
 const GLASS: typeof OLD = {
-  ...NORMAL, page: 'transparent', card: 'rgba(255,255,255,0.58)', sheet: '#F6F7FF', float: 'rgba(250,251,255,0.92)', pill: 'rgba(255,255,255,0.62)', soft: 'rgba(208,222,255,0.72)', soft2: 'rgba(255,255,255,0.5)',
+  ...NORMAL, cta: '', ctaDark: '', page: 'transparent', card: 'rgba(255,255,255,0.58)', sheet: '#F6F7FF', float: 'rgba(250,251,255,0.92)', pill: 'rgba(255,255,255,0.62)', soft: 'rgba(208,222,255,0.72)', soft2: 'rgba(255,255,255,0.5)',
   blue: '#0B43CC', fill: '#1E54E4', line: 'rgba(255,255,255,0.9)', field: 'rgba(255,255,255,0.95)', lineStrong: 'rgba(120,138,190,0.42)', muted: '#434D69', greyText: '#434D69', greyBg: 'rgba(255,255,255,0.6)',
   orangeBg: 'rgba(255,238,227,0.85)', greenBg: 'rgba(222,246,229,0.85)', amberBg: 'rgba(253,239,212,0.88)',
 };
