@@ -1,0 +1,49 @@
+# KI-Assistent: Anbieter und Datenschutztext (Entwurf)
+
+Stand: 31.12.2026. **Nicht veröffentlichen, bevor der Eigentümer den Text freigegeben hat.** Nicht anwaltlich geprüft.
+
+Codewort: Der Eigentümer hat am 31.12.2026 in seiner eigenen Nachricht „Verschmelzen“ geschrieben. Schritt 1 aus `docs/VERSCHMELZEN.md` ist geprüft und steht auf STOPP, bis die Punkte unten erledigt sind. Entscheidung des Eigentümers am selben Tag: Mistral, EU-Server, höchstens 10 € im Monat.
+
+## Anbieter: Mistral AI, 15 rue des Halles, 75001 Paris
+Gelesen am 31.12.2026 auf den Seiten des Anbieters:
+
+| Frage | Ergebnis | Quelle |
+|---|---|---|
+| Vertrag zur Auftragsverarbeitung | Gehört automatisch zu den Geschäftsbedingungen (Fassung 27.07.2026) | legal.mistral.ai/terms/data-processing-addendum |
+| Ort der Verarbeitung | `https://api.eu.mistral.ai`: Rechenzentren in EU und EFTA, 10 % Aufschlag. Konto, Abrechnung und Betriebsdaten können außerhalb liegen | docs.mistral.ai/inference/regional-inference |
+| Speicherdauer | Eingaben und Antworten 30 Tage zur Missbrauchskontrolle, außer „Zero data retention“ ist genehmigt (Antrag beim Support mit Begründung) | legal.mistral.ai/terms/privacy-policy, docs.mistral.ai/admin/monitor-comply/zero-data-retention |
+| Training | Muss im Konto ausgeschaltet werden. Keine „Labs“- oder Preview-Modelle verwenden, dort gilt die Abschaltung nicht | help.mistral.ai, Geschäftsbedingungen 4.2 und 4.3 |
+| Preis | Mistral Small 4: 0,15 $ je Mio. Wörterteile Eingabe, 0,60 $ Antwort, EU +10 % | docs.mistral.ai/inference/pricing |
+| Kostengrenze | Vorausbezahltes Guthaben und monatliche Ausgabengrenze im Konto; zusätzlich eigene Grenze im BringMove-Server | docs.mistral.ai/admin/billing-usage/usage-limits |
+
+Offen: Liste der Unterauftragnehmer (Trust Center) ansehen; mit dem Schlüssel prüfen, ob das Modell auf dem EU-Server verfügbar ist.
+
+## Regeln für den Bau
+- Nur der EU-Server, nur `chat/completions` ohne gespeicherte Agenten, Dateien oder Verläufe beim Anbieter.
+- Vor dem Senden entfernt der Server Adressen, Postleitzahlen, Telefonnummern, E-Mails und Namen aus dem Konto. Adressfragen beantwortet der Kunde ohne KI.
+- Notfall, Betrug und verbotene Gegenstände prüfen weiter die festen Regeln (`wegweiser.ts`, `regeln.ts`), und zwar vor der KI.
+- Der Kunde sieht immer, dass er mit einer KI spricht.
+- Protokoll je Aufruf: Zeit, Konto, Zweck, Modell, Menge, Kosten, Ergebnis. Nie der Text.
+
+## Text für die Zustimmung in der App
+> **KI-Hilfe einschalten?**
+> Die KI versteht, was du schreibst oder sagst, und füllt die Anfrage für dich aus. Dein Text geht dafür an Mistral AI in Frankreich. Adressen, Telefonnummern und E-Mail-Adressen nehmen wir vorher heraus, soweit unser Filter sie erkennt. Bitte nenne nichts Vertrauliches, zum Beispiel zu deiner Gesundheit.
+> Die KI kann sich irren. Prüfe die Angaben, bevor du sie abschickst. Sie bucht und bezahlt nie für dich.
+> Du kannst sie jederzeit im Profil ausschalten.
+> [KI-Hilfe einschalten] [Ohne KI weiter]
+
+## Neuer Abschnitt für die Datenschutzerklärung der App
+> **KI-Hilfe (freiwillig)**
+> Du kannst eine KI-Hilfe einschalten. Sie versteht, was du schreibst oder sagst, füllt deine Transportanfrage aus, erklärt Angebote und beantwortet Fragen zur App. Ohne die KI-Hilfe funktioniert BringMove genauso.
+>
+> **Was wir senden:** deinen Text, deine bisherigen Angaben zum Gegenstand und zum Zeitpunkt und, wenn du Angebote erklären lässt, Preis, Uhrzeit, Transportart und Bewertung dieser Angebote. Namen, Adressen, Telefonnummern und E-Mail-Adressen entfernt vorher ein automatischer Filter. Er erkennt nicht immer alles. Schreib deshalb bitte nichts Vertrauliches hinein, zum Beispiel zu deiner Gesundheit.
+>
+> **An wen:** an Mistral AI (15 rue des Halles, 75001 Paris, Frankreich), unseren Auftragsverarbeiter. Die KI rechnet auf Servern in der EU oder in Ländern der EFTA, zum Beispiel der Schweiz. Mistral speichert Texte und Antworten bis zu 30 Tage, um Missbrauch zu erkennen. Für das Training von KI-Modellen haben wir die Nutzung abgeschaltet.
+>
+> **Sprechen:** Sprichst du statt zu tippen, wandelt der Sprachdienst deines Browsers oder Geräts deine Stimme in Text um, zum Beispiel von Google oder Apple. Wir bekommen und speichern keine Aufnahme.
+>
+> **Was wir speichern:** deine Zustimmung mit Zeitpunkt und zu jeder Nutzung Zeit, Zweck und Kosten, aber nicht deinen Text. Diese Einträge löschen wir nach 90 Tagen, die Zustimmung mit deinem Konto.
+>
+> **Keine Entscheidung durch die KI:** Sie macht nur Vorschläge. Du prüfst sie und schickst die Anfrage selbst ab. Sie bucht, bezahlt und storniert nie.
+>
+> Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Du kannst sie jederzeit im Profil mit Wirkung für die Zukunft widerrufen. Danach wird nichts mehr gesendet.
