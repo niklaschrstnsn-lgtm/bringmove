@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<title>BringMove Demo</title>
+<meta name="claude:search" content="Klickbare Demo der App BringMove für Transporte, Marktplatz und Geschäfte in Darmstadt. Man wählt Kunde, Kurier oder Geschäft und ist sofort in der App, ohne Anmeldung. Alle Personen, Aufträge und Zahlen sind erfundene Beispiele. Blau-weiße Startseite mit Handy-Ansicht.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{color-scheme:light;--blau:#1353D4;--tief:#0B2A6B;--orange:#FF7A00;--grau:#5A6785}
+*{box-sizing:border-box;min-width:0}html,body{height:100%;margin:0}
+body{font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tief);background:#fff}
+button{font:inherit;color:inherit;cursor:pointer;border:0}button:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+[hidden]{display:none!important}
+#start{min-height:100%;display:flex;flex-direction:column}
+.bild{background:#dfeaf8 url(bilder/kopf.jpg) center 70%/cover;height:34vh;min-height:190px}
+.innen{width:100%;max-width:980px;margin:-28px auto 0;background:#fff;border-radius:24px 24px 0 0;padding:26px 20px 32px;flex:1}
+.logo{height:38px;display:block}h1{font-size:clamp(28px,5vw,40px);line-height:1.1;margin:18px 0 8px}
+.innen p{margin:0;color:var(--grau);max-width:60ch}
+.rollen{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:22px 0 18px}
+.rollen button{text-align:left;border-radius:18px;padding:18px;background:#EDF3FE}
+.rollen button:first-child{background:var(--blau);color:#fff}.rollen b{display:block;font-size:20px;margin-bottom:4px}
+.rollen button:disabled{opacity:.55;cursor:default}
+#app{height:100%;display:flex;flex-direction:column;background:#EDF3FE}
+.leiste{display:flex;align-items:center;gap:6px;padding:6px 10px;background:var(--tief);color:#fff}
+.leiste button{min-height:44px;padding:0 12px;border-radius:999px;background:transparent;color:#fff;font-size:15px}
+.leiste button[aria-pressed=true]{background:#fff;color:var(--tief);font-weight:600}
+.leiste .rechts{margin-left:auto}
+.mitte{flex:1;display:flex;justify-content:center;gap:36px;min-height:0}
+#rahmen{flex:1;border:0;width:100%;height:100%;background:#fff}
+aside{display:none}#code{background:#FFF1E2;color:#5b2c00;padding:4px 10px;font-size:14px;display:flex;flex-wrap:wrap;justify-content:center;gap:4px}#code button{min-height:40px;padding:0 14px;border-radius:999px;background:#FFDDB8;font-weight:600}
+.fuss{font-size:13px;color:var(--grau);text-align:center;padding:4px 10px;background:#EDF3FE}
+@media(min-width:900px){
+ .mitte{align-items:center;padding:20px}
+ #app:not([data-rolle=geschaeft]) #rahmen{flex:0 0 412px;height:min(860px,100%);border-radius:32px;box-shadow:0 14px 50px rgba(11,42,107,.22)}
+ #app:not([data-rolle=geschaeft]) aside{display:block;width:340px}
+ #app[data-rolle=geschaeft] .mitte{padding:0}
+ aside h2{font-size:24px;margin:0 0 12px}aside ol{margin:0;padding-left:22px}aside li{margin:0 0 12px}
+}
+@media(max-width:420px){.leiste button{padding:0 9px;font-size:14px}}
+</style></head><body>
+<main id="start"><div class="bild"></div><div class="innen">
+ <img class="logo" src="bilder/logo.png" alt="BringMove">
+ <h1>BringMove ausprobieren</h1>
+ <p>Such dir eine Ansicht aus, dann bist du sofort in der App. Du musst dich nicht anmelden und nichts eingeben.</p>
+ <div class="rollen">
+  <button data-rolle="kunde" disabled><b>Kunde</b>Angebote vergleichen, buchen und die Lieferung verfolgen</button>
+  <button data-rolle="kurier" disabled><b>Kurier</b>Aufträge finden, Preis nennen und Ware übergeben</button>
+  <button data-rolle="geschaeft" disabled><b>Geschäft</b>Eigene Webseite, Artikel und Reservierungen</button>
+ </div>
+ <p id="stand" role="status">Die Beispiele werden vorbereitet …</p>
+ <p style="margin-top:14px">Alle Personen, Aufträge und Zahlen sind erfunden. Die Demo läuft nur in deinem Browser. Es wird nichts verschickt und nichts bezahlt.</p>
+</div></main>
+<div id="app" hidden>
+ <div class="leiste" role="group" aria-label="Ansicht wechseln"><button data-rolle="kunde">Kunde</button><button data-rolle="kurier">Kurier</button><button data-rolle="geschaeft">Geschäft</button><button class="rechts" id="neu">Neu starten</button></div>
+ <div id="code" hidden></div>
+ <div class="mitte"><iframe id="rahmen" title="BringMove App" allow="clipboard-write"></iframe><aside><h2>Das kannst du testen</h2><ol id="tipps"></ol></aside></div>
+ <div class="fuss">Demo mit erfundenen Beispieldaten</div>
+</div>
+<script>
+{
+const $ = i => document.getElementById(i), knoepfe = [...document.querySelectorAll('[data-rolle]')].filter(b => b.tagName === 'BUTTON');
+const TIPPS = {
+ kunde: ['Öffne das graue Sofa, vergleiche die drei Angebote und buche eins.', 'Sieh bei der Waschmaschine nach, wo der Kurier gerade ist.', 'Stöbere im Marktplatz und in den Gruppen.', 'Stelle selbst eine Anfrage. Wechsle dann zu „Kurier“ und gib ein Angebot ab.'],
+ kurier: ['Öffne einen Auftrag und nenne deinen Preis.', 'Liefere die Waschmaschine aus. Bist du am Lieferort, tippe oben auf „einsetzen“, dann steht der Übergabe-Code im Feld.', 'Tippe bei Fotos einfach auf „Aufnehmen“. Ein Beispielfoto wird automatisch eingesetzt.', 'Sieh dir deine Einnahmen an.'],
+ geschaeft: [] };
+const basis = location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '');
+let daten = null, rolle = null;
+window.PresseToken = null;
+async function vorbereiten() {
+  knoepfe.forEach(b => b.disabled = true); $('stand').textContent = 'Die Beispiele werden vorbereitet …';
+  try { await BringMoveDemo.ready; daten = await PresseDaten(basis + 'bilder/'); knoepfe.forEach(b => b.disabled = false); $('stand').textContent = 'Bereit. Tippe auf eine Ansicht.'; }
+  catch (e) { console.error(e); $('stand').textContent = 'Die Demo konnte nicht starten. Bitte lade die Seite neu.'; }
+}
+function zeige(r) {
+  rolle = r; window.PresseToken = daten.tokens[r];
+  $('start').hidden = true; $('app').hidden = false; $('app').dataset.rolle = r;
+  knoepfe.forEach(b => b.setAttribute('aria-pressed', b.dataset.rolle === r));
+  $('tipps').replaceChildren(...TIPPS[r].map(t => Object.assign(document.createElement('li'), { textContent: t })));
+  const alt = $('rahmen'), neu = alt.cloneNode(); neu.src = basis + 'app.html'; alt.replaceWith(neu); code();
+}
+function code() {
+  const l = rolle === 'kurier' && daten ? daten.codes() : [];
+  const neu = l.map(c => c.titel + ': ' + c.art + ' ' + c.code).join('|');
+  $('code').hidden = !l.length; if ($('code').dataset.stand === neu) return; $('code').dataset.stand = neu;
+  $('code').replaceChildren(...l.map(c => { const b = document.createElement('button'); b.textContent = c.titel + ': ' + c.art + ' ' + c.code + ' einsetzen'; b.onclick = () => einsetzen(c.code); return b; }));
+}
+/** Trägt den Code in das offene Code-Feld der App ein */
+function einsetzen(code) {
+  const w = $('rahmen').contentWindow, felder = [...w.document.querySelectorAll('input[aria-label$="-stelliger Code"]')].filter(e => e.getClientRects().length && e.maxLength === code.length);
+  const f = felder.pop(); if (!f) return;
+  Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(f, code); f.dispatchEvent(new w.Event('input', { bubbles: true }));
+}
+setInterval(code, 1500);
+knoepfe.forEach(b => b.addEventListener('click', () => zeige(b.dataset.rolle)));
+$('neu').addEventListener('click', async () => { $('rahmen').removeAttribute('src'); $('app').hidden = true; $('start').hidden = false; daten = null; await vorbereiten(); });
+const laden = f => new Promise((ok, no) => { const s = document.createElement('script'); s.src = f; s.onload = ok; s.onerror = no; document.body.append(s); });
+laden('demo-api.js').then(() => laden('daten.js')).then(vorbereiten).catch(() => { $('stand').textContent = 'Die Demo konnte nicht starten. Bitte lade die Seite neu.'; });
+}
+</script></body></html>
