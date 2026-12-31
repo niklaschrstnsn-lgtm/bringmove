@@ -10,12 +10,12 @@ import { ContractNotice } from '@/components/ContractNotice';
 import type { IconName } from '@/components/Icon';
 import { C, R, easy } from '@/lib/theme';
 import { ApiError, post } from '@/lib/api';
-import { dateToDay, dayToDate, MAX_DAYS, publishDraft, type Req } from '@/lib/draft';
+import { dateToDay, dayToDate, MAX_DAYS, publishDraft, reqFromTalk, type Req } from '@/lib/draft';
 import { ASSEMBLY_LABEL, DISTRICTS, FLOORS, addDays, availableSlots, isoDate, money, sizeName, textGuess } from '@/lib/format';
 import { useFees } from '@/lib/fees';
 import { pickAndUpload, useUpload } from '@/lib/hooks';
 import { usePlace, zipOk, zipProblem, type Place } from '@/lib/places';
-import { keepSpoken, spokenFor, type Data } from '@/lib/gespraech';
+import { keepSpoken, spokenFor } from '@/lib/gespraech';
 import { ASK_ITEM, FORBIDDEN_TEXT, itemRule } from '@/lib/regeln';
 import { refreshAll, useSession } from '@/lib/session';
 
@@ -54,17 +54,12 @@ function Line({ icon, label, value, onPress, action = 'Ändern' }: { icon: IconN
     <Icon name={icon} size={24} color={C.green} /><View style={{ flex: 1, gap: 2 }}><T w="bold" size={16} color={C.navy}>{label}</T><T raw size={15.5}>{value}</T></View><T w="semibold" size={15} color={C.blue}>{action}</T></Pressable>;
 }
 
-/** Angaben aus „Sprechen wie am Telefon“ (customer/sprechen.tsx) */
-const fromTalk = (d: Data): Partial<Req> => ({ title: d.title ?? '', itemOk: d.itemOk, size: d.size ?? '', assembly: d.assembly as Req['assembly'], helpers: d.helpers,
-  pickupStreet: d.pickup.street ?? '', pickupZip: d.pickup.zip ?? '', pickupFloor: d.pickup.floor, pickupElevator: d.pickup.lift, sellerName: d.person ?? '', sellerPhone: d.phone ?? '', noSellerPhone: !d.phone,
-  dropStreet: d.drop.street ?? '', dropZip: d.drop.zip ?? '', dropFloor: d.drop.floor, dropElevator: d.drop.lift, ...(d.day ? { day: dateToDay(d.day), slot: d.slot ?? '' } : {}) });
-
 export default function EasyRequest() {
   const { upload, uploading } = useUpload();
   const { me, showToast } = useSession(), fees = useFees(), p = useLocalSearchParams<{ art?: string; text?: string; gesprochen?: string }>(), art = (p.art && p.art in ARTS ? p.art : 'wunsch') as keyof typeof ARTS, a = ARTS[art];
   const [spoken] = useState(() => p.gesprochen ? spokenFor(me?.id) : null), home = me?.homeAddress, days = Array.from({ length: MAX_DAYS + 1 }, (_, i) => dateToDay(addDays(isoDate(), i))).filter(d => availableSlots(dayToDate(d)).length);
   const [r, setR] = useState<Req>(() => { const day = days.find(d => d !== 'Heute') ?? days[0], slots = availableSlots(dayToDate(day));
-    return { title: (p.text ?? '').slice(0, 80), category: '', size: '', value: '', photos: [], pickupStreet: '', pickupZip: '', sellerName: '', sellerPhone: '', dropStreet: home?.street ?? '', dropZip: home?.zip ?? '', dropFloor: home?.floor, dropElevator: home?.elevator, notes: '', day, slot: slots.includes('10:00–12:00') ? '10:00–12:00' : slots[0] ?? '', ...(spoken ? fromTalk(spoken) : {}) }; });
+    return { title: (p.text ?? '').slice(0, 80), category: '', size: '', value: '', photos: [], pickupStreet: '', pickupZip: '', sellerName: '', sellerPhone: '', dropStreet: home?.street ?? '', dropZip: home?.zip ?? '', dropFloor: home?.floor, dropElevator: home?.elevator, notes: '', day, slot: slots.includes('10:00–12:00') ? '10:00–12:00' : slots[0] ?? '', ...(spoken ? reqFromTalk(spoken) : {}) }; });
   const [page, setPage] = useState<Page>(spoken ? 'pruefen' : 'was'), [check, setCheck] = useState(!!spoken), [showErr, setShowErr] = useState(false), [tick, setTick] = useState(0), [busy, setBusy] = useState(false), [offline, setOffline] = useState(false), [leave, setLeave] = useState(false);
   const pickupPlace = usePlace(r.pickupZip, 'order').data, dropPlace = usePlace(r.dropZip, 'order').data;
   const guess = textGuess(r.title), category = r.assembly && r.assembly !== 'none' ? 'Möbel' : guess?.category ?? 'Sonstiges', rule = itemRule(r.title), ask = rule?.kind === 'ask' ? ASK_ITEM[rule.group] : null;

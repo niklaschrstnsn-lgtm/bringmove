@@ -27,7 +27,8 @@ import { useQuery } from '@tanstack/react-query';
 import { get, post } from '@/lib/api';
 
 import { usePlace, zipOk, zipProblem, type Place } from '@/lib/places';
-import { publishDraft, saveRequest, reqFromOrder, dayToDate, dateToDay, dayText, isDay, isIsoDay, MAX_DAYS, type Req } from '@/lib/draft';
+import { publishDraft, saveRequest, reqFromOrder, reqFromTalk, dayToDate, dateToDay, dayText, isDay, isIsoDay, MAX_DAYS, type Req } from '@/lib/draft';
+import { spokenFor } from '@/lib/gespraech';
 import { DayPicker } from '@/components/DayPicker';
 import { ASK_ITEM, forbiddenItem, FORBIDDEN_TEXT, itemRule } from '@/lib/regeln';
 
@@ -100,7 +101,7 @@ const KIND: Record<string, Partial<Req>> = {
 };
 
 export default function RequestWizard() {
-  const params = useLocalSearchParams<{ step?: string; from?: string; listing?: string; item?: string; purchase?: string; ad?: string; title?: string; art?: string; draft?: string; shop?: string; day?: string; slot?: string; edit?: string }>();
+  const params = useLocalSearchParams<{ step?: string; from?: string; listing?: string; item?: string; purchase?: string; ad?: string; title?: string; art?: string; draft?: string; shop?: string; day?: string; slot?: string; edit?: string; ki?: string }>();
   const { savedDrafts } = useSession();
   // Entwurf nur beim Öffnen lesen: Nach dem Veröffentlichen oder Löschen ist er weg, die Seite aber noch kurz sichtbar
   const [saved] = useState(() => savedDrafts.find(d => d.id === params.draft));
@@ -117,7 +118,7 @@ export default function RequestWizard() {
   if ((params.shop && !store.data && !store.isError) || (old && !from.data) || (params.listing && !listing.data) || (params.item && !item.data && !item.isError) || (params.purchase && !purchase.data && !purchase.isError)) return <Screen header={<HeaderSub title={params.edit ? 'Anfrage bearbeiten' : 'Transport anfragen'} />}><View /></Screen>;
   if (params.edit && !from.data!.canEdit) return <Screen header={<HeaderSub title="Anfrage bearbeiten" />}><Info icon="alert">Diese Anfrage lässt sich nicht mehr ändern, weil schon ein Angebot angenommen ist oder sie beendet wurde.</Info><Button label="Zum Auftrag" onPress={() => router.dismissTo(`/customer/order/${params.edit}`)} /></Screen>;
   const p = purchase.data?.canBookTransport && purchase.data.pickup ? purchase.data : undefined;
-  return <Wizard edit={!!params.edit} step0={Number(params.step ?? (params.edit ? 4 : 1))} saved={saved} from={from.data} listing={listing.data} item={item.data} purchase={p} ad={params.ad} title={params.title} art={params.art} store={store.data} day={params.day} slot={params.slot} />;
+  return <Wizard edit={!!params.edit} step0={Number(params.step ?? (params.edit ? 4 : 1))} saved={saved} from={from.data} listing={listing.data} item={item.data} purchase={p} ad={params.ad} title={params.title} art={params.art} ki={!!params.ki} store={store.data} day={params.day} slot={params.slot} />;
 }
 
 const RANK: Record<string, number> = { XS: 0, S: 1, M: 2, L: 3 };
@@ -128,7 +129,7 @@ const MARKET_CAT: Record<string, string> = { moebel: 'Möbel', haushalt: 'Elektr
 const weightFromItem = (w: string | null | undefined, helpers?: number) => w ? { weight: w, ...(w === 'heavy' && !helpers ? { helpers: 1 } : {}) } : {};
 
 /** Anzeigen-Link übernehmen: Titel, Kategorie und Größe nur vorschlagen, wenn der Kunde dort noch nichts eingetragen hat */
-function Wizard({ edit, step0, saved, from, listing, item, purchase, ad, title, art, store, day, slot }: { /** from ist eine offene Anfrage, die geändert wird */ edit?: boolean; /** Schon gewählt in „Ihre Anfrage“ (einfache Ansicht) */ day?: string; slot?: string; store?: Shop; step0: number; saved?: SavedDraft; from?: Order; listing?: Listing; item?: MarketItem; purchase?: Purchase; ad?: string; title?: string; art?: string }) {
+function Wizard({ ki, edit, step0, saved, from, listing, item, purchase, ad, title, art, store, day, slot }: { /** Angaben aus dem KI-Assistenten (customer/ki.tsx), beginnt in der Übersicht */ ki?: boolean; /** from ist eine offene Anfrage, die geändert wird */ edit?: boolean; /** Schon gewählt in „Ihre Anfrage“ (einfache Ansicht) */ day?: string; slot?: string; store?: Shop; step0: number; saved?: SavedDraft; from?: Order; listing?: Listing; item?: MarketItem; purchase?: Purchase; ad?: string; title?: string; art?: string }) {
   const fees = useFees();
   const { token, me, draft, saveDraft, keepDraft, dropDraft, showToast } = useSession();
   const { upload, uploading } = useUpload();
@@ -148,6 +149,9 @@ function Wizard({ edit, step0, saved, from, listing, item, purchase, ad, title, 
   const [r, setR] = useState<Req>(() => {
     const base: Req = { title: '', category: 'Möbel', size: 'M', value: '', photos: [], pickupStreet: '', pickupZip: '', sellerName: '', sellerPhone: '',
       dropStreet: '', dropZip: '', notes: '', day: firstDay, slot: '' };
+    const told = ki ? spokenFor(me?.id) : null;
+    if (told) { const x = reqFromTalk(told), atHome = !!home && x.pickupStreet === home.street.trim() && x.pickupZip === home.zip;
+      return { ...base, ...x, category: x.assembly && x.assembly !== 'none' ? 'Möbel' : textGuess(told.title ?? '')?.category ?? 'Sonstiges', notes: told.note ? `Maße laut Kunde: ${told.note}` : '', ...(atHome ? { sellerName: me?.lastName ?? '' } : {}) }; }
     if (saved) return { ...base, ...(saved.data as Req), ...(oldTime ? { day: firstDay, slot: '', express: undefined } : {}) };
     if (from) { const same: Req = { ...base, ...reqFromOrder(from) };
       if (!edit) return same;
@@ -188,7 +192,7 @@ function Wizard({ edit, step0, saved, from, listing, item, purchase, ad, title, 
   const estimate = useQuery({ queryKey: ['estimate', JSON.stringify(estBody)], queryFn: () => post<{ min: number; max: number; modes?: Mode[] }>('/orders/estimate', estBody), enabled: (!listing || listing.mode !== 'car') && !!r.category && !!r.size, staleTime: 60_000 });
   // Festpreis mit Rad oder zu Fuß: vor dem Buchen sagen, wenn Strecke, Gewicht oder Stückzahl nicht passen (prüft auch das Backend)
   const tooMuch = !!listing?.limits && !!estimate.data?.modes && !estimate.data.modes.includes(listing.mode);
-  const [step, setStep] = useState(saved ? Math.min(saved.step, oldTime ? 3 : 4) : step0);
+  const [step, setStep] = useState(saved ? Math.min(saved.step, oldTime ? 3 : 4) : ki && !spokenFor(me?.id) ? 1 : step0);
   const [showErr, setShowErr] = useState(false);
   const [errorTick, setErrorTick] = useState(0); // jedes „Weiter“ mit Fehler springt zum ersten fehlerhaften Feld
   const [netErr, setNetErr] = useState<string | null>(null);
@@ -292,6 +296,7 @@ function Wizard({ edit, step0, saved, from, listing, item, purchase, ad, title, 
     if (Object.keys(e).length) { setShowErr(true); setErrorTick(n => n + 1); return; }
     setShowErr(false);
     if (step < 4) { setStep(step + 1); return; }
+    if (ki) { const bad = [1, 2, 3].find(s => Object.keys(errorsFor(r, s, slotsOn, zipPlaces)).length); if (bad) { setStep(bad); setShowErr(true); setErrorTick(n => n + 1); return; } } // die Schritte davor hat der Assistent ausgefüllt
     if (edit && from) {
       // Bearbeiten beginnt in der Übersicht: auch die übersprungenen Schritte prüfen (z. B. Zeitfenster inzwischen vorbei)
       const bad = [1, 2, 3].find(s => Object.keys(errorsFor(r, s, slotsOn, zipPlaces)).length);

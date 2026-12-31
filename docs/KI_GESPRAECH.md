@@ -17,7 +17,7 @@ Für die nächste Sitzung, auch aus einem anderen Konto. Regeln: `docs/VERSCHMEL
 - Sprechen oder schreiben. Danach soll sie „trainiert“ werden, bis sie wirklich schlau ist.
 - Beschlossene Richtung: **Weg 1, die KI führt das Gespräch.** Weg 2 (Stimme, sie redet zurück wie am Telefon) kommt später und braucht eigene Entscheidungen zu Anbieter, Kosten und Datenschutz.
 
-**Offen, zuerst fragen:** Gefällt ihm der Ton der fünf Beispiele in Abschnitt 4? Er hat sie bekommen und noch nichts dazu gesagt. Erst danach bauen.
+**Ton der Beispiele:** am 31.12.2026 noch einmal gezeigt, der Eigentümer hat daraufhin „einfach schon mit dem Bauen anfangen“ geschrieben. Gebaut auf `feat/ki-gespraech` (Abschnitt 7).
 
 ## 3. Feste Grenzen
 - Sie bucht, bezahlt und storniert nie. Am Ende öffnet sich die Übersicht (`/customer/request`, Schritt 4), veröffentlicht wird nur mit dem Knopf dort.
@@ -77,3 +77,12 @@ Kein Training des Modells mit Texten unserer Kunden, das ist bei Mistral ausgesc
 5. Was dem Eigentümer beim Testen auffällt, wird ein neues Testgespräch.
 
 Der Lauf mit der echten KI kostet Geld und braucht den Schlüssel. Der liegt nur auf Render, nie im Repo oder Chat. Wie die Prüfung ihn bekommt, vorher mit dem Eigentümer klären.
+
+## 7. Gebaut (31.12.2026, Branch `feat/ki-gespraech`, Draft-PR, Merge nur mit Ja des Eigentümers)
+- **Server:** `POST /api/ai/chat` in `backend/src/ai.ts`, Kern `chat()` in `assistant.ts`. Die KI bekommt den gefilterten Verlauf (`maskPrivate` je Nachricht), den Stand der Angaben (Adressen nur als „vorhanden“) und feste Fakten. Sie gibt zurück: Antwort, Angaben (`ChatFields`), wonach sie fragt (`asking`) und ob der Kunde einen Preis wissen will (`wantsPrice`).
+- **Was nie von der KI kommt:** Preise (der Server hängt den Richtwert aus `estimateFor` an, erst wenn Größe und bei Großem beide Stockwerke bekannt sind, bis dahin `priceWanted`), Gebiete (`townInfo`, nicht freigeschaltete Orte und Postleitzahlen sagt der Server sofort mit `notStarted`), „fertig“ (`missingOf`, feste Reihenfolge). Antworten mit Euro, Zusagen („gebucht“, „Kurier kommt“), Garantie, Versicherung oder Privatem verwirft `replyProblem`, dann geht es ohne KI weiter.
+- **Grenzen:** eigene für das Gespräch, `CHAT_PER_DAY` = 150 Aufrufe je Konto und Tag, 20 je Minute, 10 € im Monat bleiben. Protokoll weiter ohne Text (`purpose = 'gespraech'`).
+- **Zustimmung:** neue Fassung `2026-12-31-gespraech` (`CONSENT`, alte in `CONSENT_ARCHIVE`). Wer schon zugestimmt hat, wird erneut gefragt.
+- **App:** Bereich auf der Startseite `WishBox.tsx`, Chat `customer/ki.tsx`, Regeln ohne KI in `lib/kigespraech.ts`: Notfall, Betrug, Personen und Verbotenes (`stopFor`) gehen nie an die KI; Adressen liest die App selbst (`readPlaces`, auch zwei in einem Satz und „zu mir nach Hause“). Am Ende „Übersicht öffnen“ → `request?step=4&ki=1`, „Selbst ausfüllen“ → Schritt 1 mit allem, was schon gesagt wurde. Diktieren `lib/speech.ts` + `MicButton.tsx` (aus #272).
+- **Tests:** `backend/test/kigespraech.test.ts`, e2e `ki-gespraech.spec.ts` (Mistral nachgestellt).
+- **Prüfung mit der echten KI:** 107 Testgespräche in `backend/ki-pruefung/gespraeche.ts` (Beispiele, Normal, Unvollständig, Dialekt und Tippfehler, Änderungen, Zwischenfragen, Schwierige, Gebiete, bis zum Ende) plus 20 Sätze, die die App ohne KI abfängt (im e2e-Test). Start nur mit Schlüssel und Ja des Eigentümers: `KI_PRUEFUNG=ja MISTRAL_API_KEY=… node --experimental-strip-types scripts/ki-pruefung.ts`, höchstens 0,50 € (`KI_PRUEFUNG_EURO`). Noch nicht gelaufen.
