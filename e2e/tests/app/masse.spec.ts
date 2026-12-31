@@ -32,7 +32,8 @@ test('Maße: Zahl passender Kuriere vor dem Abschicken, danach „angefragt“, 
   await btn(page, 'Anfrage veröffentlichen').click(); await see(page, /erfolgreich erstellt!$/); await btn(page, 'Zur Übersicht').click();
 
   await orders(page); await see(page, 'Bei 1 Kurier angefragt');
-  await page.getByText('Kommode', { exact: true }).filter({ visible: true }).last().click();
+  await see(page, 'Laufend (1)'); // erst wenn die Liste steht, sonst trifft der Klick die Startseite darunter
+  await page.getByText('Bei 1 Kurier angefragt').filter({ visible: true }).last().click(); // die Startseite darunter zeigt „Kommode“ auch
   await see(page, /Wir haben 1 Kurier mit passendem Fahrzeug angefragt\. Zugesagt hat noch keiner\./);
   await see(page, '120 × 45 × 80 cm');
   if (process.env.BILDER) { await page.waitForTimeout(800); await page.screenshot({ path: `${process.env.BILDER}/auftrag-offen.png` }); }
