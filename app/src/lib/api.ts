@@ -283,7 +283,7 @@ export type MarketDraft = { id: string; title: string; kind: 'offer' | 'wanted';
 export type MarketCard = {
   id: string; title: string; price: number; priceType: MarketPriceType; condition: string; conditionLabel: string; category: string; image: string | null;
   district: string; zip: string; size: 'S' | 'M' | 'L'; bringmove: boolean; business: boolean; pickup: boolean; status: MarketStatus; publishedAt: number; km: number | null; favorite: boolean; mine: boolean;
-  views?: number; reviewReason?: string | null; removedReason?: string | null; openOffers?: number; openRequests?: number;
+  views?: number; soldAt?: number | null; reviewReason?: string | null; removedReason?: string | null; openOffers?: number; openRequests?: number;
   kind: 'offer' | 'wanted'; quantity: number; trade: boolean; highlighted: boolean; top: boolean; weight: string | null;
 };
 export type MarketAttrDef = { key: string; label: string; type: 'text' | 'number' | 'select'; options?: string[]; unit?: string };

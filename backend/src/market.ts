@@ -887,7 +887,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
   app.get('/api/market/my/items', async req => {
     const a = requireAuth(req); marketTick();
     return all('SELECT * FROM items WHERE seller_id = ? AND deleted_at IS NULL ORDER BY updated_at DESC', a.userId).map(i => ({
-      ...itemCard(i, a.userId), views: i.views, reviewReason: i.review_reason, removedReason: i.removed_reason,
+      ...itemCard(i, a.userId), views: i.views, reviewReason: i.review_reason, removedReason: i.removed_reason, soldAt: i.sold_at,
       openOffers: one(`SELECT COUNT(*) n FROM price_offers WHERE item_id = ? AND status = 'pending' AND created_at > ?`, i.id, now() - OFFER_HOURS * 3600_000)!.n,
       openRequests: one(`SELECT COUNT(*) n FROM purchases WHERE item_id = ? AND status = 'requested'`, i.id)!.n,
     }));
