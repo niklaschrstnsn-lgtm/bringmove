@@ -161,6 +161,11 @@ Entwürfe und 13 Fragen für Anwalt und Steuerberater liegen in `docs/recht/` un
 3. Datenschutzerklärung der App ergänzen (Adresse, Beschreibung und Fotos der Anfrage, Löschung nach 180 Tagen). Den Text zeigt dir Claude vorher.
 4. Einige Helfer in Darmstadt finden, dann Konsole → Einstellungen → Schalter → „Helfer & Handwerker“.
 
+### H-27 · Wegbeschreibung in der App einschalten
+1. Text für die Datenschutzerklärung freigeben (Claude zeigt ihn): Position des Kuriers und Zieladresse gehen zur Berechnung an OpenRouteService in Heidelberg.
+2. Kostenloses Konto bei openrouteservice.org anlegen und den Schlüssel nur auf Render als `ORS_API_KEY` eintragen, danach „Manual Deploy“.
+Bis dahin öffnet der Kurier die Karten-App.
+
 ### Erledigt
 - 06.12.2026: Masterplan freigegeben; Provision 10 %, Marktplatz-Käufergebühr 5 % (mind. 0,50 €), gemeinsame Zahlung, keine Warenwert-Obergrenze (Haftung in AGB → H-08).
 - Provision, Kundengebühr, Mindestauszahlung, Domain, Kontakt-E-Mail festgelegt (siehe `docs/DECISIONS.md`).

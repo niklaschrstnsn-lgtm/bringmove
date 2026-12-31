@@ -15,9 +15,24 @@ import { useOrder } from '@/lib/hooks';
 import { ago, dmy, firstName, hm, money, rating, carryLong, weightLabel, twoLines } from '@/lib/format';
 import { ItemsList } from '@/components/Items';
 import { OfferFaces, WaitBar } from '@/components/Searching';
+import { onWay } from '@/components/Start';
+import type { Order } from '@/lib/api';
 import { PickupCodeCard, PickupCodeTask, useCodeToSend } from '@/components/PickupCode';
 
 const IDX: Record<string, number> = { confirmed: 1, at_pickup: 1, in_transit: 2, at_dropoff: 3, delivered: 4 };
+
+/** Wo ist der Kurier gerade? Steht ganz oben und wechselt von selbst, sobald er etwas bestätigt */
+function CourierNow({ o }: { o: Order }) {
+  if (!o.driver || (o.issue && !o.issue.resolved)) return null;
+  const name = firstName(o.driver.name), at = (t?: number | null) => (t ? ` seit ${hm(t)} Uhr` : '');
+  const now = onWay(o) ? { icon: 'truck' as const, title: `${name} ist auf dem Weg zur Abholung`, text: `Unterwegs${at(o.times.setOff)}` }
+    : o.status === 'at_pickup' ? { icon: 'pin' as const, title: `${name} ist am Abholort`, text: `Dort${at(o.times.atPickup)}` }
+      : o.status === 'in_transit' ? { icon: 'truck' as const, title: `${name} bringt die Lieferung`, text: `Abgeholt um ${hm(o.times.pickup!)} Uhr` }
+        : o.status === 'at_dropoff' ? { icon: 'home' as const, title: `${name} ist am Lieferort`, text: `Dort${at(o.times.atDropoff)}` } : null;
+  if (!now) return null;
+  return <View accessibilityLiveRegion="polite"><Card padded style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}><Icon name={now.icon} size={28} color={C.blue} />
+    <View style={{ flex: 1, gap: 2 }}><T w="bold" size={17} color={C.navy}>{now.title}</T><T size={14} color={C.muted}>{now.text}</T></View></Card></View>;
+}
 
 export default function OrderDetail() {
   const fees = useFees();
@@ -37,6 +52,7 @@ export default function OrderDetail() {
         text={`${o.issue.label}${o.issue.note ? ` – ${o.issue.note}` : ''}. ${o.issue.stage === 'pickup' ? 'Wähle einen neuen Termin oder storniere kostenlos.' : 'Wähle einen neuen Liefertermin.'}`}>
         <Button label="Neuen Termin wählen" onPress={() => router.push(`/customer/reschedule/${o.id}`)} style={{ marginTop: 8 }} />
         {o.issue.stage === 'pickup' && <LinkBtn label="Kostenlos stornieren" color={C.red} onPress={() => setCancel(true)} />}</Task>}
+      <CourierNow o={o} />
       {sendCode && <PickupCodeTask o={o} />}
       {IDX[o.status] != null && <Card padded><StatusSteps labels={['Bestätigt', 'Abholung', 'Unterwegs', 'Zustellung']} current={IDX[o.status]} /></Card>}
       {o.status === 'open' && o.direct?.waiting && <Soft style={{ gap: 8 }}><Chip label="Direktbuchung · Warte auf Bestätigung" tone="blue" dot />

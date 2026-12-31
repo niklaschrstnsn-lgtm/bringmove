@@ -5,13 +5,14 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Linking, Platform } from 'react-native';
 import * as Location from 'expo-location';
 import { get, isDemo, post } from './api';
+import { watchPlace } from './gps';
 import { refreshAll, useSession } from './session';
 
 const INTERVAL = 5000;
 /** Ungenauere Messungen (WLAN, „Ungefährer Standort“) senden wir nicht: Der Punkt läge in der falschen Straße */
 const MAX_ERROR = 150;
 type Fix = { lat: number; lng: number; heading: number | null };
-let sub: Location.LocationSubscription | null = null;
+let sub: { remove: () => void } | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
 let wanted = false; // verhindert, dass ein noch startender Empfang nach dem Beenden weiterläuft
 let precise = false; // aus der laufenden Freigabe; ältere Einwilligungen bleiben bei etwa 100 m
@@ -33,16 +34,16 @@ async function start() {
   try {
     // Hier nie fragen: Die Geräte-Freigabe holt askPermission() nach dem Tipp auf „Live-Standort teilen“
     if ((await Location.getForegroundPermissionsAsync()).status !== 'granted') { wanted = false; return; }
-    const s = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, timeInterval: INTERVAL, distanceInterval: 10 }, pos => {
+    const s = await watchPlace(pos => {
       if (!wanted) return;
-      const { latitude, longitude, heading, accuracy } = pos.coords;
+      const { latitude, longitude, heading, accuracy } = pos;
       if (accuracy != null && accuracy > MAX_ERROR) { setWeak(true); return; }
       setWeak(false);
       // Schon auf dem Gerät runden (etwa 10 m, bei alter Einwilligung 100 m) – die exakte Position verlässt es nicht
       const f = precise ? 10_000 : 1000, cut = (x: number) => Math.round(x * f) / f;
       latest = { lat: cut(latitude), lng: cut(longitude), heading: heading != null && heading >= 0 ? heading : null };
       flush();
-    });
+    }, { every: INTERVAL, meters: 10 });
     if (!wanted) { s.remove(); return; }
     sub = s; timer = setInterval(flush, 1000); // die letzte Bewegung geht nicht verloren, auch wenn danach keine neue Messung kommt
   } catch { wanted = false; /* z. B. Browser ohne Standortdienst */ }

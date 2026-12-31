@@ -11,7 +11,7 @@ import { get, type Track } from '@/lib/api';
 import { ago, hm } from '@/lib/format';
 
 /** Überschrift je nach Fahrtabschnitt: Restzeit groß, Ankunftszeit klein */
-function headline(status: string, t?: Track) {
+function headline(status: string, t?: Track, away = false) {
   if (status === 'at_dropoff') return <T w="bold" size={22} color={C.navy}>Am Lieferort</T>;
   if (status === 'delivered') return <T w="bold" size={22} color={C.navy}>Zugestellt</T>;
   if (status === 'in_transit' && t?.remainingMin != null) return <>
@@ -19,8 +19,8 @@ function headline(status: string, t?: Track) {
     <T w="bold" size={22} color={C.navy}>ca. {t.remainingMin} Min.{t.remainingKm != null ? <T size={15} color={C.muted}>{`  · ${String(t.remainingKm).replace('.', ',')} km`}</T> : null}</T>
     {t.eta ? <T size={13} color={C.muted}>voraussichtlich {hm(t.eta)} Uhr</T> : null}</>;
   if (status === 'confirmed' || status === 'at_pickup') return <>
-    <T size={13} color={C.muted}>{status === 'at_pickup' ? 'Kurier ist am Abholort' : 'Kurier ist auf dem Weg zur Abholung'}</T>
-    <T w="extrabold" size={22} color={C.navy}>{status === 'confirmed' && t?.remainingMin != null ? `ca. ${t.remainingMin} Min. bis zur Abholung` : 'Abholung läuft'}</T></>;
+    <T size={13} color={C.muted}>{status === 'at_pickup' ? 'Kurier ist am Abholort' : away ? 'Kurier ist auf dem Weg zur Abholung' : 'Abholung steht an'}</T>
+    <T w="extrabold" size={22} color={C.navy}>{status === 'confirmed' && t?.remainingMin != null ? `ca. ${t.remainingMin} Min. bis zur Abholung` : status === 'confirmed' && !away ? 'Noch nicht losgefahren' : 'Abholung läuft'}</T></>;
   return <T w="bold" size={22} color={C.navy}>–</T>;
 }
 
@@ -37,7 +37,7 @@ export default function LiveTrack() {
       <View style={{ paddingHorizontal: 20, marginTop: -40 }}>
         <Card padded style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Icon name="truck" size={28} color={C.blue} />
-            <View style={{ flex: 1 }}>{headline(o.status, t.data)}</View></View>
+            <View style={{ flex: 1 }}>{headline(o.status, t.data, !!o.times.setOff)}</View></View>
           {t.data?.sharing ? <><LiveBadge />
               {!!t.data.street && !!t.data.driverPosition && <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}><Icon name="pin" size={20} color={C.blue} /><T w="bold" size={16} color={C.navy} style={{ flex: 1 }}>{`Gerade hier: ${t.data.street}`}</T></View>}
               <T size={13} color={C.muted}>{t.data.simulated ? 'Demo: simulierte Lieferfahrt. In der App siehst du auf der Karte, in welcher Straße der Kurier ist.'

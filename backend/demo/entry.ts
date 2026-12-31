@@ -46,6 +46,7 @@ Object.assign(g.process.env, {
   DB_PATH: ':memory:', UPLOAD_DIR: 'uploads', PUBLIC_URL: 'demo:', JWT_SECRET: 'bringmove-demo-secret',
   // Bezahlen: direkt (Standard) oder wie vorher über BringMove; Klicktests schalten mit bringmove.preview.paymode = platform um
   PAYMENT_MODE: g.__BM_PAYMODE ?? g.localStorage?.getItem('bringmove.preview.paymode') ?? 'direct',
+  ORS_API_KEY: g.localStorage?.getItem('bringmove.preview.ors') ?? '', // Wegbeschreibung: nur für Klicktests
   // Beispielangaben für die Abo-Bestellung (keine echte Bankverbindung)
   INVOICE_NAME: 'Beispiel Inhaber', INVOICE_ADDRESS: 'Musterstraße 1, 64283 Darmstadt', INVOICE_IBAN: 'DE89370400440532013000', INVOICE_TAX_ID: '00 000 00000', INVOICE_VAT: 'klein',
   SHOP_PLAN_PRICES: g.__BM_SHOP_PRICES ?? g.localStorage?.getItem('bringmove.preview.shopprices') ?? '', // Laden-Abos: ohne Angabe „Preis noch offen“

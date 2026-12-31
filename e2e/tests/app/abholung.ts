@@ -9,8 +9,8 @@ export const shot = async (page: Page, name: string) => { if (process.env.ABHOL_
 export const seen = (page: Page, t: string | RegExp) => page.getByText(t).filter({ visible: true }).last();
 
 /** Gebuchter Transport, der Kurier steht am Abholort */
-export async function setup(page: Page) {
-  return page.evaluate(async ({ photo, PASSWORD }) => {
+export async function setup(page: Page, { arrived = true } = {}) {
+  return page.evaluate(async ({ photo, PASSWORD, arrived }) => {
     const demo = (globalThis as any).BringMoveDemo; await demo.ready;
     const R = async (m: string, u: string, token?: string, body?: any) => {
       const r = await demo.request(m, '/api' + u, token ? { Authorization: 'Bearer ' + token } : {}, body);
@@ -35,9 +35,9 @@ export async function setup(page: Page) {
     await R('POST', `/orders/${o.id}/offer`, d.token, { price: 40 });
     const offer = (await R('GET', `/orders/${o.id}/offers`, c.token))[0];
     const conf = await R('POST', `/orders/${o.id}/offers/${offer.id}/accept`, c.token, { withdrawalConsent: true });
-    await R('POST', `/orders/${o.id}/arrive-pickup`, d.token, { early: true });
+    if (arrived) await R('POST', `/orders/${o.id}/arrive-pickup`, d.token, { early: true });
     return { customer: c.email, driver: d.email, id: o.id as string, code: conf.pickupCode as string };
-  }, { photo, PASSWORD });
+  }, { photo, PASSWORD, arrived });
 }
 export const go = (page: Page, path: string) => page.evaluate(p => { history.pushState(null, '', p); dispatchEvent(new PopStateEvent('popstate', { state: null })); }, path);
 export const toPickup = async (page: Page, id: string) => { await expect(page.getByText('Abholung bestätigen').first()).toBeVisible(); await go(page, `/driver/pickup/${id}`); await expect(seen(page, 'Pflichtfotos (2)')).toBeVisible(); };

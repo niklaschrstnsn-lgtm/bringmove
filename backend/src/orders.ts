@@ -142,7 +142,7 @@ export function orderView(o: Row, auth: Auth) {
     ...(o.price_cents == null ? {} : { deliveryPrice: o.price_cents / 100, ...(isOwner || auth.role === 'admin' ? { serviceFee: (o.service_cents ?? 0) / 100 } : {}) }),
     // Kunde (und Admin): Gesamtpreis inkl. Servicegebühr; Fahrer: sein eigener Preis
     price: o.price_cents == null ? null : (isOwner || auth.role === 'admin' ? orderCustomerCents(o)! : o.price_cents) / 100,
-    times: { confirmed: o.confirmed_at, atPickup: o.at_pickup_at, pickup: o.pickup_at, atDropoff: o.at_dropoff_at, delivered: o.delivered_at, cancelled: o.cancelled_at },
+    times: { confirmed: o.confirmed_at, setOff: o.set_off_at, atPickup: o.at_pickup_at, pickup: o.pickup_at, atDropoff: o.at_dropoff_at, delivered: o.delivered_at, cancelled: o.cancelled_at },
     delay: delay ? { time: delay.new_time, reason: delay.reason, status: delay.status, at: delay.created_at } : null,
     cancelledBy: o.cancelled_by,
     direct: directOut(o, !!isOwner || auth.role === 'admin'),
@@ -709,6 +709,15 @@ export function slotTaken(uid: string, date: string, slot: string, exceptOrder?:
 export const EARLY_PICKUP_MIN = 60;
 /** Ab wann ohne Rückfrage; null = jederzeit (Sofort-Transport) */
 const arriveFrom = (o: Row): number | null => (expressOf(o.id) ? null : slotStart(o.win_date, o.win_slot) - EARLY_PICKUP_MIN * 60_000);
+/** „Ich fahre los“: Kurier ist auf dem Weg zur Abholung. Freiwillig, nur ein Zeitpunkt, kein Standort (location.ts bleibt davon unberührt) */
+export function setOff(auth: Auth, orderId: string) {
+  const o = ownRide(auth, orderId, ['confirmed']);
+  if (o.set_off_at) return o;
+  if (!expressOf(o.id) && berlinDate() < o.win_date) fail(409, 'too_early', `Die Abholung ist erst ${dayLabel(o.win_date)}, ${o.win_slot} Uhr vereinbart. Losfahren kannst du an diesem Tag melden.`);
+  run('UPDATE orders SET set_off_at = ? WHERE id = ?', now(), orderId); event(orderId, 'Kurier auf dem Weg zur Abholung');
+  notify(o.customer_id, { orderId, type: 'on_way', title: `${userName(auth.userId)} ist auf dem Weg`, body: `„${o.title}“ wird jetzt abgeholt.` });
+  return getOrder(orderId);
+}
 /** early = der Kurier hat bestätigt, dass er früher als vereinbart wirklich vor Ort ist */
 export function arrivePickup(auth: Auth, orderId: string, b: Record<string, any> = {}) {
   const o = ownRide(auth, orderId, ['confirmed']);
@@ -832,7 +841,7 @@ export function cancelByDriver(auth: Auth, orderId: string, b: Record<string, an
     run(`UPDATE offers SET status = 'withdrawn', updated_at = ? WHERE order_id = ? AND driver_id = ?`, now(), orderId, auth.userId);
     // zuvor abgelehnte Angebote werden wieder gültig
     run(`UPDATE offers SET status = 'pending', updated_at = ? WHERE order_id = ? AND status = 'rejected'`, now(), orderId);
-    run(`UPDATE orders SET status = 'open', driver_id = NULL, price_cents = NULL, service_cents = NULL, fee_percent = NULL, reopened = 1, confirmed_at = NULL, at_pickup_at = NULL WHERE id = ?`, orderId);
+    run(`UPDATE orders SET status = 'open', driver_id = NULL, price_cents = NULL, service_cents = NULL, fee_percent = NULL, reopened = 1, confirmed_at = NULL, set_off_at = NULL, at_pickup_at = NULL WHERE id = ?`, orderId);
     run(`UPDATE delays SET status = 'expired' WHERE order_id = ? AND status = 'pending'`, orderId);
     event(orderId, `${userName(auth.userId)} hat storniert${reason ? ` (${CANCEL_REASONS.driver[reason]})` : ''} – Anfrage wieder offen`);
     saveCancelReason(orderId, auth.userId, 'driver', reason, true);

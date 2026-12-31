@@ -949,6 +949,11 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE INDEX service_ratings_provider ON service_ratings(provider_id)');
     },
   },
+  {
+    // „Ich fahre los“: Der Kunde sieht, dass der Kurier auf dem Weg zur Abholung ist (nur ein Zeitpunkt, kein Standort)
+    id: '2026-12-31-01-set-off',
+    up: db => { db.exec('ALTER TABLE orders ADD COLUMN set_off_at INTEGER'); },
+  },
 ];
 
 export function runMigrations(db: Db) {

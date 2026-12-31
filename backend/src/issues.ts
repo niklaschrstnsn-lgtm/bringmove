@@ -66,8 +66,8 @@ export function reschedule(auth: Auth, orderId: string, b: Record<string, any>) 
   if (!slotAvailable(date, slot)) fail(400, 'slot', 'Bitte wähle ein gültiges Zeitfenster.');
   const back = o!.issue_stage === 'pickup' ? 'confirmed' : 'in_transit';
   tx(() => {
-    run(`UPDATE orders SET win_date = ?, win_slot = ?, win_slot_original = NULL, status = ?, issue_resolved_at = ?, at_pickup_at = CASE WHEN ? = 'confirmed' THEN NULL ELSE at_pickup_at END, at_dropoff_at = CASE WHEN ? = 'in_transit' THEN NULL ELSE at_dropoff_at END WHERE id = ?`,
-      date, slot, back, now(), back, back, orderId);
+    run(`UPDATE orders SET win_date = ?, win_slot = ?, win_slot_original = NULL, status = ?, issue_resolved_at = ?, at_pickup_at = CASE WHEN ? = 'confirmed' THEN NULL ELSE at_pickup_at END, set_off_at = CASE WHEN ? = 'confirmed' THEN NULL ELSE set_off_at END, at_dropoff_at = CASE WHEN ? = 'in_transit' THEN NULL ELSE at_dropoff_at END WHERE id = ?`,
+      date, slot, back, now(), back, back, back, orderId);
     run('INSERT INTO order_events (order_id, text, created_at) VALUES (?,?,?)', orderId, `Neuer Termin vereinbart: ${date.split('-').reverse().join('.')}, ${slot} Uhr`, now());
     if (o!.issue_case_id) run('INSERT INTO case_events (case_id, text, created_at) VALUES (?,?,?)', o!.issue_case_id, 'Kunde hat einen neuen Termin vereinbart', now());
   });

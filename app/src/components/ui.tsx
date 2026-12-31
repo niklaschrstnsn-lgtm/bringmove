@@ -1,5 +1,6 @@
 /* BringMove UI-Bausteine */
 import { Children, createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
+import { PullMark, usePull } from './Pull';
 import { ActivityIndicator, Animated, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, RefreshControl, type ImageProps, type ImageSourcePropType, type StyleProp, type TextProps, type ViewStyle, type KeyboardTypeOptions, KeyboardAvoidingView, Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, G, Path, Polyline, Rect } from 'react-native-svg';
@@ -65,13 +66,15 @@ export function Screen({ header, children, footer, scroll = true, padded = true,
     return () => clearTimeout(t);
   }, [errorTick]);
   // Am Computer: Inhalt mittig und höchstens MAX_W breit (wie eine App-Spalte), auf dem Handy volle Breite
+  const pull = usePull(scroller, scroll, onRefresh);
   const content = { paddingHorizontal: padded ? 20 : 0, paddingTop: bleed ? 0 : 4, paddingBottom: 28 + (footer ? 0 : insets.bottom), gap, width: '100%' as const, maxWidth: max, alignSelf: 'center' as const };
   return (
     <KeyboardAvoidingView style={{ flex: 1, ...(bg ? { backgroundColor: bg } : ground()) }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={{ paddingTop: bleed ? 0 : insets.top, backgroundColor: C.page }}><View style={{ width: '100%', maxWidth: max, alignSelf: 'center' }}>{header}</View></View>
-      {scroll ? (
+      {scroll ? (<View style={{ flex: 1 }}>
+        <PullMark {...pull} />
         <ScrollView ref={scroller} style={{ flex: 1 }} contentContainerStyle={content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
-          refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.blue} /> : undefined}><View ref={top} style={{ position: 'absolute', top: 0 }} /><ErrorSpots.Provider value={spots}>{children}</ErrorSpots.Provider></ScrollView>
+          refreshControl={Platform.OS === 'web' ? undefined : <RefreshControl refreshing={refreshing || pull.busy} onRefresh={pull.reload} tintColor={C.blue} />}><View ref={top} style={{ position: 'absolute', top: 0 }} /><ErrorSpots.Provider value={spots}>{children}</ErrorSpots.Provider></ScrollView></View>
       ) : <View style={[{ flex: 1 }, content]}>{children}</View>}
       <ToastView footer={!!footer} />
       {footer ? <View style={[st.footer, { paddingBottom: 14 + insets.bottom }]}><View style={{ width: '100%', maxWidth: MAX_W - 40, alignSelf: 'center', gap: 6 }}>{footer}</View></View> : null}
@@ -417,7 +420,7 @@ export function CodeInput({ value, onChange, error, length = 6 }: { value: strin
         <View key={i} style={[st.codeBox, value.length === i && { borderColor: C.blue }, error && { borderColor: C.red }]}><T w="bold" size={24} color={C.navy}>{value[i] ?? ''}</T></View>
       ))}
       <TextInput ref={ref} value={value} onChangeText={t => onChange(t.replace(/\D/g, '').slice(0, length))} keyboardType="number-pad" maxLength={length} autoComplete="one-time-code" textContentType="oneTimeCode"
-        style={{ position: 'absolute', inset: 0, opacity: 0.01, color: 'transparent' } as any} accessibilityLabel={`${length}-stelliger Code`} />
+        style={{ position: 'absolute', inset: 0, opacity: 0.01, color: 'transparent', outlineStyle: 'none' } as any /* sonst zeichnet das iPhone einen Kasten um alle Felder */} accessibilityLabel={`${length}-stelliger Code`} />
     </Pressable></Shake>
   );
 }

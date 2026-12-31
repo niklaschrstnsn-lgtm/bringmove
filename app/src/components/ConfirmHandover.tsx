@@ -13,7 +13,8 @@ import { useHold } from '@/lib/hold';
 import { ItemsChecklist } from './Items';
 import { firstName, money } from '@/lib/format';
 
-export function ConfirmHandover({ o, kind }: { o: Order; kind: 'pickup' | 'delivery' }) {
+/** useShared: Kurier kommt vom Code im Chat, das Feld ist schon ausgefüllt */
+export function ConfirmHandover({ o, kind, useShared }: { o: Order; kind: 'pickup' | 'delivery'; useShared?: boolean }) {
   const isPick = kind === 'pickup';
   const [code, setCode] = useState('');
   const [photos, setPhotos] = useState<(HandoverPhoto | null)[]>([null, null]);
@@ -32,6 +33,7 @@ export function ConfirmHandover({ o, kind }: { o: Order; kind: 'pickup' | 'deliv
   const [restored, setRestored] = useState(false), [lost, setLost] = useState(false), urls = useRef<Record<string, string | null>>({}), sent = useRef(false);
   useEffect(() => { void loadHandover(kind, o.id).then(h => {
     if (h) { setCode(h.code.slice(0, len)); setPhotos(h.photos); setChecked(h.checked); setLost(!!h.waiting && !h.photos.every(Boolean)); h.photos.forEach(p => { if (p) urls.current[p.id] = p.local; }); }
+    if (useShared && kind === 'pickup' && o.sharedPickupCode) setCode(o.sharedPickupCode);
     setRestored(true);
   }); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -74,6 +76,7 @@ export function ConfirmHandover({ o, kind }: { o: Order; kind: 'pickup' | 'deliv
       <T w="bold" size={21} color={C.navy}>{isPick ? 'Abholcode eingeben' : 'Übergabe-Code des Kunden eingeben'}</T>
       <CodeInput length={len} value={code} onChange={v => { setCode(v); setError(null); }} error={!!error} />
       {!!o.sharedPickupCode && isPick && !locked && code !== o.sharedPickupCode && <Task icon="chat" kicker={null} title={`${o.customer ? firstName(o.customer.name) : 'Der Kunde'} hat dir den Code geschickt`} text="Prüfe zuerst, ob du alles bekommen hast."><Button label="Code übernehmen" kind="outline" onPress={() => { setCode(o.sharedPickupCode!); setError(null); }} style={{ marginTop: 8 }} /></Task>}
+      {isPick && useShared && !!o.sharedPickupCode && code === o.sharedPickupCode && <T size={14} color={C.muted}>Der Code aus dem Chat ist eingetragen. Bestätige erst, wenn du alles bekommen hast.</T>}
       <ErrorText>{locked ? 'Zu viele Fehlversuche. Bitte kontaktiere den Support.' : error}</ErrorText>
       <T w="bold" size={21} color={C.navy}>Pflichtfotos (2)</T>
       <View style={{ flexDirection: 'row', gap: 12 }}>{tile(0, 'Gegenstand\ngesamt')}{tile(1, 'Zustand / Details')}</View>

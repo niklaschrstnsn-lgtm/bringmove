@@ -6,10 +6,11 @@
  *   Ergebnisse werden pro Auftrag zwischengespeichert, damit das Kontingent reicht. */
 import { config } from './config.ts';
 import { run, now, type Row } from './db.ts';
-import { place, km, etaMinutes } from './domain.ts';
+import { fail, num, place, km, etaMinutes } from './domain.ts';
 import { trackInfo } from './orders.ts';
 import { activeShare, isPrecise } from './location.ts';
-import { rideDriverId } from './team.ts';
+import { canDrive, rideDriverId } from './team.ts';
+import { throttle } from './ratelimit.ts';
 
 /* ---------- OpenRouteService (optional) ---------- */
 type Pt = { lat: number; lng: number };
@@ -23,11 +24,12 @@ async function ors(path: string, body: object) {
 async function geocode(street: string, zip: string): Promise<Pt | null> {
   const r = await fetch(`https://api.openrouteservice.org/geocode/search/structured?address=${encodeURIComponent(street)}&postalcode=${zip}&country=DE&size=1`, { headers: { authorization: config.orsKey }, signal: AbortSignal.timeout(4000) });
   if (!r.ok) return null;
-  const c = (await r.json() as any).features?.[0]?.geometry?.coordinates;
+  const f = (await r.json() as any).features?.[0], layer = f?.properties?.layer, c = f?.geometry?.coordinates;
+  if (layer && !['address', 'street', 'venue'].includes(layer)) return null; // nur der Ort gefunden: zu ungenau
   return c ? { lng: c[0], lat: c[1] } : null;
 }
-/** Genaue Koordinaten der Adresse (einmal pro Auftrag ermittelt und gespeichert); ohne Schlüssel Stadtteil-Mitte */
-async function placeOf(o: Row, which: 'pickup' | 'drop'): Promise<Pt> {
+/** Genaue Koordinaten der Adresse (einmal pro Auftrag ermittelt und gespeichert) oder null */
+async function exactPlace(o: Row, which: 'pickup' | 'drop'): Promise<Pt | null> {
   const lat = o[`${which}_lat`], lng = o[`${which}_lng`];
   if (lat != null) return { lat, lng };
   const d = place(o[`${which}_zip`])!;
@@ -37,17 +39,50 @@ async function placeOf(o: Row, which: 'pickup' | 'drop'): Promise<Pt> {
       if (p && km(p, d) < 15) { run(`UPDATE orders SET ${which}_lat = ?, ${which}_lng = ? WHERE id = ?`, p.lat, p.lng, o.id); return p; }
     } catch { /* Schätzung */ }
   }
-  return { lat: d.lat, lng: d.lng };
+  return null;
 }
-async function route(orderId: string, from: Pt, to: Pt) {
+/** … ohne Schlüssel oder ohne Treffer: Stadtteil-Mitte */
+const placeOf = async (o: Row, which: 'pickup' | 'drop'): Promise<Pt> => { const p = await exactPlace(o, which); if (p) return p; const d = place(o[`${which}_zip`])!; return { lat: d.lat, lng: d.lng }; };
+/** Auto, Rad oder zu Fuß: jede Art hat eigene Wege und Zeiten */
+const PROFILE: Record<string, string> = { car: 'driving-car', cargobike: 'cycling-regular', bike: 'cycling-regular', foot: 'foot-walking' };
+/** Eigene kurze Texte statt der förmlichen Sätze des Routendienstes */
+const TURN = ['Links abbiegen', 'Rechts abbiegen', 'Scharf links abbiegen', 'Scharf rechts abbiegen', 'Leicht links abbiegen', 'Leicht rechts abbiegen', 'Geradeaus weiter', 'In den Kreisverkehr', 'Kreisverkehr verlassen', 'Wenden', 'Ziel erreicht', 'Los geht es', 'Links halten', 'Rechts halten'];
+function stepText(s: any, name: string | null) {
+  const t = Number(s.type), exit = Number(s.exit_number);
+  const what = t === 7 && exit > 0 ? `Im Kreisverkehr die ${exit}. Ausfahrt nehmen` : TURN[t] ?? 'Dem Weg folgen';
+  return t !== 10 && name ? `${what}, ${name}` : what;
+}
+/** Abbiegehinweis: `at` = Punkt der Linie, an dem er gilt; `type` nach OpenRouteService (0 links, 1 rechts, … 10 Ziel) */
+export type Step = { at: number; type: number; text: string; name: string | null };
+async function directions(from: Pt, to: Pt, mode: string | null) {
+  const j = await ors(`/v2/directions/${PROFILE[mode ?? 'car'] ?? PROFILE.car}/geojson`, { coordinates: [[from.lng, from.lat], [to.lng, to.lat]], instructions: true });
+  const f = j.features?.[0], raw: any[] = (f.properties.segments ?? []).flatMap((s: any) => s.steps ?? []).filter((s: any) => s.way_points);
+  const named = (s: any) => (s.name && s.name !== '-' ? String(s.name) : null);
+  return {
+    minutes: Math.max(1, Math.round(f.properties.summary.duration / 60)), km: Math.round(f.properties.summary.distance / 100) / 10,
+    line: (f.geometry.coordinates as [number, number][]).map(([x, y]) => [y, x] as [number, number]),
+    steps: raw.map((s): Step => ({ at: s.way_points[0], type: Number(s.type), text: stepText(s, named(s)), name: named(s) })),
+    // Abschnitte der Route mit Straßennamen
+    streets: raw.filter(named).map(s => ({ from: s.way_points[0] as number, to: s.way_points[1] as number, name: String(s.name) })),
+  };
+}
+/** POST /api/orders/:oid/route {lat, lng}: Wegbeschreibung für den Kurier ab seiner Position.
+ *  Die Position wird nur für diese eine Berechnung benutzt: nicht gespeichert, nicht für den Kunden sichtbar, unabhängig vom Teilen (location.ts). */
+export async function navRoute(o: Row | undefined, uid: string, b: Record<string, any>) {
+  if (!o || !canDrive(o, uid) || rideDriverId(o) !== uid) fail(404, 'not_found', 'Auftrag nicht gefunden.');
+  if (!['confirmed', 'in_transit'].includes(o!.status)) fail(409, 'state', 'Für diesen Schritt gibt es keine Wegbeschreibung.');
+  if (!config.orsKey) fail(503, 'no_navigation', 'Die Wegbeschreibung ist gerade nicht verfügbar. Nutze die Karten-App.');
+  const cut = (x: number) => Math.round(x * 1e5) / 1e5, from = { lat: cut(num(b, 'lat', -90, 90)), lng: cut(num(b, 'lng', -180, 180)) };
+  throttle(`route:${uid}`, 60, 10 * 60_000, 'Die Route wurde sehr oft neu berechnet. Nutze kurz die Karten-App.');
+  const target = o!.status === 'in_transit' ? 'drop' as const : 'pickup' as const, to = await exactPlace(o!, target);
+  if (!to) fail(409, 'address', 'Diese Adresse haben wir auf der Karte nicht genau gefunden. Nutze die Karten-App.');
+  try { const { streets: _, ...r } = await directions(from, to!, o!.mode); return { ...r, target }; }
+  catch { return fail(502, 'route_failed', 'Die Route lässt sich gerade nicht berechnen. Nutze die Karten-App.'); }
+}
+async function route(orderId: string, from: Pt, to: Pt, mode: string | null) {
   const c = routeCache.get(orderId);
   if (c && now() - c.at < 45_000 && km(c.from, from) < 0.3) return c;
-  const j = await ors('/v2/directions/driving-car/geojson', { coordinates: [[from.lng, from.lat], [to.lng, to.lat]] });
-  const f = j.features?.[0];
-  // Abschnitte der Route mit Straßennamen („-“ = ohne Namen)
-  const streets = (f.properties.segments ?? []).flatMap((s: any) => s.steps ?? []).filter((s: any) => s.name && s.name !== '-' && s.way_points)
-    .map((s: any) => ({ from: s.way_points[0] as number, to: s.way_points[1] as number, name: String(s.name) }));
-  const r = { at: now(), from, streets, minutes: Math.max(1, Math.round(f.properties.summary.duration / 60)), km: Math.round(f.properties.summary.distance / 100) / 10, line: (f.geometry.coordinates as [number, number][]).map(([x, y]) => [y, x] as [number, number]) };
+  const { steps: _, ...d } = await directions(from, to, mode), r = { at: now(), from, ...d };
   routeCache.set(orderId, r);
   return r;
 }
@@ -91,7 +126,7 @@ export async function liveTrack(o: Row, viewer: string) {
     remainingKm = Math.round(km(base.driverPosition, target) * 1.3 * 10) / 10;
     remainingMin = etaMinutes(km(base.driverPosition, target));
     if (config.orsKey) {
-      try { const r = await route(o.id, base.driverPosition, target); remainingKm = r.km; remainingMin = r.minutes; routeLine = r.line; source = 'route'; if (precise && !simulated) street = streetAt(base.driverPosition, r.line, r.streets); } catch { /* Schätzung */ }
+      try { const r = await route(o.id, base.driverPosition, target, o.mode); remainingKm = r.km; remainingMin = r.minutes; routeLine = r.line; source = 'route'; if (precise && !simulated) street = streetAt(base.driverPosition, r.line, r.streets); } catch { /* Schätzung */ }
     }
     if (o.status === 'in_transit') eta = now() + remainingMin * 60_000;
   } else if (o.status === 'in_transit' && eta) remainingMin = Math.max(1, Math.round((eta - now()) / 60_000));

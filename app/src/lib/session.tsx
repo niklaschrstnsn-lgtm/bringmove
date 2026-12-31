@@ -13,9 +13,17 @@ import { ping } from './sound';
 import { applyEasy, EASY_KEY } from './theme';
 import { disableWebPush, refreshWebPush, useWebPushKey } from './webpush';
 
-export const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 2_000, refetchOnWindowFocus: true } } });
+const FRESH = 2_000;
+/** Kein regelmäßiges Nachladen: Berechnungen und alles, was beim Laden Aufrufe zählt */
+const ONCE = ['estimate', 'market-item', 'market-draft', 'my-listing', 'shop', 'site', 'ad', 'places'];
+/** Jede offene Seite holt sich alle 20 Sekunden den neuen Stand (Wunsch Eigentümer 31.12.2026). Seiten mit eigenem Takt oder eigener
+ *  staleTime behalten ihn; im Hintergrund lädt nichts. */
+export const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: FRESH, refetchOnWindowFocus: true,
+  refetchInterval: q => ((q.options as { staleTime?: unknown }).staleTime === FRESH && q.options.gcTime !== 0 && !ONCE.includes(String(q.queryKey[0])) ? 20_000 : false) } } });
 /** nach jeder Aktion alles neu laden – Daten ändern sich durch Kunde und Fahrer gleichzeitig */
 export const refreshAll = () => queryClient.invalidateQueries();
+/** Nach unten ziehen: alles holen, was gerade zu sehen ist */
+export const reloadShown = () => queryClient.refetchQueries({ type: 'active' });
 
 export type Draft = Record<string, any>;
 /** Selbst gespeicherter Entwurf einer Transportanfrage: nur auf diesem Gerät, je Konto, wird nie automatisch veröffentlicht */
