@@ -14,31 +14,43 @@ const WORDS: [RegExp, string][] = [
 ];
 export const du = (text: string) => WORDS.reduce((t, [re, by]) => t.replace(re, by), text);
 
+const HUMAN = /\bmit (?:einem |einer |echten )*(?:menschen|mensch|mitarbeiter\w*)\b|\b(?:kundendienst|kundenservice|support)\b|\br\u00fcckruf\b/i;
+const ORDER = /\b(?:stornier\w*|abbestell\w*)|\b(?:auftrag|buchung|anfrage|termin)\b.*\b(?:absagen|verschieben)|\b(?:auftrag|buchung|anfrage|termin)\b.*(?:\u00e4ndern|l\u00f6schen)|\bwo (?:ist|bleibt) (?:mein|der) (?:kurier|fahrer|auftrag|paket|lieferung)\b|\bwo (?:ist|bleibt) meine lieferung\b/i;
+const CARE = /\b(?:ausf\u00fchren|gassi|sitten|betreu\w*|f\u00fcttern)\b/i;
 /** Darf die Nachricht an die KI? Sonst die feste Antwort: Notfall, Betrug, Personen, Verbotenes */
 export function stopFor(said: string): Way | null {
-  const w = wayFor(said);
+  // Zahlen sind hier Hausnummern, Preise oder Telefonnummern, kein Notruf („Rheinstraße 112“, „110 Euro“), außer jemand schreibt nur die Notrufnummer
+  const w = wayFor(/^\W*(die |den )?(notruf )?(110|112|116 ?117)\W*$/i.test(said) ? said : said.replace(/\d+(?=(\s*(?:\u20ac|euro|eur\b))?)/gi, (_, money) => money ? '5' : ' '));
+  // Mensch gewünscht oder Auftrag absagen/ändern/suchen: Dafür hat die App feste Wege, die KI kann dort nichts tun
+  if (!w.alarm && HUMAN.test(said)) return { kind: 'human', say: 'Gern. Unser Team antwortet dir im Chat.', buttons: [{ label: 'Kontakt aufnehmen', to: '/help/kontakt' }] };
+  if (!w.alarm && ORDER.test(said)) return { kind: 'orders', say: 'Deine Aufträge findest du in der Liste. Dort siehst du den Stand und was sich noch ändern oder absagen lässt.', buttons: [{ label: 'Meine Aufträge öffnen', to: '/customer/orders' }] };
+  // „Hund ausführen“ ist kein Transport: nicht mit dem Transportverbot antworten
+  if (w.kind === 'forbidden' && CARE.test(said)) return { ...w, say: 'Tierbetreuung vermittelt BringMove noch nicht. Tiere transportieren unsere Kuriere auch nicht.', buttons: [] };
   return w.alarm || ['person', 'forbidden', 'medicine'].includes(w.kind) ? { ...w, say: du(w.say) } : null;
 }
 
 /* ---------- Suchen statt transportieren (Wunsch Eigentümer 31.12.2026) ---------- */
-const TRANSPORT = /(transport|liefer|abhol|abgeholt|bring|umzug|umzieh|fahrer|kurier|entsorg)/i;
-const HELP = /(jemand|helfer|hilfe|handwerker|aufbau|abbau|montage|montier|garten|putz|reinig|streich|tragen|schlepp)/i;
+const TRANSPORT = /(transport|liefer|abhol|abgeholt|bring|umzug(?!skarton)|umzieh|fahrer|kurier|entsorg|geholt|\bhol(?:t|en|e)?\b)/i;
+const HELP = /(jemand|helfer|(?<!nach)hilfe|handwerker|aufbau|abbau|montage|montier|garten(?!m\u00f6bel|st\u00fchl|stuhl|tisch|bank|liege|haus|ger\u00e4t)|putz|reinig|streich|tragen|schlepp)/i;
 const GROUP = /\bgruppen?\b/i;
 const FILLER = /^(?:(?:nach|ein|eine|einen|einem|einer|ne|nen|mir|noch|nur|mal|gerade|jetzt|erstmal|erst|hier|in der n\u00e4he|gebrauchte[nrs]?|neue[nrs]?|g\u00fcnstige[nrs]?|billige[nrs]?|sch\u00f6ne[nrs]?)\s+)+/i;
 export type Wanted = { kind: 'thing' | 'helper' | 'group'; /** '' = ohne Gegenstand („ich suche nur eins“) */ item: string };
+const COMPARE = /\b(?:g\u00fcnstiger|billiger|besser|ander|gr\u00f6\u00dfer|kleiner)e[nrs]?\b/i;
+/** Zeitwort, Anzahl oder „den billigsten“ vor dem Gegenstand */
+const WHEN = /^(?:(?:heute|morgen|jetzt|sofort|den|die|das|der|billigsten|g\u00fcnstigsten|besten|\d+)\s+)+/i;
 /** Will die Person etwas finden oder kaufen? null = nein, dann führt die KI das Gespräch */
 export function searchFor(said: string): Wanted | null {
   const t = said.trim().replace(/^(?:(?:hallo|hi|hey|also|nein|ne)[\s,!.]+)+/i, '');
   if (TRANSPORT.test(t)) return null;
-  const m = /^(?:ich\s+)?(?:suche|such|brauche)\b(.*)$/i.exec(t) ?? /^(?:wo (?:gibt es|finde ich)|gibt es|finde mir|zeig mir)\b(.*)$/i.exec(t)
+  const m = /^(?:ich\s+)?(?:suche|such|brauche)\b(.*)$/i.exec(t) ?? /^(?:wo (?:gibt(?:\s+es|['\u2019]?s)|finde ich|bekomme ich|kriege ich)|gibt(?:\s+es|['\u2019]?s)|finde mir|zeig mir)(?![A-Za-z\u00c0-\u024f])(.*)$/i.exec(t)
     ?? /^ich\s+(?:will|m\u00f6chte|w\u00fcrde gerne?)\s+(.*?)\s*(?:kaufen|finden)\b/i.exec(t);
-  if (!m) return null;
+  if (!m || COMPARE.test(t)) return null; // „einen günstigeren Laden“ meint etwas aus dem Gespräch
   if (HELP.test(t)) return { kind: 'helper', item: '' };
-  const item = m[1].split(/[.,!?;]| f\u00fcr | in | bis | unter | aus /i)[0].trim().replace(FILLER, '').replace(FILLER, '').trim();
+  const item = m[1].split(/[.,!?;]| f\u00fcr | in | bis | unter | aus /i)[0].trim().replace(FILLER, '').replace(FILLER, '').replace(WHEN, '').replace(FILLER, '').trim();
   if (GROUP.test(t)) return { kind: 'group', item: item.replace(GROUP, '').trim() };
   if (/^brauche\b|^ich\s+brauche\b/i.test(t) && !item) return null;
   if (/^(?:meine?[nrs]?)\b/i.test(item)) return null;
-  if (!item || /^(?:ein[se]?|nur|welche[sn]?|etwas|was)\b/i.test(item) || item.split(/\s+/).length > 3) return { kind: 'thing', item: '' };
+  if (!item || /^(?:ein[se]?|nur|welche[sn]?|etwas|was|das|dies\w*|es|alles|alle|mehrere|viele|ein paar)(?![A-Za-z\u00c0-\u024f])/i.test(item) || item.split(/\s+/).length > 3) return { kind: 'thing', item: '' };
   return { kind: 'thing', item: item.replace(/^./, c => c.toUpperCase()) };
 }
 
