@@ -10,6 +10,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Card, Icon, IconFill, LinkBtn, Screen, Sheet, T, Task } from './ui';
 import { type IconName } from './Icon';
 import { DraftCard } from './DraftCard';
+import { WishBox } from './WishBox';
 import { SavedDrafts } from './SavedDrafts';
 import { PickupCodeReminder, useCodeToSend } from './PickupCode';
 import { runningInfo } from './Start';
@@ -152,6 +153,7 @@ export function CustomerHome() {
 
         <NextTask active={running} unrated={unrated} />
         <HomeTiles items={KINDS.map(k => ({ icon: k.icon, label: k.label, onPress: () => open({ art: k.art }) }))} />
+        <WishBox />
         <Running orders={running} /><ServiceNow role="customer" />
         <SavedDrafts />
         <AdSlot place="home" />

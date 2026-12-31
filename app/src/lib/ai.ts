@@ -11,3 +11,8 @@ export async function askAi(text: string, waitMs = 13_000): Promise<{ suggestion
   catch (e) { return { suggestion: null, message: e instanceof ApiError && e.status !== 500 ? e.message : LATER }; }
   finally { clearTimeout(timer); }
 }
+
+/* Satz von der Startseite (WishBox) → KI-Assistent (customer/ki.tsx). Nur im Arbeitsspeicher und nur für dasselbe Konto */
+let wish: { uid: string; text: string } | null = null;
+export const keepWish = (uid: string, text: string | null) => { wish = text ? { uid, text } : null; };
+export const wishOf = (uid?: string) => wish && wish.uid === uid ? wish.text : '';
