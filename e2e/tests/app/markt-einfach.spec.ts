@@ -1,6 +1,6 @@
 /* Marktplatz in „Einfach & groß“ (Wunsch Eigentümer 25.12.2026): Karte auf dem Start, suchen, Bereich wählen, ansehen, kaufen, verkaufen */
 import { test, expect, type Page } from '@playwright/test';
-import { open, register, verifyCustomer, watchErrors, btn, account, back, email, marketPreview, logout } from './helpers';
+import { open, register, verifyCustomer, watchErrors, btn, account, back, email, marketPreview, logout, takeFull } from './helpers';
 
 const see = (page: Page, text: string | RegExp) => expect(page.getByText(text).filter({ visible: true }).last()).toBeVisible();
 const shot = async (page: Page, name: string) => { if (process.env.EINFACH_BILDER) { await page.waitForTimeout(900); await page.screenshot({ path: `${process.env.EINFACH_BILDER}/${name}.png` }); } };
@@ -27,7 +27,7 @@ test('Einfach & groß: Marktplatz vom Start öffnen, suchen, ansehen, Kaufanfrag
   const search = page.getByPlaceholder('Was suchen Sie?').filter({ visible: true }).last(); await search.fill('Klavier'); await see(page, 'Nichts gefunden');
   await search.fill('Esstisch'); await see(page, '1 Artikel'); await btn(page, /^Esstisch aus Eiche/).scrollIntoViewIfNeeded(); await shot(page, '3-artikel');
   await btn(page, /^Esstisch aus Eiche/).click(); await see(page, 'Beschreibung'); await shot(page, '4-ansehen');
-  await btn(page, 'Kaufen für 90,00 €').click(); await see(page, /Zahlung privat/); await shot(page, '5-kaufen'); await btn(page, 'Abbrechen').click(); await page.waitForTimeout(400);
+  await takeFull(page); await see(page, /Zahlung privat/); await shot(page, '5-kaufen'); await btn(page, 'Abbrechen').click(); await page.waitForTimeout(400);
   await back(page); await see(page, '1 Artikel'); await btn(page, 'Meine Käufe und Verkäufe').click(); await shot(page, '6-meine'); await back(page);
   await btn(page, 'Artikel verkaufen').click(); await expect(page.getByLabel('Titel', { exact: true }).filter({ visible: true }).last()).toBeVisible(); await shot(page, '7-verkaufen');
   // nirgends „du“

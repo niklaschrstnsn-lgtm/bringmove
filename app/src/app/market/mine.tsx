@@ -10,7 +10,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Empty, HeaderSub, LinkBtn, Loading, Screen, Segmented, T, Photo } from '@/components/ui';
 import { useSession } from '@/lib/session';
 import { Icon } from '@/components/Icon';
-import { Badge, ItemGrid, PURCHASE_LABEL } from '@/components/ItemCard';
+import { Badge, ItemList, priceLabel, PURCHASE_LABEL } from '@/components/ItemCard';
 import { C } from '@/lib/theme';
 import { del, get, type MarketCard, type MarketDraft, type Purchase } from '@/lib/api';
 import { dmy, money } from '@/lib/format';
@@ -26,6 +26,23 @@ function PurchaseRow({ p }: { p: Purchase }) {
         <T w="bold" size={16} color={C.navy} numberOfLines={1}>{p.item.title}</T>
         <T size={13.5} color={C.muted}>{p.role === 'seller' ? `an ${p.other?.name ?? '–'}` : `von ${p.other?.name ?? '–'}`} · {money(p.price)} · {dmy(p.createdAt)}</T>
         <Badge label={PURCHASE_LABEL[p.status]} tone={tone} />
+      </View>
+      <Icon name="right" size={20} />
+    </Pressable>
+  );
+}
+
+/** Außerhalb von BringMove verkauft („Anderweitig verkauft“): kein Kauf in der App, deshalb der Preis aus dem Inserat */
+function SoldRow({ i }: { i: MarketCard }) {
+  return (
+    <Pressable onPress={() => router.push(`/market/item/${i.id}`)} accessibilityRole="button" accessibilityLabel={`${i.title}, Verkauft`}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderWidth: 1, borderColor: C.line, borderRadius: 16 }}>
+      <View style={{ width: 56, height: 56, borderRadius: 13, overflow: 'hidden', backgroundColor: C.soft2, alignItems: 'center', justifyContent: 'center' }}>
+        {i.image ? <Photo source={{ uri: i.image }} style={{ width: '100%', height: '100%' }} /> : <Icon name="tag" size={22} color={C.muted} />}</View>
+      <View style={{ flex: 1, gap: 3 }}>
+        <T w="bold" size={16} color={C.navy} numberOfLines={1}>{i.title}</T>
+        <T size={13.5} color={C.muted}>{`Inseriert für ${priceLabel(i)}${i.soldAt ? ` · ${dmy(i.soldAt)}` : ''}`}</T>
+        <Badge label="Anderweitig verkauft" tone="green" />
       </View>
       <Icon name="right" size={20} />
     </Pressable>
@@ -54,7 +71,7 @@ function DraftRow({ d, onDelete }: { d: MarketDraft; onDelete: () => void }) {
 function Mine() {
   const { direct } = useFees();
   const [tab, setTab] = useState<Tab>('items');
-  const items = useQuery({ queryKey: ['market-mine'], queryFn: () => get<MarketCard[]>('/market/my/items'), enabled: tab === 'items' });
+  const items = useQuery({ queryKey: ['market-mine'], queryFn: () => get<MarketCard[]>('/market/my/items'), enabled: tab === 'items' || tab === 'selling' });
   const buying = useQuery({ queryKey: ['market-purchases', 'buyer'], queryFn: () => get<Purchase[]>('/market/purchases?role=buyer'), enabled: tab === 'buying' });
   const selling = useQuery({ queryKey: ['market-purchases', 'seller'], queryFn: () => get<Purchase[]>('/market/purchases?role=seller'), enabled: tab === 'selling' });
   const qc = useQueryClient();
@@ -65,6 +82,10 @@ function Mine() {
     catch { showToast({ title: 'Entwurf konnte nicht gelöscht werden.' }); }
   };
   const favs = useQuery({ queryKey: ['market-favorites'], queryFn: () => get<MarketCard[]>('/market/favorites'), enabled: tab === 'favorites' });
+  // Verkauftes steht unter „Verkäufe“, nicht mehr bei den laufenden Inseraten (Wunsch Eigentümer 31.12.2026)
+  const running = items.data?.filter(i => i.status !== 'sold');
+  const deals = selling.data ?? [], pending = deals.filter(p => p.status !== 'completed'), done = deals.filter(p => p.status === 'completed');
+  const elsewhere = (items.data ?? []).filter(i => i.status === 'sold' && !done.some(p => p.item.id === i.id)), sold = done.length + elsewhere.length;
   const open = (i: MarketCard) => router.push(`/market/item/${i.id}`);
   const refetch = () => { void items.refetch(); void drafts.refetch(); void buying.refetch(); void selling.refetch(); void favs.refetch(); };
   return (
@@ -78,14 +99,17 @@ function Mine() {
         <T w="bold" size={16} color={C.navy}>Entwürfe ({drafts.data!.length})</T>
         {drafts.data!.map(d => <DraftRow key={d.id} d={d} onDelete={() => removeDraft(d)} />)}
       </View>}
-      {tab === 'items' && (!items.data ? <Loading /> : items.data.length
-        ? <><ItemGrid items={items.data} onOpen={open} showStatus />{items.data.some(i => (i.openRequests ?? 0) + (i.openOffers ?? 0) > 0) && <T size={13.5} color={C.orange}>Du hast offene Kaufanfragen oder Preisvorschläge – öffne das Inserat, um zu antworten.</T>}</>
-        : drafts.data?.length ? null : <Empty icon="tag" title="Noch nichts eingestellt" text="Verkaufe, was du nicht mehr brauchst – Käufer können es sich auf Wunsch von BringMove liefern lassen." />)}
+      {tab === 'items' && (!running ? <Loading /> : running.length
+        ? <><ItemList items={running} onOpen={open} />{running.some(i => (i.openRequests ?? 0) + (i.openOffers ?? 0) > 0) && <T size={13.5} color={C.orange}>Du hast offene Kaufanfragen oder Preisvorschläge – öffne das Inserat, um zu antworten.</T>}</>
+        : drafts.data?.length ? null : items.data!.length ? <Empty icon="tag" title="Gerade nichts online" text="Deine verkauften Artikel stehen unter „Verkäufe“." /> : <Empty icon="tag" title="Noch nichts eingestellt" text="Verkaufe, was du nicht mehr brauchst – Käufer können es sich auf Wunsch von BringMove liefern lassen." />)}
       {tab === 'buying' && (!buying.data ? <Loading /> : buying.data.length ? buying.data.map(p => <PurchaseRow key={p.id} p={p} />)
         : <Empty icon="cart" title="Noch keine Käufe" text="Deine Kaufanfragen erscheinen hier." />)}
-      {tab === 'selling' && (!selling.data ? <Loading /> : selling.data.length ? selling.data.map(p => <PurchaseRow key={p.id} p={p} />)
-        : <Empty icon="euro" title="Noch keine Verkäufe" text="Kaufanfragen zu deinen Inseraten erscheinen hier." />)}
-      {tab === 'favorites' && (!favs.data ? <Loading /> : favs.data.length ? <ItemGrid items={favs.data} onOpen={open} />
+      {tab === 'selling' && (!selling.data || !items.data ? <Loading /> : deals.length + sold ? <>
+        {pending.map(p => <PurchaseRow key={p.id} p={p} />)}
+        {sold > 0 && <T w="bold" size={16} color={C.navy}>{`Verkauft (${sold})`}</T>}
+        {done.map(p => <PurchaseRow key={p.id} p={p} />)}{elsewhere.map(i => <SoldRow key={i.id} i={i} />)}</>
+        : <Empty icon="euro" title="Noch keine Verkäufe" text="Kaufanfragen und verkaufte Artikel erscheinen hier." />)}
+      {tab === 'favorites' && (!favs.data ? <Loading /> : favs.data.length ? <ItemList items={favs.data} onOpen={open} />
         : <Empty icon="heart" title="Merkliste ist leer" text="Tippe auf das Herz bei einem Inserat, um es zu merken." />)}
     </Screen>
   );

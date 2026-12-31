@@ -1,7 +1,7 @@
 /* Anzeigen von Geschäften (bizads.ts): bestellen, Bankverbindung nach der Freigabe, Anzeige bei Kunden, Zahlen. ADS_SHOTS=<Ordner> speichert Bilder.
  * Die Demo hat keine Konsole: Freigabe und Geldeingang stellt der Test in der Datenbank der Demo nach, die Konsole prüft console/anzeigen.spec.ts. */
 import { test, expect, type Page } from '@playwright/test';
-import { back, open, register, verifyCustomer, email, watchErrors, btn, fill } from './helpers';
+import { back, open, marketPreview, register, verifyCustomer, email, watchErrors, btn, fill } from './helpers';
 
 const text = (page: Page, t: string | RegExp) => page.getByText(t).filter({ visible: true }).first();
 const shot = async (page: Page, name: string) => { if (process.env.ADS_SHOTS) { await page.waitForTimeout(700); await page.screenshot({ path: `${process.env.ADS_SHOTS}/${name}.png` }); } };
@@ -9,7 +9,7 @@ const sql = (page: Page, q: string) => page.evaluate(x => { (globalThis as any).
 
 test('Werbung: bestellen, bezahlen, Kunde sieht die gekennzeichnete Anzeige, Geschäft sieht die Zahlen', async ({ page }) => {
   const errors = watchErrors(page), laden = email('werbung');
-  await open(page, { paymode: 'direct', autoBusiness: true });
+  await marketPreview(page); await open(page, { paymode: 'direct', autoBusiness: true });
   await register(page, 'shop', { first: 'Erika', last: 'Muster', email: laden }); await verifyCustomer(page, '0151 44443333');
   await btn(page, 'Eigene Webseite (freiwillig)').click(); await btn(page, 'Testseite öffnen').click();
   await btn(page, /^Werbung in der App/).click(); await expect(text(page, 'Neue Anzeige')).toBeVisible();
@@ -33,6 +33,9 @@ test('Werbung: bestellen, bezahlen, Kunde sieht die gekennzeichnete Anzeige, Ges
   await btn(page, 'Warum sehe ich diese Anzeige?').click(); await expect(text(page, /Alle Kunden sehen hier dieselben Anzeigen/)).toBeVisible(); await shot(page, '5-warum'); await btn(page, 'Verstanden').click();
   await ad.click(); await expect(page).toHaveURL(/\/site\//);
   expect(await page.evaluate(() => (globalThis as any).__BM_DB.exec('SELECT seen, taps FROM business_ads')[0].values[0])).toEqual([1, 1]);
+  // Dritter Platz: im Marktplatz
+  await sql(page, `UPDATE business_ads SET place = 'market'`); await back(page); await page.getByRole('tab', { name: 'Marktplatz' }).filter({ visible: true }).click();
+  await expect(ad).toBeVisible(); await expect(page).toHaveURL(/market/); await shot(page, '6-marktplatz');
   expect(errors).toEqual([]);
 });
 

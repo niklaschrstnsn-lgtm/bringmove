@@ -5,7 +5,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Empty, Field, LinkBtn, Loading, Screen, Segmented, T, Toggle } from '@/components/ui';
 import { Icon, type IconName } from '@/components/Icon';
-import { ItemGrid } from '@/components/ItemCard';
+import { AdSlot } from '@/components/AdSlot';
+import { ItemList } from '@/components/ItemCard';
 import { Gallery } from '@/components/Gallery';
 import { C, paint, pen } from '@/lib/theme';
 import { queryClient, useSession } from '@/lib/session';
@@ -198,7 +199,8 @@ export default function Market({ tab }: { tab?: boolean }) {
         ? <Empty icon="search" title={filtered ? 'Nichts gefunden' : 'Noch keine Inserate'} text={filtered ? 'Versuch es mit anderen Suchbegriffen oder weniger Filtern – oder speichere die Suche, dann melden wir neue Treffer.' : 'Sei die oder der Erste: Stell deinen ersten Artikel ein – kostenlos.'}>
             {!filtered && <View style={{ alignSelf: 'stretch', gap: 2, marginTop: 8 }}>{!ownSell && <Button label="Artikel verkaufen" onPress={() => sell()} />}<LinkBtn label="Du suchst etwas? Gesuch aufgeben" size={14.5} onPress={() => sell('wanted')} /></View>}
           </Empty>
-        : <><T size={13.5} color={C.muted}>{list.data.total} {list.data.total === 1 ? 'Inserat' : 'Inserate'}</T><ItemGrid items={list.data.items} onOpen={i => router.push(`/market/item/${i.id}`)} /></>}
+        : <><T size={13.5} color={C.muted}>{list.data.total} {list.data.total === 1 ? 'Inserat' : 'Inserate'}</T><ItemList items={list.data.items} onOpen={i => router.push(`/market/item/${i.id}`)} after={3}><AdSlot place="market" /></ItemList></>}
+      {list.data?.items.length === 0 && <AdSlot place="market" />}
     </Screen>
   );
 }

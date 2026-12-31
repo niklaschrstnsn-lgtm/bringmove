@@ -1,10 +1,14 @@
-/* Marktplatz: Karte eines Inserats (Raster mit zwei Spalten) und kleine Hilfen */
+/* Marktplatz: Karte eines Inserats (eine Zeile je Artikel) und kleine Hilfen */
 import { Pressable, View } from 'react-native';
 import { T, Photo } from '@/components/ui';
 import { Icon } from '@/components/Icon';
-import { C } from '@/lib/theme';
-import { money, short } from '@/lib/format';
-import type { MarketCard, MarketStatus, PurchaseStatus } from '@/lib/api';
+import { C, R } from '@/lib/theme';
+import { ago, money, short } from '@/lib/format';
+import { useState, type ReactNode } from 'react';
+import { useAction } from '@/lib/hooks';
+import { useSession } from '@/lib/session';
+import { askAccount } from '@/components/NeedAccount';
+import { del, put, type MarketCard, type MarketStatus, type PurchaseStatus } from '@/lib/api';
 
 export const priceLabel = (i: { price: number; priceType: string; kind?: string }) => i.kind === 'wanted'
   ? (i.price > 0 ? `bis ${money(i.price)}` : 'Preis offen')
@@ -19,27 +23,46 @@ export function Badge({ label, tone = 'blue' }: { label: string; tone?: 'blue' |
   return <View style={{ alignSelf: 'flex-start', backgroundColor: bg, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 }}><T w="semibold" size={12} color={fg}>{label}</T></View>;
 }
 
-export function ItemCard({ i, onPress, showStatus }: { i: MarketCard; onPress: () => void; showStatus?: boolean }) {
-  return (
+/** Ein Inserat als Zeile: Foto links, daneben Ort, Titel, Preis (Wunsch Eigentümer 31.12.2026: Artikel untereinander) */
+export function ItemCard({ i, onPress }: { i: MarketCard; onPress: () => void }) {
+  const wanted = i.kind === 'wanted', off = i.status !== 'active';
+  return (<View>
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${i.title}, ${priceLabel(i)}`}
-      style={{ flexBasis: '47%', flexGrow: 1, maxWidth: '50%', borderRadius: 13, borderWidth: i.highlighted ? 2 : 1, borderColor: i.highlighted ? C.blue : C.line, backgroundColor: i.highlighted ? C.soft : C.card, overflow: 'hidden' }}>
-      <View style={{ aspectRatio: 1, backgroundColor: C.soft2 }}>
-        {i.image ? <Photo source={{ uri: i.image }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4 }}><Icon name={i.kind === 'wanted' ? 'search' : 'box'} size={32} color={C.grey} />{i.kind === 'wanted' && <T w="semibold" size={13} color={C.muted}>Gesucht</T>}</View>}
-        {(i.top || i.kind === 'wanted') && <View style={{ position: 'absolute', left: 8, bottom: 8, flexDirection: 'row', gap: 4 }}>{i.top && <Badge label="Anzeige" />}{i.kind === 'wanted' && <Badge label="Gesuch" tone="orange" />}</View>}
-        {i.favorite && <View style={{ position: 'absolute', top: 8, right: 8, backgroundColor: C.card, borderRadius: 10, padding: 4 }}><Icon name="heart" size={16} color={C.red} /></View>}
-        {(showStatus || i.status !== 'active') && i.status !== 'active' && <View style={{ position: 'absolute', left: 8, top: 8 }}><Badge label={STATUS_LABEL[i.status]} tone={i.status === 'sold' || i.status === 'removed' ? 'grey' : 'orange'} /></View>}
+      style={({ pressed }) => ({ flexDirection: 'row', minHeight: 132, borderRadius: R.card, borderWidth: i.highlighted ? 2 : 1, borderColor: i.highlighted ? C.blue : C.line, backgroundColor: i.highlighted ? C.soft : C.card, overflow: 'hidden', opacity: pressed ? 0.85 : 1 })}>
+      <View style={{ width: 128, backgroundColor: C.soft2 }}>
+        {i.image ? <Photo source={{ uri: i.image }} style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', opacity: off ? 0.6 : 1 }} resizeMode="cover" />
+          : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4 }}><Icon name={wanted ? 'search' : 'box'} size={32} color={C.grey} />{wanted && <T w="semibold" size={13} color={C.muted}>Gesucht</T>}</View>}
+        {(i.photos ?? 0) > 1 && <View accessible accessibilityLabel={`${i.photos} Fotos`} style={{ position: 'absolute', right: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(11,18,64,0.72)', borderRadius: 9, paddingHorizontal: 7, paddingVertical: 3 }}><Icon name="camera" size={13} color="#fff" /><T w="semibold" size={12.5} color="#fff">{i.photos}</T></View>}
       </View>
-      <View style={{ padding: 10, gap: 3 }}>
-        <T w="extrabold" size={16} color={i.priceType === 'free' && i.kind !== 'wanted' ? C.green : C.navy}>{priceLabel(i)}</T>
-        <T size={14} numberOfLines={2} style={{ minHeight: 36 }}>{i.title}</T>
-        <T size={12.5} color={C.muted} numberOfLines={1}>{short(i.district)}{i.km != null ? ` · ${String(i.km).replace('.', ',')} km` : ''}</T>
-        {i.business && <T w="semibold" size={12} color={C.orange}>Händler</T>}
-        {i.bringmove && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="truck" size={14} color={C.blue} /><T w="semibold" size={12} color={C.blue}>Lieferung möglich</T></View>}
+      <View style={{ flex: 1, paddingHorizontal: 14, paddingVertical: 12, gap: 4 }}>
+        <T size={13} color={C.muted} numberOfLines={1} style={{ paddingRight: i.mine ? 0 : 30 }}>{`${short(i.district)}${i.km != null ? ` · ${String(i.km).replace('.', ',')} km` : ''}${i.top || !i.publishedAt ? '' : ` · ${ago(i.publishedAt)}`}`}</T>
+        <T w="semibold" size={16} color={C.navy} numberOfLines={2}>{i.title}</T>
+        <T w="extrabold" size={18} color={i.priceType === 'free' && !wanted ? C.green : C.navy}>{priceLabel(i)}</T>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginTop: 'auto' }}>
+          {off && <Badge label={STATUS_LABEL[i.status]} tone={i.status === 'sold' || i.status === 'removed' ? 'grey' : 'orange'} />}
+          {i.top && <Badge label="Anzeige" />}{wanted && <Badge label="Gesuch" tone="orange" />}{i.business && <Badge label="Händler" tone="grey" />}
+          {i.bringmove && !wanted && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Icon name="truck" size={16} color={C.blue} /><T w="semibold" size={13} color={C.blue}>Lieferung möglich</T></View>}
+        </View>
       </View>
     </Pressable>
-  );
+    {!i.mine && <Heart i={i} />}
+  </View>);
+}
+/** Merken gleich in der Liste */
+function Heart({ i }: { i: MarketCard }) {
+  const { token } = useSession(), { run, busy } = useAction(), [on, setOn] = useState(i.favorite), [was, setWas] = useState(i.favorite);
+  if (was !== i.favorite) { setWas(i.favorite); setOn(i.favorite); }
+  const tap = async () => {
+    if (!token) { askAccount({ text: 'Mit einem Konto merken wir uns dieses Inserat für dich.', weiter: '/market' }); return; }
+    const next = !on; setOn(next);
+    if (!await run(() => next ? put(`/market/favorites/${i.id}`) : del(`/market/favorites/${i.id}`), { title: next ? 'Gemerkt' : 'Von der Merkliste entfernt' })) setOn(!next);
+  };
+  return <Pressable onPress={() => void tap()} disabled={busy} accessibilityRole="button" accessibilityLabel={on ? 'Von der Merkliste' : 'Auf die Merkliste'} style={{ position: 'absolute', right: 2, top: 0, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+    <Icon name="heart" size={21} color={on ? C.red : C.muted} /></Pressable>;
 }
 
-export function ItemGrid({ items, onOpen, showStatus }: { items: MarketCard[]; onOpen: (i: MarketCard) => void; showStatus?: boolean }) {
-  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>{items.map(i => <ItemCard key={i.id} i={i} onPress={() => onOpen(i)} showStatus={showStatus} />)}</View>;
+/** `children` steht nach `after` Artikeln in der Liste (Anzeige eines Geschäfts) */
+export function ItemList({ items, onOpen, after = items.length, children }: { items: MarketCard[]; onOpen: (i: MarketCard) => void; after?: number; children?: ReactNode }) {
+  const row = (i: MarketCard) => <ItemCard key={i.id} i={i} onPress={() => onOpen(i)} />;
+  return <View style={{ gap: 12 }}>{items.slice(0, after).map(row)}{children}{items.slice(after).map(row)}</View>;
 }

@@ -103,7 +103,12 @@ export async function confirmEmail(page: Page) {
 export async function verifyCustomer(page: Page, phone: string | null = null, { mail = true } = {}) {
   await expect(page.getByText('Registrierung abschließen').filter({ visible: true }).last()).toBeVisible();
   if (mail) await confirmEmail(page);
-  if (phone) await fill(page, 'Handynummer', phone);
+  if (phone) { // die Nummer aus der Registrierung ist schon eingesetzt, eine andere geht über den Link
+    const other = btn(page, 'Andere Nummer verwenden');
+    await expect(btn(page, 'Code per SMS senden')).toBeVisible();
+    if (await other.count()) await other.click();
+    await fill(page, (await btn(page, 'Doch meine Nummer nehmen').count()) ? 'Andere Handynummer' : 'Handynummer', phone);
+  }
   await btn(page, 'Code per SMS senden').click();
   const hint = page.getByText(/Entwicklungsmodus: (Dein|Ihr) Code ist \d{6}/);
   await expect(hint).toBeVisible();
@@ -321,4 +326,9 @@ export async function arrive(page: Page, label: 'Ich bin am Abholort' | 'Ich bin
 export async function swipe(page: Page, teil = 1) {
   const el = page.getByTestId('wischen').filter({ visible: true }).last(); await el.scrollIntoViewIfNeeded(); const b = (await el.boundingBox())!, y = b.y + b.height / 2, x = b.x + 28;
   await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + (b.width - 56) * teil, y, { steps: 12 }); if (process.env.KNOPF_SHOTS && teil < 1) await page.screenshot({ path: `${process.env.KNOPF_SHOTS}/wischen.png` }); await page.mouse.up();
+}
+/** Inserat zum vollen Preis nehmen: „Angebot abgeben“ → „Für … nehmen“ */
+export async function takeFull(page: Page) {
+  await btn(page, 'Angebot abgeben').click();
+  await btn(page, /^Für .* nehmen$/).click();
 }

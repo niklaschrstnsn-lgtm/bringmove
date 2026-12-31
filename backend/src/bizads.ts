@@ -26,10 +26,11 @@ import { audit, requireStaff } from './staff.ts';
 
 const DAY = 86400_000, HOUR = 3600_000;
 export const AD_DAYS = 7, AD_PAY_DAYS = 7, MAX_PER_PLACE = 4;
-type Place = 'home' | 'community';
+type Place = 'home' | 'community' | 'market';
 const PLACES: Record<Place, { name: string; text: string }> = {
   home: { name: 'Startseite', text: 'Für alle Kunden, direkt auf der ersten Seite der App.' },
   community: { name: 'Community', text: 'Für alle, die in den Gruppen aus Darmstadt und Umgebung unterwegs sind.' },
+  market: { name: 'Marktplatz', text: 'Für alle, die gerade etwas kaufen wollen, mitten in der Liste der Artikel.' },
 };
 const isPlace = (v: unknown): v is Place => typeof v === 'string' && Object.hasOwn(PLACES, v);
 type Size = 'small' | 'medium' | 'large';
@@ -38,7 +39,7 @@ const SIZES: Record<Size, { name: string; text: string; maxText: number }> = {
   small: { name: 'Klein', text: 'Schmale Zeile mit kleinem Bild', maxText: 45 }, medium: { name: 'Mittel', text: 'Karte mit Bild und kurzem Text', maxText: 90 }, large: { name: 'Groß', text: 'Breites Bild über die ganze Karte', maxText: 140 },
 };
 const SIZE_IDS = Object.keys(SIZES) as Size[], isSize = (v: unknown): v is Size => typeof v === 'string' && Object.hasOwn(SIZES, v);
-const price = (p: Place, s: Size) => { const n = Number(config.adPrices.split(',')[(p === 'home' ? 0 : 3) + SIZE_IDS.indexOf(s)]); return Number.isInteger(n) && n > 0 ? n : null; };
+const price = (p: Place, s: Size) => { const n = Number(config.adPrices.split(',')[Object.keys(PLACES).indexOf(p) * SIZE_IDS.length + SIZE_IDS.indexOf(s)]); return Number.isInteger(n) && n > 0 ? n : null; };
 const image = (uid: string | null) => { const u = uid ? one('SELECT file FROM uploads WHERE id = ?', uid) : null; return u ? uploadUrl(u.file) : null; };
 const label = (a: Row) => `Anzeige „${PLACES[a.place as Place].name}“ (${SIZES[a.size as Size].name.toLowerCase()}), ${AD_DAYS} Tage`;
 const TAKEN = `status IN ('review','accepted','running')`;

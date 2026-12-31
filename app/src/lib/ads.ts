@@ -2,7 +2,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { get, isDemo } from '@/lib/api';
 
-export type AdPlace = 'home' | 'community';
+export type AdPlace = 'home' | 'community' | 'market';
 export type AdSize = 'small' | 'medium' | 'large';
 export type AdSizeInfo = { id: AdSize; name: string; text: string; maxText: number; /** null = noch kein Preis */ price: number | null };
 export type AdPlaceInfo = { id: AdPlace; name: string; text: string; days: number; sizes: AdSizeInfo[]; /** null = frei, 0 = noch nicht absehbar, sonst ab wann wieder frei */ fullUntil: number | null };

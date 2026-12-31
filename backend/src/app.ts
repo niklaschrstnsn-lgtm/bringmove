@@ -335,7 +335,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     const code = String(100000 + Math.floor(Math.random() * 900000));
     run('INSERT OR REPLACE INTO phone_codes (user_id, phone, code_hash, expires_at, attempts) VALUES (?,?,?,?,0)', a.userId, phone, hashCode(code), now() + 10 * 60_000);
     const status = await sendSms(phone, `BringMove: Dein Bestätigungscode lautet ${code}. Er ist 10 Minuten gültig.`);
-    if (status.startsWith('error')) { run('DELETE FROM phone_codes WHERE user_id = ?', a.userId); fail(502, 'sms_failed', 'Die SMS konnte nicht gesendet werden. Prüfe die Nummer oder versuche es gleich noch einmal.'); }
+    if (status.startsWith('error')) { run('DELETE FROM phone_codes WHERE user_id = ?', a.userId); fail(502, 'sms_failed', /error 40[123]/.test(status) ? 'Unser SMS-Versand ist gerade gestört. An deiner Nummer liegt es nicht. Bitte versuche es später noch einmal.' : 'Die SMS konnte nicht gesendet werden. Prüfe die Nummer oder versuche es gleich noch einmal.'); }
     return { ok: true, phone: maskPhone(phone), ...(config.dev && !smsConfigured() ? { devCode: code } : {}) };
   });
   app.post('/api/me/phone/verify', async req => {

@@ -5,7 +5,7 @@ import { ActivityIndicator, Animated, Image, Modal, Pressable, ScrollView, Style
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, G, Path, Polyline, Rect } from 'react-native-svg';
 import { router, usePathname } from 'expo-router';
-import { C, F, R, easy, onTheme, shadow, paint, pen, line, ground } from '@/lib/theme';
+import { C, F, R, easy, onTheme, shadow, paint, pen, line, ground, isGlass } from '@/lib/theme';
 import { useLook } from '@/lib/look';
 import { sie } from '@/lib/sie';
 import { Glyph, Icon, IconFill, type IconName } from './Icon';
@@ -48,12 +48,16 @@ export function useErrorSpot(on: boolean, above: number) {
   }, [on, above, spots]);
   return view;
 }
+/** Glas: Die untere Leiste schwebt über der Seite (TabBar). Seiten mit Leiste lassen dafür unten Platz. */
+export const BarOver = createContext(false);
+export const GLASS_BAR = 64;
+export const barBottom = (inset: number) => Math.max(inset, 8) + 4;
 export function Screen({ header, children, footer, scroll = true, padded = true, onRefresh, refreshing = false, gap = 14, bg, bleed = false, errorTick = 0, wide = false }: {
   /** Am Computer die ganze Breite nutzen (nur Bereich für Geschäfte, lib/desk.ts) */ wide?: boolean;
   /** Bei jeder Erhöhung springt die Seite zum ersten Feld mit Fehlermeldung */ errorTick?: number;
   header?: ReactNode; children: ReactNode; footer?: ReactNode; scroll?: boolean; padded?: boolean; onRefresh?: () => void; refreshing?: boolean; gap?: number; bg?: string; /** Kopfbild bis ganz oben (Statusleiste), Seite kümmert sich selbst um den Abstand */ bleed?: boolean;
 }) {
-  const insets = useSafeAreaInsets(), desk = useDesk(), max = wide && desk ? DESK_W : MAX_W;
+  const insets = useSafeAreaInsets(), desk = useDesk(), room = useContext(BarOver) && isGlass() ? GLASS_BAR + barBottom(insets.bottom) + 8 : 0, max = wide && desk ? DESK_W : MAX_W;
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null), top = useRef<ViewRef>(null), spots = useRef<Set<ErrorSpot>>(new Set());
   useEffect(() => {
     if (!errorTick) return;
@@ -67,7 +71,7 @@ export function Screen({ header, children, footer, scroll = true, padded = true,
   }, [errorTick]);
   // Am Computer: Inhalt mittig und höchstens MAX_W breit (wie eine App-Spalte), auf dem Handy volle Breite
   const pull = usePull(scroller, scroll, onRefresh);
-  const content = { paddingHorizontal: padded ? 20 : 0, paddingTop: bleed ? 0 : 4, paddingBottom: 28 + (footer ? 0 : insets.bottom), gap, width: '100%' as const, maxWidth: max, alignSelf: 'center' as const };
+  const content = { paddingHorizontal: padded ? 20 : 0, paddingTop: bleed ? 0 : 4, paddingBottom: 28 + (footer ? 0 : room || insets.bottom), gap, width: '100%' as const, maxWidth: max, alignSelf: 'center' as const };
   return (
     <KeyboardAvoidingView style={{ flex: 1, ...(bg ? { backgroundColor: bg } : ground()) }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={{ paddingTop: bleed ? 0 : insets.top, backgroundColor: C.page }}><View style={{ width: '100%', maxWidth: max, alignSelf: 'center' }}>{header}</View></View>
@@ -76,8 +80,8 @@ export function Screen({ header, children, footer, scroll = true, padded = true,
         <ScrollView ref={scroller} style={{ flex: 1 }} contentContainerStyle={content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
           refreshControl={Platform.OS === 'web' ? undefined : <RefreshControl refreshing={refreshing || pull.busy} onRefresh={pull.reload} tintColor={C.blue} />}><View ref={top} style={{ position: 'absolute', top: 0 }} /><ErrorSpots.Provider value={spots}>{children}</ErrorSpots.Provider></ScrollView></View>
       ) : <View style={[{ flex: 1 }, content]}>{children}</View>}
-      <ToastView footer={!!footer} />
-      {footer ? <View style={[st.footer, { paddingBottom: 14 + insets.bottom }]}><View style={{ width: '100%', maxWidth: MAX_W - 40, alignSelf: 'center', gap: 6 }}>{footer}</View></View> : null}
+      <ToastView footer={!!footer} room={footer ? 0 : room} />
+      {footer ? <View style={[st.footer, { paddingBottom: 14 + (room || insets.bottom) }]}><View style={{ width: '100%', maxWidth: MAX_W - 40, alignSelf: 'center', gap: 6 }}>{footer}</View></View> : null}
     </KeyboardAvoidingView>
   );
 }
@@ -454,7 +458,7 @@ export function Sheet({ visible, onClose, title, children, actions }: { visible:
 }
 /** Seiten mit Tab-Leiste (die Leiste berücksichtigt den unteren Rand selbst) */
 const TAB_PATH = /^\/(customer|driver)(\/(orders|new|messages|profile|market|ride|discover|alltag))?$/;
-export function ToastView({ footer = false }: { footer?: boolean }) {
+export function ToastView({ footer = false, room = 0 }: { footer?: boolean; /** Platz für die schwebende Leiste im Glas-Design */ room?: number }) {
   const { C, st } = useKit();
   const { toast, hideToast } = useSession();
   const insets = useSafeAreaInsets();
@@ -470,7 +474,7 @@ export function ToastView({ footer = false }: { footer?: boolean }) {
   }, [toast, path, hideToast]);
   if (!toast) return null;
   return (
-    <View testID="toast" style={{ width: '100%', maxWidth: MAX_W, alignSelf: 'center', paddingHorizontal: 12, paddingTop: 8, paddingBottom: footer ? 8 : TAB_PATH.test(path) ? 18 : 12 + insets.bottom }}>
+    <View testID="toast" style={{ width: '100%', maxWidth: MAX_W, alignSelf: 'center', paddingHorizontal: 12, paddingTop: 8, paddingBottom: footer ? 8 : room ? room + 4 : TAB_PATH.test(path) ? 18 : 12 + insets.bottom }}>
       <View style={st.toast}>
         <Pressable onPress={() => { hideToast(); toast.link?.(); }} accessibilityRole="alert" style={{ flex: 1, flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 10, paddingLeft: 12 }}>
           <IconFill name="info" size={20} />

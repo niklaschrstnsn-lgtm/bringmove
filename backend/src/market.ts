@@ -17,6 +17,7 @@
  *   Kontaktdaten oder Links im Text → Prüfung durch das Team; Meldungen (`reports`, auch ohne Konto);
  *   ab 3 offenen Meldungen geht ein Inserat automatisch in die Prüfung. Strafen trifft nur ein Mensch.
  */
+import { appBase } from './hosts.ts';
 import { assertIdentity, liftLocks } from './watch.ts';
 import { config } from './config.ts';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -57,7 +58,7 @@ export const REPORT_REASONS: Record<string, string> = {
 export const ITEM_KINDS: Record<string, string> = { offer: 'Biete', wanted: 'Suche' };
 /* Angaben je Kategorie (wie bei großen Kleinanzeigen-Portalen). Maße in cm helfen auch dem Fahrer („passt ins Auto“).
  * Gespeichert als JSON in items.attrs; nur die Felder der gewählten Kategorie werden übernommen. */
-export type AttrDef = { key: string; label: string; type: 'text' | 'number' | 'select'; options?: string[]; unit?: string };
+export type AttrDef = { key: string; label: string; type: 'text' | 'number' | 'select'; options?: string[]; unit?: string; /** Frage beim Einstellen, zum Antippen */ ask?: string };
 const A = {
   dims: [{ key: 'width', label: 'Breite', type: 'number', unit: 'cm' }, { key: 'height', label: 'Höhe', type: 'number', unit: 'cm' }, { key: 'depth', label: 'Tiefe', type: 'number', unit: 'cm' }] as AttrDef[],
   brand: { key: 'brand', label: 'Marke', type: 'text' } as AttrDef,
@@ -83,6 +84,20 @@ export const CATEGORY_ATTRS: Record<string, AttrDef[]> = {
   auto: [A.brand, { key: 'fits', label: 'Passend für', type: 'text' }],
   sonstiges: [...A.dims],
 };
+/** Das fragen Käufer oft: Der Verkäufer tippt die Antwort beim Einstellen an, dann muss niemand mehr schreiben (Wunsch Eigentümer 31.12.2026). Nur bei Angeboten, immer freiwillig. */
+const YES_NO = ['Ja', 'Nein'], HEAVY = ['moebel', 'haushalt', 'garten', 'buero', 'instrumente'];
+const ASKED: { def: AttrDef; only?: string[]; not?: string[] }[] = [
+  { def: { key: 'defects', label: 'Mängel', type: 'select', options: ['Keine', 'Leichte Spuren', 'Ja, siehe Beschreibung'], ask: 'Hat der Artikel Mängel?' } },
+  { def: { key: 'receipt', label: 'Rechnung vorhanden', type: 'select', options: YES_NO, ask: 'Gibt es die Rechnung noch?' }, only: ['elektronik', 'haushalt', 'fahrrad', 'instrumente'] },
+  { def: { key: 'apart', label: 'Abbau', type: 'select', options: ['Schon abgebaut', 'Muss abgebaut werden', 'Nicht nötig'], ask: 'Muss es noch abgebaut werden?' }, only: ['moebel', 'buero'] },
+  { def: { key: 'floor', label: 'Steht im', type: 'select', options: ['Erdgeschoss', '1. Stock', '2. Stock', '3. Stock oder höher', 'Haus mit Aufzug'], ask: 'Wo steht es?' }, only: HEAVY },
+  { def: { key: 'carry', label: 'Hilfe beim Tragen', type: 'select', options: YES_NO, ask: 'Kann jemand beim Tragen helfen?' }, only: HEAVY },
+  { def: { key: 'smoke', label: 'Nichtraucherhaushalt', type: 'select', options: YES_NO, ask: 'Kommt es aus einem Nichtraucherhaushalt?' }, not: ['auto', 'garten'] },
+  { def: { key: 'pets', label: 'Tiere im Haushalt', type: 'select', options: YES_NO, ask: 'Gibt es Tiere im Haushalt?' }, only: ['moebel', 'mode', 'kinder', 'deko'] },
+  { def: { key: 'when', label: 'Abholung am besten', type: 'select', options: ['Jederzeit', 'Tagsüber', 'Abends', 'Am Wochenende'], ask: 'Wann passt die Abholung am besten?' } },
+];
+for (const c of Object.keys(CATEGORY_ATTRS)) CATEGORY_ATTRS[c].push(...ASKED.filter(a => (!a.only || a.only.includes(c)) && !a.not?.includes(c)).map(a => a.def));
+const ASKED_KEYS = new Set(ASKED.map(a => a.def.key));
 /* Werbung für Inserate (Entscheidung Eigentümer 06.12.2026). Bezahlt über den Zahlungsanbieter (vorerst Testzahlung). */
 export const PROMOTIONS: Record<string, { label: string; cents: number; days: number; text: string }> = {
   bump: { label: 'Hochschieben', cents: 199, days: 0, text: 'Deine Anzeige springt wieder ganz nach oben, als wäre sie neu.' },
@@ -206,7 +221,7 @@ export function attrList(category: string, json: string | null) {
   for (const d of CATEGORY_ATTRS[category] ?? []) if (!['width', 'height', 'depth'].includes(d.key) && v[d.key] != null) out.push({ label: d.label, value: String(v[d.key]) });
   return out;
 }
-const attrText = (json: string | null) => json ? Object.values(JSON.parse(json) as Record<string, unknown>).filter(x => typeof x === 'string').join(' ') : '';
+const attrText = (json: string | null) => json ? Object.entries(JSON.parse(json) as Record<string, unknown>).filter(([k, x]) => typeof x === 'string' && !ASKED_KEYS.has(k)).map(([, x]) => x).join(' ') : '';
 
 function parseItem(uid: string, b: Body, partial = false, current?: Row) {
   const out: Record<string, any> = {};
@@ -275,7 +290,7 @@ export function itemCard(i: Row, viewer?: string | null, from?: string | null) {
   return {
     id: i.id, title: i.title, price: i.price_cents / 100, priceType: i.price_type, condition: i.condition, conditionLabel: CONDITIONS[i.condition],
     business: !!i.is_business, category: i.category, image: i.first_image !== undefined ? (i.first_image ? uploadUrl(i.first_image) : null) : images(i.id)[0] ?? null, district: d?.name ?? i.zip, zip: i.zip, size: i.size, bringmove: !!i.bringmove, pickup: !!i.pickup,
-    status: i.status === 'active' && i.expires_at <= now() ? 'expired' : i.status, publishedAt: i.published_at,
+    photos: (i.image_count ?? images(i.id).length) as number, status: i.status === 'active' && i.expires_at <= now() ? 'expired' : i.status, publishedAt: i.published_at,
     kind: i.kind ?? 'offer', quantity: i.quantity ?? 1, trade: !!i.trade, weight: i.weight ?? null,
     highlighted: (i.highlight_until ?? 0) > now(), top: (i.top_until ?? 0) > now(),
     km: from && place(from) && d ? Math.round(km(place(from)!, d) * 10) / 10 : null,
@@ -408,7 +423,7 @@ export function itemDetail(i: Row, viewer?: string | null) {
   const myPurchase = viewer && !mine ? one(`SELECT id, status FROM purchases WHERE item_id = ? AND buyer_id = ? ORDER BY created_at DESC LIMIT 1`, i.id, viewer) : null;
   const myOffer = viewer && !mine ? one(`SELECT * FROM price_offers WHERE item_id = ? AND buyer_id = ? ORDER BY created_at DESC LIMIT 1`, i.id, viewer) : null;
   return {
-    ...itemCard(i, viewer), description: i.description, images: images(i.id),
+    ...itemCard(i, viewer), share: i.status === 'active' ? `${appBase()}/market/item/${i.id}` : null, description: i.description, images: images(i.id),
     imageIds: mine ? all('SELECT upload_id FROM item_images WHERE item_id = ? ORDER BY position', i.id).map(r => r.upload_id as string) : undefined, categoryName: MARKET_CATEGORIES.find(c => c.id === i.category)?.name ?? i.category,
     expiresAt: i.expires_at, reviewReason: mine ? i.review_reason : null, removedReason: mine ? i.removed_reason : null,
     seller: sellerOut(i.seller_id), transport: transportHint(i.size),
@@ -839,7 +854,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
     const { where, p } = searchWhere(q);
     const from = q.zip && place(q.zip) ? q.zip : null;
     const offset = Math.max(0, Number(q.offset) || 0), limit = Math.min(60, Math.max(1, Number(q.limit) || 40));
-    const select = `SELECT i.*, (${FIRST_IMAGE}) first_image, ${a ? 'EXISTS (SELECT 1 FROM favorites f WHERE f.item_id = i.id AND f.user_id = ?)' : '0'} is_favorite
+    const select = `SELECT i.*, (${FIRST_IMAGE}) first_image, (SELECT COUNT(*) FROM item_images m WHERE m.item_id = i.id) image_count, ${a ? 'EXISTS (SELECT 1 FROM favorites f WHERE f.item_id = i.id AND f.user_id = ?)' : '0'} is_favorite
       FROM items i JOIN users u ON u.id = i.seller_id WHERE ${where.join(' AND ')}`;
     const sp = a ? [a.userId, ...p] : p;
     // Entfernung: Stadtteile sind wenige feste Punkte → Umkreis/Nähe nach dem Laden der Treffer (max. 1000)
@@ -887,7 +902,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
   app.get('/api/market/my/items', async req => {
     const a = requireAuth(req); marketTick();
     return all('SELECT * FROM items WHERE seller_id = ? AND deleted_at IS NULL ORDER BY updated_at DESC', a.userId).map(i => ({
-      ...itemCard(i, a.userId), views: i.views, reviewReason: i.review_reason, removedReason: i.removed_reason,
+      ...itemCard(i, a.userId), views: i.views, reviewReason: i.review_reason, removedReason: i.removed_reason, soldAt: i.sold_at,
       openOffers: one(`SELECT COUNT(*) n FROM price_offers WHERE item_id = ? AND status = 'pending' AND created_at > ?`, i.id, now() - OFFER_HOURS * 3600_000)!.n,
       openRequests: one(`SELECT COUNT(*) n FROM purchases WHERE item_id = ? AND status = 'requested'`, i.id)!.n,
     }));

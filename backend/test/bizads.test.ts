@@ -76,6 +76,7 @@ test('höchstens vier je Platz, stündlicher Wechsel, danach ausgebucht', async 
   await book(five.token, { place: 'community', amount: 14.9 }); const b = last(five.id); assert.equal((await call('POST', `/biz-ads/${b.id}/cancel`, kunde.token)).status, 404); assert.equal((await call('POST', `/biz-ads/${b.id}/cancel`, five.token)).status, 200);
   await book(five.token, { place: 'community', amount: 14.9 }); const c = last(five.id); await staff(c.id, 'accept'); adsTick(now() + 8 * DAY); assert.equal(one('SELECT status FROM business_ads WHERE id = ?', c.id)!.status, 'cancelled');
   assert.equal(last(blumen.id).status, 'ended'); assert.equal((await call('POST', `/biz-ads/${last(blumen.id).id}/cancel`, blumen.token)).status, 409);
+  assert.equal((await book(five.token, { place: 'market', amount: 14.9 })).status, 200); // dritter Platz: Marktplatz
 });
 
 test('Abo und Anzeige teilen sich die Rechnungsnummern; Auskunft und Löschung', async () => {
