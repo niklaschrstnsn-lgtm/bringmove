@@ -156,6 +156,8 @@ export type Order = {
   drop: { district: string; zip: string; street?: string };
   /** Nur direkt nach dem Veröffentlichen: so viele Kuriere wurden benachrichtigt */ notified?: number;
   notes: string; offerCount: number; totalOffers: number; price: number | null;
+  /** Maße in cm (cargo.ts), null = keine Angabe; reach = so vielen Kurieren gemeldet (nur der Kunde sieht die Zahl) */
+  dims?: { length: number; width: number; height: number } | null; reach?: number | null;
   carry?: Carry;
   /** Tragen gewünscht? Und was steht im gebuchten Angebot? */
   carryWanted?: boolean; carryAgreed?: CarryPledge | null;

@@ -121,6 +121,7 @@ function JobBody({ o }: { o: Order }) {
         {o.items && <View><Row icon="box" label="Gegenstände" value={`${o.items.pieces} Teile`} />
           <View style={{ paddingHorizontal: 16, paddingBottom: 14, marginTop: -4 }}><ItemsList items={o.items} /></View></View>}
         {!!o.weight && <Row icon="box" label="Gewicht (Einschätzung)" value={weightLabel(o.weight)} />}
+        {!!o.dims && <Row icon="expand" label="Maße laut Kunde" value={[o.dims.length, o.dims.width, o.dims.height].map(v => v || '?').join(' × ') + ' cm'} />}
         {!!o.notes && <Row icon="doc" label="Hinweise" value={o.notes} />}
       </List>
       <AdButton o={o} />
@@ -201,6 +202,7 @@ function DirectBooking({ o }: { o: Order }) {
         {o.items && <View><Row icon="box" label="Gegenstände" value={`${o.items.pieces} Teile`} />
           <View style={{ paddingHorizontal: 16, paddingBottom: 14, marginTop: -4 }}><ItemsList items={o.items} /></View></View>}
         {!!o.weight && <Row icon="box" label="Gewicht (Einschätzung)" value={weightLabel(o.weight)} />}
+        {!!o.dims && <Row icon="expand" label="Maße laut Kunde" value={[o.dims.length, o.dims.width, o.dims.height].map(v => v || '?').join(' × ') + ' cm'} />}
         {!!o.notes && <Row icon="doc" label="Hinweise" value={o.notes} />}
       </List>
       <AdButton o={o} />

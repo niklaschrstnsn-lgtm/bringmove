@@ -970,6 +970,14 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE INDEX ai_calls_at ON ai_calls(at)'); db.exec('CREATE INDEX ai_calls_user ON ai_calls(user_id, at)');
     },
   },
+  {
+    // Passt es ins Auto? (cargo.ts): freiwillige Maße je Anfrage und welche Kuriere schon eine Meldung bekamen. Nur neue Tabellen.
+    id: '2026-12-31-04-dims-reach',
+    up(db) {
+      db.exec('CREATE TABLE order_dims (order_id TEXT PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE, length INTEGER NOT NULL, width INTEGER NOT NULL, height INTEGER NOT NULL, created_at INTEGER NOT NULL)');
+      db.exec('CREATE TABLE order_reach (order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE, driver_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, at INTEGER NOT NULL, PRIMARY KEY (order_id, driver_id))');
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

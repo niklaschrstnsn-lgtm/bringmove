@@ -6,7 +6,7 @@ import { assertNoContact } from './contact.ts';
 import { config } from './config.ts';
 import { isPrivateFile } from './files.ts';
 import {
-  ACTIVE, RIDE, MAX_CODE_ATTEMPTS, MAX_VALUE_CENTS, CATEGORIES, SIZES, place, PRICE_HINT,
+  ACTIVE, RIDE, MAX_CODE_ATTEMPTS, MAX_VALUE_CENTS, CATEGORIES, SIZES, SLOTS, place, PRICE_HINT,
   fail, str, num, street, district, servicedDistrict, checkTitle, normPhone, slotAvailable, slotEnd, slotStart, berlinDate, dayLabel, dayLabelLong,
   money, code6, secureCode6, secureCode4, shortName, hm, km, etaMinutes,
 } from './domain.ts';
@@ -19,7 +19,8 @@ import { confirmDirect, methodsOf } from './directpay.ts';
 import { issueOut, pickupIssueOpen } from './issues.ts';
 import { companyName } from './company.ts';
 import { avatarUrlOf, bioOf } from './profile.ts';
-import { notifyNearby, distanceKm, inRadius } from './area.ts';
+import { notifyNearby, distanceKm, inRadius, fittingCouriers } from './area.ts';
+import { dimsFrom, saveDims, dimsOut, reachOf } from './cargo.ts';
 import { fitsSchedule } from './availability.ts';
 import { canDrive, rideDriverId, teamCapacity, employerOf } from './team.ts';
 import { checkDirectBooking, notifyDirectBooking, listingMode } from './listings.ts';
@@ -130,6 +131,8 @@ export function orderView(o: Row, auth: Auth) {
     express,
     // Anfrage verfeinern (details.ts): Art, Haken, Übergabeort – Zugangshinweise/Ansprechpartner je nach Rolle unten
     details: detailsOut(o.id), detailTags: detailsTags(o.id),
+    // Maße (cargo.ts): sehen Kunde und Kuriere vor dem Angebot. reach = so vielen Kurieren haben wir die Anfrage gemeldet (nur der Kunde, nur die Zahl)
+    dims: dimsOut(o), reach: isOwner || auth.role === 'admin' ? reachOf(o.id) : null,
     pickup: { district: o.pickup_district, zip: o.pickup_zip },
     drop: { district: o.drop_district, zip: o.drop_zip },
     // Gewicht und Anzeige sehen Kunde und Fahrer (auch vor dem Angebot – hilft beim Preis)
@@ -282,6 +285,23 @@ export function estimateFor(b: Record<string, any>, serviceCents: number) {
   return { min: lo * 100 + serviceCents, max: hi * 100 + serviceCents, km, modes: orderModes(o, km) };
 }
 
+/** Wie viele Kuriere würden wir gerade anfragen? (POST /api/orders/fit, cargo.ts) Nur eine Zahl, nie Namen.
+ *  Gleiche Regeln wie die Meldung beim Veröffentlichen (fittingCouriers). Ohne gültige Abhol-PLZ: null. */
+export function couriersFor(b: Record<string, any>, uid: string | null) {
+  const zip = String(b.pickupZip ?? '');
+  if (!/^\d{5}$/.test(zip) || !place(zip)) return { couriers: null };
+  const items = Array.isArray(b.items) ? b.items.slice(0, 10).map((x: any) => ({ quantity: Math.min(20, Math.max(1, Math.round(Number(x?.quantity) || 1))), size: SIZES.includes(x?.size) ? x.size : 'M' })) : null;
+  const size = items?.length ? largestSize(items) : SIZES.includes(b.size) ? b.size : 'M';
+  const n = (v: unknown, max: number) => Math.min(max, Math.max(0, Math.round(Number(v) || 0)));
+  const a = String(b.assembly ?? 'none');
+  let dims = null; try { dims = dimsFrom(b); } catch { dims = null; }
+  const date = typeof b.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.date) && SLOTS.includes(b.slot) ? b.date : null;
+  const dz = /^\d{5}$/.test(String(b.dropZip ?? '')) && place(String(b.dropZip)) ? String(b.dropZip) : zip;
+  const o = { id: null, customer_id: uid, size, helpers: n(b.helpers, 2), pickup_zip: zip, drop_zip: dz, assembly: ASSEMBLY[a] && b.category === 'Möbel' ? a : 'none', weight: String(b.weight ?? 'unknown'),
+    items, pieces: items?.length ? piecesIn(items) : 1, vehicle_need: looseNeed(b.vehicleNeed), dims, win_date: date, win_slot: date ? b.slot : null };
+  return { couriers: fittingCouriers(o).length, checkedDims: !!dims, checkedTime: !!date };
+}
+
 /** Angaben zu einer Anfrage prüfen – gleiche Regeln beim Anlegen und beim Bearbeiten */
 function readRequest(auth: Auth, b: Record<string, any>, ex: ReturnType<typeof expressFrom>) {
   // Mehrere Gegenstände: Titel und Größe ergeben sich aus der Liste (größte Position), sonst wie bisher
@@ -332,7 +352,7 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
   const wish = wishFrom(b, listing != null);
   const need = needFrom(b, size, items, listing != null);
   const recipient = recipientFrom(b, auth.userId, listing != null);
-  const details = detailsFrom(b, category);
+  const details = detailsFrom(b, category), dims = dimsFrom(b);
   const ups = uploadsFrom(auth, b), unclear = unclearNames(title, items);
   const oid = id('o');
   tx(() => {
@@ -347,6 +367,7 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
     if (ex) saveExpress(oid, ex);
     if (recipient) saveRecipient(oid, recipient);
     if (details) saveDetails(oid, details);
+    if (dims) saveDims(oid, dims);
     if (unclear.length && b.itemOk !== true) unclearItem(auth.userId, oid, unclear);
     if (listing) {
       run('UPDATE orders SET listing_id = ?, direct_driver_id = ?, withdrawal_consent_at = ? WHERE id = ?', listing.id, listing.driver_id, now(), oid);
@@ -366,14 +387,14 @@ export const editable = (o: Row) => o.status === 'open' && !o.direct_driver_id &
 const courierSees = (oid: string) => {
   const o = getOrder(oid);
   return JSON.stringify([o.title, o.category, o.size, o.value_cents, o.pickup_zip, o.drop_zip, o.notes || '', o.win_date, o.win_slot, o.helpers, o.pickup_floor, o.pickup_elevator, o.drop_floor, o.drop_elevator, o.weight, o.ad_url, o.assembly,
-    itemsOut(o)?.list.map((i: any) => [i.name, i.quantity, i.size]) ?? null, needOut(o)?.level ?? null, detailsOut(oid), photos(oid, 'listing')]);
+    itemsOut(o)?.list.map((i: any) => [i.name, i.quantity, i.size]) ?? null, needOut(o)?.level ?? null, detailsOut(oid), dimsOut(o), photos(oid, 'listing')]);
 };
 export function updateOrder(auth: Auth, orderId: string, b: Record<string, any>) {
   const o = getOrder(orderId);
   if (o.customer_id !== auth.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
   if (o.status !== 'open') fail(409, 'state', 'Die Anfrage kann nicht mehr geändert werden, weil schon ein Angebot angenommen ist oder sie beendet wurde.');
   if (!editable(o)) fail(409, 'not_editable', 'Diese Anfrage lässt sich nicht ändern. Zieh sie zurück und stell eine neue.');
-  const r = readRequest(auth, b, null), need = needFrom(b, r.size, r.items, false), details = detailsFrom(b, r.category), ups = uploadsFrom(auth, b);
+  const r = readRequest(auth, b, null), need = needFrom(b, r.size, r.items, false), details = detailsFrom(b, r.category), dims = dimsFrom(b), ups = uploadsFrom(auth, b);
   const old = one('SELECT title FROM orders WHERE id = ?', orderId)!.title as string, oldItems = itemsOut(o)?.list.map((i: any) => i.name as string) ?? [old];
   const unclear = unclearNames(r.title, r.items).filter(n => !oldItems.includes(n));
   const before = courierSees(orderId), near = [o.pickup_zip, o.win_date, o.win_slot, o.size].join('|');
@@ -386,6 +407,7 @@ export function updateOrder(auth: Auth, orderId: string, b: Record<string, any>)
     run('DELETE FROM order_items WHERE order_id = ?', orderId); if (isMulti(r.items)) saveItems(orderId, r.items);
     run('DELETE FROM order_vehicle_needs WHERE order_id = ?', orderId); if (need) saveNeed(orderId, need);
     run('DELETE FROM order_details WHERE order_id = ?', orderId); if (details) saveDetails(orderId, details);
+    saveDims(orderId, dims);
     if (unclear.length && b.itemOk !== true) unclearItem(auth.userId, orderId, unclear);
     changed = courierSees(orderId) !== before;
     if (!changed) return;

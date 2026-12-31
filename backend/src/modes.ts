@@ -18,6 +18,7 @@ import { fail, place, km as kmBetween } from './domain.ts';
 import { vehicleInfo } from './vehicles.ts';
 import { piecesOf } from './items.ts';
 import { needOfOrder, vehicleMeets, NEED_LABEL } from './vehicleneed.ts';
+import { carHolds, dimsOf, dimsText } from './cargo.ts';
 
 export const MODES = ['car', 'cargobike', 'bike', 'foot'] as const;
 export type Mode = typeof MODES[number];
@@ -77,8 +78,8 @@ export function carFits(d: Record<string, any>, size: string): boolean {
 export function fittingModes(d: Record<string, any>, o: OrderLike, km: number | null): Mode[] {
   // Mit gewünschter Fahrzeugstufe nur ein Auto, das sie erfüllt
   const need = needOfOrder(o);
-  if (need) return driverModes(d).includes('car') && carFits(d, o.size) && vehicleMeets(d, need) ? ['car'] : [];
-  return driverModes(d).filter(m => (m === 'car' ? carFits(d, o.size) : modeFits(m, o, km)))
+  if (need) return driverModes(d).includes('car') && carFits(d, o.size) && carHolds(d, o) && vehicleMeets(d, need) ? ['car'] : [];
+  return driverModes(d).filter(m => (m === 'car' ? carFits(d, o.size) && carHolds(d, o) : modeFits(m, o, km)))
     .sort((a, b) => MODES.indexOf(a) - MODES.indexOf(b));
 }
 
@@ -89,6 +90,8 @@ export function whyNotFit(d: Record<string, any>, o: OrderLike, km: number | nul
   if (fittingModes(d, o, km).length) return null;
   const need = needOfOrder(o);
   if (need) return `Der Kunde wünscht ein größeres Fahrzeug: ${NEED_LABEL[need]}`;
+  const dims = dimsOf(o);
+  if (dims && driverModes(d).includes('car') && carFits(d, o.size) && !carHolds(d, o)) return `Laut Maßen (${dimsText(dims)}) passt es nicht in dein Fahrzeug`;
   const opts = [CAR_FOR[o.size] ?? 'ein Auto', ...orderModes(o, km).map(m => MODE_FOR[m]).filter((x): x is string => !!x)];
   return `Dafür brauchst du ${opts.length > 1 ? `${opts.slice(0, -1).join(', ')} oder ${opts.at(-1)}` : opts[0]}`;
 }

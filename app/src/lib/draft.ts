@@ -13,6 +13,8 @@ export type Req = { title: string; category: string; size: string; value: string
   helpers?: number; pickupFloor?: number; pickupElevator?: boolean; dropFloor?: number; dropElevator?: boolean;
   /** Gewichtseinschätzung (light/medium/heavy/unknown) und Link zur Verkaufsanzeige */
   weight?: string; adUrl?: string;
+  /** Maße in cm (freiwillig, cargo.ts im Backend): nur Kuriere, in deren Auto es passt */
+  dims?: { length?: string; width?: string; height?: string };
   /** Montage-Service: none/disassemble/assemble/both (nur Möbel) */
   assembly?: string;
   /** Mehrere Gegenstände: Liste statt Bezeichnung/Größe (Titel und Größe ergeben sich daraus) */
@@ -53,23 +55,30 @@ export function reqFromOrder(o: Order): Partial<Req> {
   const d = o.details;
   return { title: o.title, category: o.category, size: o.size, value: o.value != null ? String(o.value).replace('.', ',') : '', pickupStreet: o.pickup.street ?? '', pickupZip: o.pickup.zip,
     sellerName: o.pickup.sellerName ?? '', sellerPhone: o.pickup.sellerPhone ?? '', noSellerPhone: !o.pickup.sellerPhone, dropStreet: o.drop.street ?? '', dropZip: o.drop.zip, notes: o.notes, ...(o.carry ?? {}),
-    weight: o.weight ?? undefined, adUrl: o.ad?.url ?? '', assembly: o.assembly?.kind, vehicleNeed: o.vehicleNeed?.level, kind: d?.pickupPlace?.key === 'shop' ? 'waren' : undefined,
+    weight: o.weight ?? undefined, adUrl: o.ad?.url ?? '', ...(o.dims ? { dims: { length: o.dims.length ? String(o.dims.length) : '', width: o.dims.width ? String(o.dims.width) : '', height: o.dims.height ? String(o.dims.height) : '' } } : {}), assembly: o.assembly?.kind, vehicleNeed: o.vehicleNeed?.level, kind: d?.pickupPlace?.key === 'shop' ? 'waren' : undefined,
     ...(d ? { details: { furnitureType: d.furnitureType ?? undefined, fragile: d.fragile, sensitive: d.sensitive, packed: d.packed, pickupPlace: d.pickupPlace?.key, dropPlace: d.dropPlace?.key, dropPlaceNote: d.dropPlace?.note ?? undefined,
       pickupAccess: d.pickupAccess ?? undefined, dropAccess: d.dropAccess ?? undefined, dropContactName: d.dropContact?.name, dropContactPhone: d.dropContact?.phone ?? undefined } } : {}),
     ...(o.items ? { multi: true, items: o.items.list.map(i => ({ name: i.name, quantity: i.quantity, size: i.size })) } : {}) };
 }
 
+/** Maße fürs Backend: leere Felder = 0, nichts eingetragen = null */
+export function dimsBody(d: Req['dims']) {
+  const v = (x?: string) => Math.round(Number(String(x ?? '').replace(',', '.')) || 0);
+  const out = { length: v(d?.length), width: v(d?.width), height: v(d?.height) };
+  return out.length || out.width || out.height ? out : null;
+}
 /** Wandelt den Entwurf in den API-Body um (lädt lokale Fotos vorher hoch) */
 async function bodyOf(r: Req) {
   const photoIds: string[] = [];
   for (const p of r.photos ?? []) photoIds.push(p.id ?? (await uploadPhoto(p.local ?? p.url)).id);
-  const { noSellerPhone, wishPrice: _wish, multi, items, vehicleNeed, express, toCustomer, recipientName, recipientEmail, details, kind: _kind, itemOk, ...rest } = r;
+  const { noSellerPhone, wishPrice: _wish, multi, items, vehicleNeed, express, toCustomer, recipientName, recipientEmail, details, kind: _kind, itemOk, dims: rawDims, ...rest } = r;
+  const dims = multi ? null : dimsBody(rawDims);
   const det = detailsBody(details, r.category);
   // Mehrere Gegenstände: Liste mitschicken, Titel/Größe wie im Backend daraus ableiten
   const list = multi && items?.length ? { items: items.map(i => ({ ...i, name: i.name.trim() })), title: itemsTitle(items), size: largestSize(items) } : {};
   // Fahrzeugstufe nur, wenn sie zur Größe noch passt (Festpreis-Buchungen haben keine)
   const need = r.listingId ? 'any' : effectiveNeed(vehicleNeed, multi && items?.length ? largestSize(items) : r.size, multi ? items : null);
-  return { ...rest, ...list, ...(itemOk ? { itemOk: true } : {}), ...(need !== 'any' ? { vehicleNeed: need } : {}), ...(express && !r.listingId && expressOpenNow() ? { express: true } : {}), ...(det ? { details: det } : {}), ...(toCustomer && !r.listingId ? { recipient: { name: (recipientName ?? '').trim(), email: (recipientEmail ?? '').trim() } } : {}), weight: r.weight ?? 'unknown', sellerPhone: noSellerPhone ? '' : r.sellerPhone, value: String(r.value).replace(',', '.'), date: dayToDate(r.day), photoIds };
+  return { ...rest, ...list, dims, ...(itemOk ? { itemOk: true } : {}), ...(need !== 'any' ? { vehicleNeed: need } : {}), ...(express && !r.listingId && expressOpenNow() ? { express: true } : {}), ...(det ? { details: det } : {}), ...(toCustomer && !r.listingId ? { recipient: { name: (recipientName ?? '').trim(), email: (recipientEmail ?? '').trim() } } : {}), weight: r.weight ?? 'unknown', sellerPhone: noSellerPhone ? '' : r.sellerPhone, value: String(r.value).replace(',', '.'), date: dayToDate(r.day), photoIds };
 }
 /** extra: z. B. { withdrawalConsent: true } bei Direktbuchung (Zustimmung wird nicht im Entwurf gespeichert) */
 export const publishDraft = async (r: Req, extra: Record<string, unknown> = {}) => post<Order>('/orders', { ...(await bodyOf(r)), ...extra });

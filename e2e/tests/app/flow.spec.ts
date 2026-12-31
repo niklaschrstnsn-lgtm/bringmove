@@ -43,7 +43,7 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
   await expect(page.getByText(/ausschließlich direkt zwischen Auftraggeber und Kurier zustande/).filter({ visible: true }).last()).toBeVisible();
   await consentWithdrawal(page);
   await btn(page, 'Zahlungspflichtig buchen').click();
-  await expect(page.getByText('Bestätigt').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText('Gebucht', { exact: true }).filter({ visible: true }).first()).toBeVisible();
 
   // Kunde: Abholcode für den Verkäufer (ohne Verkäufer-Handynummer zeigt die App den Code)
   await expect(page.getByText('1 Helfer zum Tragen', { exact: false }).first()).toBeVisible();

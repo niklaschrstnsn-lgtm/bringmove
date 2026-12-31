@@ -24,7 +24,7 @@ test('Kurier storniert mit Grund, Kunde sieht ihn und zieht die Anfrage danach m
   await btn(page, 'Angebot wählen').click();
   await consentWithdrawal(page);
   await btn(page, 'Zahlungspflichtig buchen').click();
-  await expect(page.getByText('Bestätigt').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText('Gebucht', { exact: true }).filter({ visible: true }).first()).toBeVisible();
   // Gebuchter Auftrag: eigene Gründe; Abbrechen ändert nichts
   await btn(page, 'Auftrag stornieren').click();
   await expect(page.getByText('Den Grund sieht nur unser Team.').filter({ visible: true })).toBeVisible();

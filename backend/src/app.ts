@@ -491,6 +491,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   /* ================= Aufträge (Kunde) ================= */
   /** Preis-Richtwert im Buchungsassistenten – auch für Gäste, nichts wird gespeichert */
   app.post('/api/orders/estimate', async req => O.estimateFor(B(req), serviceCents()));
+  // Wie viele Kuriere würden wir anfragen? (cargo.ts) Nur eine Zahl, auch für Gäste
+  app.post('/api/orders/fit', async req => { throttle('fit:' + req.ip, 120, 60_000); let uid: string | null = null; if (req.headers.authorization) { try { uid = requireAuth(req).userId; } catch { uid = null; } } return O.couriersFor(B(req), uid); });
   app.post('/api/orders', async req => {
     const a = requireAuth(req, 'customer'); assertPrivateAccount(a.userId); const b = B(req); requireTerms(a.userId); assertIdentity(a.userId);
     // Transport zu einem Marktplatz-Kauf: Gegenstand und Abholung kommen aus dem Kauf, nicht vom Käufer
