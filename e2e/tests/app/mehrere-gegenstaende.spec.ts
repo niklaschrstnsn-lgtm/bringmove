@@ -1,6 +1,6 @@
 /* Mehrere Gegenstände in einem Transport: Liste in der Anfrage, Anzeige für Kunde und Fahrer, Abhaken bei der Abholung */
 import { test, expect, type Page } from '@playwright/test';
-import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, fill, tap, withPhoto, consentWithdrawal, pickSlot, publish, goOnline, arrive } from './helpers';
+import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, fill, tap, withPhoto, consentWithdrawal, pickSlot, publish, goOnline, arrive, newRequest } from './helpers';
 
 async function readCode(page: Page, near: string, digits = 6) {
   await expect(page.getByText(near).filter({ visible: true }).first()).toBeVisible();
@@ -16,7 +16,7 @@ test('Kunde fragt Sessel, 3 Stühle und 2 Kartons in einem Transport an; Fahrer 
   await open(page);
   await register(page, 'customer', { first: 'Mia', last: 'Mehr', email: kunde });
   await verifyCustomer(page);
-  await btn(page, 'Transport selbst anfragen').click();
+  await newRequest(page);
   await expect(page.getByText('Schritt 1 von 4').filter({ visible: true })).toBeVisible();
 
   // Liste statt Bezeichnung: die erste Position übernimmt, was schon eingetragen war

@@ -1,7 +1,7 @@
 /* Ergebnisse des App-Tests vom 25.12.2026, Teil 1: nächster Schritt nach der Buchung, Abholcode als Aufgabe,
  * Ankunft lange vor dem Termin, Sprung zum fehlerhaften Feld, verbotene und unklare Gegenstände, Kennzeichen, Alter des Kuriers, unbekannte Adressen */
 import { test, expect, type Page } from '@playwright/test';
-import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, fill, tap, createRequest, consentWithdrawal, publish, goOnline, arrive } from './helpers';
+import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, fill, tap, createRequest, consentWithdrawal, publish, goOnline, arrive, newRequest } from './helpers';
 
 const seen = (page: Page, t: string | RegExp) => page.getByText(t, typeof t === 'string' ? { exact: true } : {}).filter({ visible: true });
 
@@ -75,7 +75,7 @@ test('Anfrage: Waffeleisen geht, Waffe nicht; „Weiter“ springt in jedem Schr
   await open(page);
   await register(page, 'customer', { first: 'Kim', last: 'Kunde', email: email('kunde') });
   await verifyCustomer(page);
-  await btn(page, 'Transport selbst anfragen').click();
+  await newRequest(page);
   const step = (n: number) => expect(seen(page, `Schritt ${n} von 4`)).toBeVisible();
   const next = () => btn(page, /Weiter$/).click();
   /** Seite ganz nach unten, dann „Weiter“: die Meldung muss danach im Bild sein */

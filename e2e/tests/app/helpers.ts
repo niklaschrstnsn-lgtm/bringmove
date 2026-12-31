@@ -32,6 +32,11 @@ export async function marketPreview(page: Page, { groups = false } = {}) {
   if (!groups) await page.addInitScript(() => localStorage.setItem('bringmove.preview.groups', '0'));
   await page.addInitScript(() => localStorage.setItem('bringmove.preview.market', '1'));
 }
+/** Leere Anfrage ohne Vorauswahl: Plus in der Leiste → „Transport anfragen“ */
+export async function newRequest(page: Page) {
+  await page.getByRole('tab', { name: /^Anfragen/ }).filter({ visible: true }).last().click();
+  await btn(page, /^Transport anfragen/).click();
+}
 export const btn = (page: Page, name: string | RegExp) => page.getByRole('button', { name }).filter({ visible: true }).last();
 /** Zurück-Pfeil im Kopf (exakt, sonst trifft es z. B. „Buchung zurückziehen“) */
 export async function back(page: Page) {
@@ -216,7 +221,7 @@ export async function logout(page: Page) {
 
 /** Kunde stellt eine Transportanfrage (4 Schritte) – wird auch im Gesamtablauf verwendet */
 export async function createRequest(page: Page, title: string, opts: { helpers?: 0 | 1 | 2; value?: string; assembly?: string; size?: string | RegExp; vehicle?: string; express?: boolean; shop?: string; recipient?: { name: string; email: string } } = {}) {
-  await btn(page, 'Transport selbst anfragen').click(); // Startseite, unter der Leiste
+  await newRequest(page);
   await fillRequest(page, title, opts);
   // Preis-Orientierung für Kunden vor dem Veröffentlichen
   await expect(page.getByText(/^Richtwert: ca\. /).filter({ visible: true })).toBeVisible();

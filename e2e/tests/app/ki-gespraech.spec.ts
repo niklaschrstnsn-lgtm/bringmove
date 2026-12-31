@@ -1,5 +1,6 @@
 /* Die KI führt das Gespräch (customer/ki.tsx, docs/KI_GESPRAECH.md). Die Antworten von Mistral sind nachgestellt, es geht nichts ins Internet. */
 import { test, expect, type Page } from '@playwright/test';
+import { pointerFor } from '../../../app/src/lib/pointer';
 import { du, haveOf, readPlaces, searchFor, stopFor } from '../../../app/src/lib/kigespraech';
 import { back, btn, email, fill, itemBasics, logout, open, register, sell, skipBoost, verifyCustomer, watchErrors, withPhoto } from './helpers';
 
@@ -21,13 +22,14 @@ async function mistral(page: Page, script: (Say | null)[]) {
   return sent;
 }
 const shot = async (page: Page, name: string) => { if (process.env.KI_BILDER) { await page.waitForTimeout(700); await page.screenshot({ path: `${process.env.KI_BILDER}/${name}.png` }); } };
-const wish = (page: Page) => page.getByLabel('Was brauchst du?', { exact: true }).filter({ visible: true }).last();
+/** KI-Assistent über das Menü der Startseite: ohne Zustimmung zur Einwilligung, sonst in den Chat */
+const assistant = async (page: Page) => { await btn(page, 'Menü öffnen').click(); await btn(page, 'KI-Assistent').click(); };
 const write = async (page: Page, t: string) => { await page.getByLabel('Deine Nachricht').filter({ visible: true }).last().fill(t); await btn(page, 'Senden').click(); };
 async function start(page: Page, first: string, said: string) {
   await open(page); await register(page, 'customer', { first, last: 'Beispiel', email: email('kigespraech') }); await verifyCustomer(page);
-  await btn(page, 'KI-Assistent einschalten').click(); await expect(seen(page, /fragt nach und füllt die Anfrage mit dir aus/)).toBeVisible();
+  await assistant(page); await expect(seen(page, /fragt nach und füllt die Anfrage mit dir aus/)).toBeVisible();
   await btn(page, 'KI-Hilfe einschalten').click(); await expect(seen(page, 'Die KI-Hilfe ist an')).toBeVisible(); await back(page);
-  await wish(page).fill(said); await btn(page, 'KI-Assistent fragen').click();
+  await assistant(page); await write(page, said);
 }
 
 test('Regeln der App: Adressen, Notfall und Verbotenes', () => {
@@ -91,8 +93,8 @@ test('Suchen in BringMove: echte Treffer im Chat, ehrlich wenn nichts da ist, ni
   await fill(page, 'Titel', 'Sofa grau'); await page.getByRole('button', { name: /Kategorie/ }).filter({ visible: true }).first().click(); await seen(page, 'Möbel & Wohnen').click(); await itemBasics(page);
   await fill(page, 'Preis', '80'); await fill(page, 'PLZ', '64285'); await btn(page, 'Veröffentlichen').click(); await skipBoost(page); await back(page); await logout(page);
   await register(page, 'customer', { first: 'Suse', last: 'Beispiel', email: email('kisuche') }); await verifyCustomer(page, '0151 44440009');
-  await btn(page, 'KI-Assistent einschalten').click(); await btn(page, 'KI-Hilfe einschalten').click(); await expect(seen(page, 'Die KI-Hilfe ist an')).toBeVisible(); await back(page);
-  await wish(page).fill('Suche ein Sofa'); await btn(page, 'KI-Assistent fragen').click();
+  await assistant(page); await btn(page, 'KI-Hilfe einschalten').click(); await expect(seen(page, 'Die KI-Hilfe ist an')).toBeVisible(); await back(page);
+  await assistant(page); await write(page, 'Suche ein Sofa');
   await expect(seen(page, 'Das habe ich zu „Sofa“ in BringMove gefunden.')).toBeVisible();
   await expect(btn(page, 'Marktplatz: Sofa grau')).toBeVisible();
   await write(page, 'Ich suche nur eins'); await expect(btn(page, 'Marktplatz: Sofa grau')).toBeVisible();
@@ -123,4 +125,27 @@ test('Mit der KI sprechen: Sie liest vor, hört zu und antwortet, bis man aufleg
   await shot(page, 'sprechen');
   await btn(page, 'Auflegen').click(); await expect(btn(page, 'Mit der KI sprechen')).toBeVisible();
   expect(sent).toHaveLength(2);
+});
+
+test('Die App zeigt, was BringMove schon kann: Regeln', () => {
+  const all = { services: true, market: true, talk: true, easy: true }, none = { services: false, market: false, talk: false, easy: false };
+  for (const [said, label] of [['Kann jemand ein Regal aufbauen?', 'Helfer anfragen'], ['Mein Garten muss gemacht werden.', 'Helfer anfragen'], ['Ich brauche eine Reinigungskraft', 'Helfer anfragen'],
+    ['Kannst du das für mich verkaufen?', 'Artikel verkaufen'], ['Ich möchte mein altes Fahrrad loswerden.', 'Artikel verkaufen'], ['Ich kenne mich mit Apps nicht aus.', 'Große, einfache Ansicht'], ['Kannst du mir das vorlesen?', 'Mit der KI sprechen']])
+    expect.soft(pointerFor(said, all)?.label, said).toBe(label);
+  for (const said of ['Ich muss ein Sofa bringen lassen', 'Kann jemand mein Bett abbauen und mitnehmen?', 'Gartenmöbel nach Mainz', 'Ein Sofa', 'Ich brauche jemanden, der mein Sofa holt', 'Rheinstraße 12, 64283'])
+    expect.soft(pointerFor(said, all), said).toBeNull();
+  // Zu ist zu: ehrlich sagen, kein Knopf
+  expect(pointerFor('Kannst du das verkaufen?', none)).toMatchObject({ say: expect.stringContaining('noch nicht offen') });
+  expect(pointerFor('Kann jemand ein Regal aufbauen?', none)?.label).toBeUndefined();
+});
+
+test('Die App zeigt, was BringMove schon kann: im Chat, ohne die KI zu fragen', async ({ page }) => {
+  const sent = await mistral(page, []);
+  await start(page, 'Zora', 'Ich kenne mich mit Apps nicht aus');
+  await expect(seen(page, 'BringMove gibt es auch groß und einfach')).toBeVisible();
+  await write(page, 'Kann jemand ein Regal aufbauen?');
+  await expect(seen(page, /Helfer und Handwerker vermitteln wir noch nicht/)).toBeVisible();
+  await write(page, 'Ich kenne mich mit Apps nicht aus');
+  await btn(page, 'Große, einfache Ansicht').click(); await expect(seen(page, 'Sind Sie sicher?')).toBeVisible();
+  expect(sent).toHaveLength(0);
 });

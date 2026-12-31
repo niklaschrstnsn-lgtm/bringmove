@@ -1,7 +1,7 @@
 /* Maße und ehrliche Zustände (cargo.ts, lib/orderstate.ts): echte Zahl passender Kuriere vor dem Abschicken,
  * danach „Bei n Kurieren angefragt“, Kurier sieht die Maße. Nie ein „gefundener“ Kurier vor seinem Angebot. */
 import { expect, test, type Page } from '@playwright/test';
-import { back, btn, email, fill, pickSlot, tap, goOnline, login, logout, onboardDriver, open, orders, register, verifyCustomer, watchErrors } from './helpers';
+import { back, btn, email, fill, pickSlot, tap, goOnline, login, logout, onboardDriver, open, orders, register, verifyCustomer, watchErrors, newRequest } from './helpers';
 
 const see = (page: Page, t: string | RegExp) => expect(page.getByText(t).filter({ visible: true }).last()).toBeVisible();
 
@@ -12,7 +12,7 @@ test('Maße: Zahl passender Kuriere vor dem Abschicken, danach „angefragt“, 
   await logout(page);
 
   await register(page, 'customer', { first: 'Mia', last: 'Maß', email: kunde }); await verifyCustomer(page);
-  await btn(page, 'Transport selbst anfragen').click();
+  await newRequest(page);
   await fill(page, 'Bezeichnung', 'Kommode');
   await page.getByRole('button', { name: /Größe \(ca\.\)/ }).filter({ visible: true }).first().click(); await page.getByText(/^Mittel/).last().click();
   await see(page, 'Maße in cm (optional)');

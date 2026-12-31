@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { open, register, verifyCustomer, email, watchErrors, btn, fill, tap } from './helpers';
+import { open, register, verifyCustomer, email, watchErrors, btn, fill, tap, newRequest } from './helpers';
 
 // Anzeigen-Link als Startpunkt: Titel, Kategorie und Größe kommen als Vorschlag aus der Adresse (Anzeige wird nicht abgerufen)
 test('Kunde fügt Kleinanzeigen-Link ein → Bezeichnung, Kategorie und Größe vorgeschlagen, Link in der Übersicht', async ({ page }) => {
@@ -7,7 +7,7 @@ test('Kunde fügt Kleinanzeigen-Link ein → Bezeichnung, Kategorie und Größe 
   await open(page);
   await register(page, 'customer', { first: 'Lia', last: 'Link', email: email('link') });
   await verifyCustomer(page);
-  await btn(page, 'Transport selbst anfragen').click();
+  await newRequest(page);
   await btn(page, 'Online gekauft? Link einfügen').click();
   await fill(page, 'Link zur Anzeige (optional)', 'https://www.kleinanzeigen.de/s-anzeige/ecksofa-grau-mit-schlaffunktion/2934567890-88-4973');
   await expect(page.getByText(/^Ausgefüllt: Bezeichnung, Kategorie, Größe, Gewicht \(schwer\), 1 Helfer\. Bitte prüfen\.$/).filter({ visible: true })).toBeVisible();

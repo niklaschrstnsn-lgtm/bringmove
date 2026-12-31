@@ -1,7 +1,7 @@
 /* KI-Hilfe füllt die Anfrage aus (docs/VERSCHMELZEN.md Teil c). Die Antwort von Mistral ist hier nachgestellt, es geht nichts ins Internet. */
 import { test, expect, type Page } from '@playwright/test';
 import { withAi, hear, newTalk, stepOf, type Env } from '../../../app/src/lib/gespraech';
-import { back, btn, email, open, register, verifyCustomer, watchErrors } from './helpers';
+import { back, btn, email, open, register, verifyCustomer, watchErrors, newRequest } from './helpers';
 
 const seen = (page: Page, t: string | RegExp) => page.getByText(t).filter({ visible: true }).last();
 const iso = (n: number) => { const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date()).split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
@@ -19,7 +19,7 @@ const sentence = (page: Page) => page.getByLabel('Beschreib es in einem Satz').f
 test('Formular: erst Zustimmung, dann ausfüllen; Privates bleibt hier, eigene Eingaben bleiben stehen', async ({ page }) => {
   const errors = watchErrors(page), sent = await mistral(page, { title: 'Sofa', size: 'L', assembly: null, helpers: 1, day: iso(1), slot: '14:00–16:00' });
   await open(page); await register(page, 'customer', { first: 'Kira', last: 'Beispiel', email: email('kiform') }); await verifyCustomer(page);
-  await btn(page, 'Transport selbst anfragen').click(); await expect(sentence(page)).toHaveCount(0);
+  await newRequest(page); await expect(sentence(page)).toHaveCount(0);
   await btn(page, 'Mit KI-Hilfe ausfüllen').click(); await btn(page, 'KI-Hilfe einschalten').click(); await expect(seen(page, 'Die KI-Hilfe ist an')).toBeVisible(); await back(page);
   expect(sent.length).toBe(0); await sentence(page).fill('Mein Sofa für Kira aus der Rheinstraße 12 soll morgen Nachmittag abgeholt werden, ein Helfer wäre gut');
   await btn(page, 'Ausfüllen lassen').click(); await expect(seen(page, /^Ausgefüllt: Sofa, Größe groß, 1 Helfer, morgen, 14:00–16:00 Uhr/)).toBeVisible();
@@ -31,7 +31,7 @@ test('Formular: erst Zustimmung, dann ausfüllen; Privates bleibt hier, eigene E
 });
 test('Ausfall der KI: Hinweis, Eingaben bleiben, das Formular geht normal weiter', async ({ page }) => {
   await mistral(page, null); await open(page); await register(page, 'customer', { first: 'Kai', last: 'Beispiel', email: email('kiweg') }); await verifyCustomer(page);
-  await btn(page, 'Transport selbst anfragen').click(); await btn(page, 'Mit KI-Hilfe ausfüllen').click(); await btn(page, 'KI-Hilfe einschalten').click(); await expect(seen(page, 'Die KI-Hilfe ist an')).toBeVisible(); await back(page);
+  await newRequest(page); await btn(page, 'Mit KI-Hilfe ausfüllen').click(); await btn(page, 'KI-Hilfe einschalten').click(); await expect(seen(page, 'Die KI-Hilfe ist an')).toBeVisible(); await back(page);
   await page.getByLabel('Bezeichnung', { exact: true }).filter({ visible: true }).last().fill('Kommode'); await sentence(page).fill('Eine Kommode abholen'); await btn(page, 'Ausfüllen lassen').click();
   await expect(seen(page, /gerade nicht verfügbar/)).toBeVisible(); await expect(page.getByLabel('Bezeichnung', { exact: true }).filter({ visible: true }).last()).toHaveValue('Kommode');
   await btn(page, 'Weiter').click(); await expect(seen(page, 'Wo holt der Kurier den Gegenstand ab?')).toBeVisible();

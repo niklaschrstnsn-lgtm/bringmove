@@ -4,7 +4,7 @@
  * Fällt die KI aus, geht es mit dem Formular weiter, mit allem, was schon gesagt wurde. */
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Platform, Pressable, TextInput, View } from 'react-native';
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { AlarmNote } from '@/components/AiFill';
 import { ChatPhoto, type ItemIdea } from '@/components/ChatPhoto';
 import { HitList } from '@/components/HitList';
@@ -14,6 +14,8 @@ import { Button, Icon, LinkBtn, Photo, Screen, T } from '@/components/ui';
 import { askChat, keepWish, wishOf, type ChatFields } from '@/lib/ai';
 import { canCall, useCall } from '@/lib/call';
 import { keepSpoken } from '@/lib/gespraech';
+import { pointerFor, type Pointer } from '@/lib/pointer';
+import { EasySheet } from '@/components/EasySwitch';
 import { dataOf, haveOf, readPlaces, searchFor, stopFor, type Places, type Wanted } from '@/lib/kigespraech';
 import { Bubble, ChatHead } from '@/components/Bubbles';
 import { useMarketLive } from '@/lib/market';
@@ -26,16 +28,17 @@ import { marketPath, useSession } from '@/lib/session';
 import { useDictation } from '@/lib/speech';
 import { C, F } from '@/lib/theme';
 
-type Line = { me?: boolean; text: string; photo?: string };
+type Line = { me?: boolean; text: string; photo?: string; /** nur auf dem Gerät, geht nie an die KI (die Begrüßung nennt den Vornamen) */ local?: boolean };
 const SIZE_WORD: Record<string, string> = { XS: 'sehr klein, passt in einen Rucksack', S: 'klein, wie ein Karton', M: 'mittel, wie ein Stuhl', L: 'groß, wie ein Sofa oder Schrank' };
 type Stop = { alarm?: 'emergency' | 'fraud'; links: { label: string; to: string }[] };
 const EMPTY: Places = { pickup: {}, drop: {} };
 
 export default function AiChat() {
-  const { me } = useSession(), { foto } = useLocalSearchParams<{ foto?: string }>(), [first] = useState(() => wishOf(me?.id)), mic = useDictation(), end = useRef<any>(null);
+  const { me } = useSession(), [first] = useState(() => wishOf(me?.id)), mic = useDictation(), end = useRef<any>(null);
   const [lines, setLines] = useState<Line[]>([]), [fields, setFields] = useState<ChatFields>({}), [places, setPlaces] = useState<Places>(EMPTY), [asking, setAsking] = useState<string | null>(null);
   const [priceWanted, setPriceWanted] = useState(false), [done, setDone] = useState(false), [down, setDown] = useState(''), [text, setText] = useState(''), [busy, setBusy] = useState(false), [stop, setStop] = useState<Stop | null>(null);
   const on = !!me?.ai?.available && me.ai.on, market = useMarketLive(), groups = useGroupsLive(), services = useServicesLive();
+  const [pointer, setPointer] = useState<Pointer | null>(null), [look, setLook] = useState(false); // vorhandene Funktion, die zum Satz passt
   const [wanted, setWanted] = useState<Wanted | null>(null), [hits, setHits] = useState<Hit[]>([]); // Suche erkannt und ihre Treffer
 
   const heard = useRef<(words: string) => void>(() => {});
@@ -44,7 +47,7 @@ export default function AiChat() {
   const reply = (shown: Line[], text: string, listen = true) => { setLines([...shown, { text }]); if (call.active.current) call.say(text, listen); };
 
   const answer = async (words: string) => {
-    mic.cancel(); call.hush(); setText(''); setStop(null); setDown(''); setWanted(null); setHits([]);
+    mic.cancel(); call.hush(); setText(''); setStop(null); setDown(''); setWanted(null); setHits([]); setPointer(null);
     const shown = [...lines, { me: true, text: words }]; setLines(shown);
     const halt = stopFor(words);
     if (halt) { // nichts geht an die KI
@@ -65,18 +68,24 @@ export default function AiChat() {
       reply(shown, !found ? 'Die Suche klappt gerade nicht. Versuch es bitte gleich noch einmal.' : found.length ? `Das habe ich zu ${what} in BringMove gefunden.` : `Zu ${what} finde ich gerade nichts in BringMove.`, false);
       return;
     }
+    // Mitten in einer Anfrage ist „bitte aufbauen“ eine Antwort, kein neuer Wunsch. Ansicht und Vorlesen gehen immer
+    const point = pointerFor(words, { services, market, talk: canCall(), easy: true });
+    if (point && (point.action || (!fields.title && !asking))) { setPointer(point); reply(shown, point.say, false); return; }
     const nextPlaces = readPlaces(words, places, asking, me?.homeAddress); setPlaces(nextPlaces); setBusy(true);
-    const r = await askChat({ lines: shown.map(l => ({ me: !!l.me, text: l.text })), fields, have: haveOf(nextPlaces), priceWanted });
+    const r = await askChat({ lines: shown.filter(l => !l.local).map(l => ({ me: !!l.me, text: l.text })), fields, have: haveOf(nextPlaces), priceWanted });
     setBusy(false);
     if (!r.reply) { const why = r.message ?? 'Die KI-Hilfe ist gerade nicht verfügbar.'; setDown(why); if (call.active.current) { call.say(why, false); } return; }
     if (r.clear?.length) setPlaces(p => ({ pickup: r.clear!.includes('pickupAddress') ? {} : p.pickup, drop: r.clear!.includes('dropAddress') ? {} : p.drop }));
-    setFields(r.fields ?? fields); setAsking(r.asking ?? null); setPriceWanted(!!r.priceWanted); setDone(!!r.done); reply(shown, r.reply, !r.done);
+    setFields(r.fields ?? fields); setAsking(r.asking ?? null); setPriceWanted(!!r.priceWanted); setDone(!!r.done);
+    // Sobald klar ist, worum es geht, fragt der Chat einmal nach Fotos (nur wo Fotos für die KI möglich sind)
+    const askPhoto = !!me?.ai?.photo && Platform.OS === 'web' && !fields.title && !!r.fields?.title && !r.done && !shown.some(l => l.photo);
+    reply(shown, askPhoto ? `${r.reply} Hast du auch ein Foto davon? Dann schick es mir über die Kamera, das ist freiwillig.` : r.reply, !r.done);
   };
   useEffect(() => { heard.current = words => void answer(words); });
   const begin = useEffectEvent(() => {
     if (!me) return;
     keepWish(me.id, null); keepSpoken(me.id, null);
-    setLines([{ text: `Hallo ${me.firstName}! Ich bin der KI-Assistent von BringMove, ein Computer. Sag mir einfach, was du suchst oder was transportiert werden soll.` }]);
+    setLines([{ local: true, text: `Hallo ${me.firstName}! Ich bin der KI-Assistent von BringMove, ein Computer. Sag mir einfach, was du suchst oder was transportiert werden soll.` }]);
     if (first) setTimeout(() => void answer(first), 0);
   });
   useEffect(() => { const t = setTimeout(() => begin(), 0); return () => clearTimeout(t); }, []);
@@ -89,9 +98,9 @@ export default function AiChat() {
     if (me.registration.done < me.registration.steps) { router.push('/customer/verify'); return; }
     call.end(); keepSpoken(me.id, dataOf(fields, places)); router.replace(`/customer/request?step=${self ? 1 : 4}&ki=1` as any);
   };
-  const restart = () => { mic.cancel(); call.end(); setFields({}); setPlaces(EMPTY); setAsking(null); setPriceWanted(false); setDone(false); setDown(''); setStop(null); setText(''); setWanted(null); setHits([]); setLines([{ text: 'Gern, von vorn. Was soll transportiert werden?' }]); };
+  const restart = () => { mic.cancel(); call.end(); setFields({}); setPlaces(EMPTY); setAsking(null); setPriceWanted(false); setDone(false); setDown(''); setStop(null); setText(''); setWanted(null); setHits([]); setPointer(null); setLines([{ text: 'Gern, von vorn. Was soll transportiert werden?' }]); };
   /** Foto geschickt: Die KI nennt Gegenstand und Größe, eigene Angaben bleiben stehen */
-  const photo = (uri: string) => { mic.cancel(); setStop(null); setDown(''); setWanted(null); setHits([]); setBusy(true); setLines(x => [...x, { me: true, text: '(Foto geschickt)', photo: uri }]); };
+  const photo = (uri: string) => { mic.cancel(); setStop(null); setDown(''); setWanted(null); setHits([]); setPointer(null); setBusy(true); setLines(x => [...x, { me: true, text: '(Foto geschickt)', photo: uri }]); };
   const seen = (idea: ItemIdea | null, message: string | null) => {
     setBusy(false);
     const say = (text: string) => setLines(x => [...x, { text }]);
@@ -115,7 +124,7 @@ export default function AiChat() {
       {canCall() && !stop?.alarm && <Button small kind="outline" icon="phone" label="Mit der KI sprechen" disabled={busy || !lines.length} onPress={() => { mic.cancel(); call.start([...lines].reverse().find(l => !l.me)?.text ?? 'Was soll transportiert werden?'); }} />}
       {!!mic.problem && <T size={14} color={C.red} accessibilityLiveRegion="polite">{mic.problem}</T>}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <ChatPhoto openNow={!!foto} disabled={busy} onPhoto={photo} onIdea={seen} />
+        <ChatPhoto disabled={busy} onPhoto={photo} onIdea={seen} />
         <TextInput value={text} onChangeText={t => { if (mic.listening) mic.cancel(); setText(t); }} onSubmitEditing={send} returnKeyType="send" maxLength={600} accessibilityLabel="Deine Nachricht" placeholder={mic.listening ? 'Ich höre zu …' : 'Schreib oder sprich …'} placeholderTextColor={C.muted}
           style={[{ flex: 1, minWidth: 0, minHeight: 48, borderRadius: 24, borderWidth: 1, borderColor: mic.listening ? C.red : C.line, backgroundColor: C.card, paddingHorizontal: 18, fontFamily: F.regular, fontSize: 16, color: C.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
         <MicButton mic={mic} before={text} onText={setText} />
@@ -130,6 +139,15 @@ export default function AiChat() {
       {wanted.kind === 'group' && groups && <Button small label="Alle Gruppen ansehen" onPress={() => { call.end(); router.push('/groups' as any); }} />}
       <Button small kind="outline" label="Ich will etwas transportieren" onPress={() => void answer(wanted.item ? `Ich will etwas transportieren: ${wanted.item}` : 'Ich will etwas transportieren')} />
     </View>}
+    {pointer && !busy && <View style={{ gap: 8 }}>
+      {!!pointer.label && <Button small label={pointer.label} onPress={() => {
+        if (pointer.action === 'easy') { setLook(true); return; }
+        if (pointer.action === 'talk') { setPointer(null); mic.cancel(); call.start(pointer.say); return; }
+        call.end(); router.push(pointer.to as any);
+      }} />}
+      <Button small kind="outline" label="Ich will etwas transportieren" onPress={() => void answer('Ich will etwas transportieren')} />
+    </View>}
+    <EasySheet visible={look} onClose={() => setLook(false)} />
     {stop?.alarm && <AlarmNote kind={stop.alarm} />}
     {!!stop?.links.length && <View style={{ gap: 8 }}>{stop.links.map(b => <Button key={b.to} small kind="outline" label={b.label} onPress={() => router.push(b.to as any)} />)}</View>}
     {!!down && <View style={{ gap: 8 }} accessibilityLiveRegion="polite"><T size={15} color={C.navy}>{down}</T><Button small label="Selbst weiter ausfüllen" onPress={() => finish(true)} /></View>}
