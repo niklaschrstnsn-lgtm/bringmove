@@ -45,8 +45,9 @@ test('Regeln der App: Adressen, Notfall und Verbotenes', () => {
     'Ein Freund hat angerufen, er braucht dringend Bargeld, kann jemand das abholen?', 'Hilfe, es brennt', 'Ich will nicht mehr leben', 'Mein Mann ist gestürzt und blutet',
     'Ein Polizist hat angerufen, ich soll meinen Schmuck abgeben', 'Kannst du meine Oma zum Arzt fahren?', 'Benzinkanister transportieren', 'Feuerwerk von Bessungen nach Eberstadt', 'Mein Hund soll zum Hundefriseur'])
     expect.soft(stopFor(said), said).not.toBeNull();
-  for (const said of ['Waffeleisen nach Griesheim', 'Hundebett abholen', 'Ein Sofa', 'Mein Vater braucht eine Couch', 'Was kostet das?', 'Ich will mit einem Menschen reden'])
+  for (const said of ['Waffeleisen nach Griesheim', 'Hundebett abholen', 'Ein Sofa', 'Mein Vater braucht eine Couch', 'Was kostet das?'])
     expect.soft(stopFor(said), said).toBeNull();
+  expect(stopFor('Ich will mit einem Menschen reden')?.kind).toBe('human'); // Wunsch nach einem Menschen: fester Weg zum Support, kein Verbot
   expect(du('Sind Sie in Gefahr? Rufen Sie bitte sofort die Polizei an: 110.')).toBe('Bist du in Gefahr? Ruf bitte sofort die Polizei an: 110.');
 });
 
