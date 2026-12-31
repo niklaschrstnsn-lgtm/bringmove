@@ -84,6 +84,7 @@ export function exportUserData(uid: string) {
   return {
     hinweis: 'Datenauskunft nach Art. 15 und 20 DSGVO. Enthält die Daten, die BringMove zu deinem Konto gespeichert hat. Fragen: bringmove.de@gmail.com',
     erstellt: new Date().toISOString(),
+    gemerkteAuftraege: all('SELECT order_id, saved_at FROM order_saved WHERE driver_id = ? ORDER BY saved_at', u.id).map(r => ({ auftrag: r.order_id, gemerkt: new Date(r.saved_at).toISOString() })),
     konto: {
       id: u.id, kontoart: u.role === 'driver' ? (d?.account_type === 'company' ? 'Transportunternehmen' : 'Kurier') : u.role === 'admin' ? 'Mitarbeiter' : 'Kunde',
       email: u.email, emailBestaetigt: !!u.email_verified, vorname: u.first_name, zweiterVorname: u.middle_name, nachname: u.last_name,

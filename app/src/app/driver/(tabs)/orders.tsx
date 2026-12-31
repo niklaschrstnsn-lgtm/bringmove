@@ -14,6 +14,7 @@ import { MarketLocked, OtherJobs, marketOpen, useOtherJobs } from '@/components/
 import { FadeIn } from '@/components/anim';
 import { SearchStrip } from '@/components/Searching';
 import { useNow } from '@/lib/hooks';
+import { useSavedJobs } from '@/components/SaveJob';
 import { MODE_LABEL } from '@/components/Modes';
 
 const SORTS: Record<string, string> = { new: 'Neueste zuerst', distance: 'Nächste zuerst', time: 'Frühestes Zeitfenster', price: 'Geringster Warenwert', guide: 'Höchster Richtwert' };
@@ -32,11 +33,12 @@ export default function DriverOrders() {
   const market = useQuery({ queryKey: ['market', sort, everywhere], queryFn: () => get<Order[]>(`/driver/market?sort=${sort}${everywhere ? '&all=1' : ''}`), enabled: seg === 'near' && marketOpen(me), refetchInterval: 8000 });
   const others = useOtherJobs(everywhere, seg === 'near' && marketOpen(me) && !me?.employer);
   const jobs = byMode(market.data), otherJobs = others.data ?? []; // „Weitere Aufträge“ passen meist gerade nicht zur Transportart, deshalb ungefiltert
+  const saved = useSavedJobs(seg === 'saved' && !me?.employer);
   const offers = useQuery({ queryKey: ['myOffers'], queryFn: () => get<any[]>('/driver/offers'), enabled: seg === 'offers' });
   const rides = useQuery({ queryKey: ['rides'], queryFn: () => get<Order[]>('/driver/rides'), enabled: seg === 'history' });
   const cases = useQuery({ queryKey: ['cases'], queryFn: () => get<Case[]>('/cases'), enabled: seg === 'history' });
-  const title = seg === 'near' ? area?.baseZip ? 'Transportaufträge\nin deiner Nähe' : 'Offene\nTransportaufträge' : seg === 'offers' ? 'Meine Angebote' : 'Meine Lieferfahrten';
-  const sub = seg === 'near' ? (everywhere || !area?.baseZip ? 'Aufträge aus allen Gebieten' : `Im Umkreis von ${area?.radiusKm ?? 10} km${area?.baseDistrict ? ` um ${short(area.baseDistrict)}` : ''}`) : seg === 'offers' ? 'Abgegebene Angebote und ihr Status' : `${me?.driver?.completedRides ?? 0} abgeschlossene Lieferfahrten`;
+  const title = seg === 'near' ? area?.baseZip ? 'Transportaufträge\nin deiner Nähe' : 'Offene\nTransportaufträge' : seg === 'offers' ? 'Meine Angebote' : seg === 'saved' ? 'Gemerkte Aufträge' : 'Meine Lieferfahrten';
+  const sub = seg === 'near' ? (everywhere || !area?.baseZip ? 'Aufträge aus allen Gebieten' : `Im Umkreis von ${area?.radiusKm ?? 10} km${area?.baseDistrict ? ` um ${short(area.baseDistrict)}` : ''}`) : seg === 'offers' ? 'Abgegebene Angebote und ihr Status' : seg === 'saved' ? 'Offene Aufträge, die du dir gemerkt hast' : `${me?.driver?.completedRides ?? 0} abgeschlossene Lieferfahrten`;
   let hist = rides.data ?? [];
   if (filter === 'Abgeschlossen') hist = hist.filter(o => o.status === 'delivered');
   if (filter === 'Storniert') hist = hist.filter(o => o.status === 'cancelled');
@@ -59,7 +61,7 @@ export default function DriverOrders() {
   );
   return (
     <Screen header={<HeaderTitle title={title} sub={sub} right={<Bell />} />} onRefresh={refreshAll}>
-      <Segmented value={seg} onChange={setSeg} options={[{ value: 'near', label: area?.baseZip ? 'In der Nähe' : 'Offen' }, { value: 'offers', label: 'Meine Angebote' }, { value: 'history', label: 'Meine Lieferfahrten' }]} />
+      <Segmented value={seg} onChange={setSeg} options={[{ value: 'near', label: area?.baseZip ? 'In der Nähe' : 'Offen' }, { value: 'offers', label: 'Meine Angebote' }, ...(me?.employer ? [] : [{ value: 'saved', label: 'Gemerkt' }]), { value: 'history', label: 'Meine Lieferfahrten' }]} />
       {seg === 'near' && <>
         <Pressable accessibilityRole="button" onPress={() => setSort(Object.keys(SORTS)[(Object.keys(SORTS).indexOf(sort) + 1) % Object.keys(SORTS).length])} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', alignSelf: 'flex-start', borderWidth: 1, borderColor: C.line, borderRadius: 13, paddingHorizontal: 14, paddingVertical: 10 }}><T w="medium" color={C.navy}>{SORTS[sort]}</T><Icon name="down" size={16} /></Pressable>
         {/* Zwei klare Möglichkeiten statt eines Knopfs, der heimlich umschaltet. Ohne PLZ und feste Zeiten gibt es nichts zu wählen. */}
@@ -83,6 +85,7 @@ export default function DriverOrders() {
         {jobs && !jobs.length && <Empty title={mode !== 'all' ? `Gerade nichts für ${MODE_LABEL[mode]}` : everywhere ? 'Aktuell keine neuen Anfragen' : 'Keine passenden Anfragen'} text={everywhere ? 'Wir benachrichtigen dich, sobald neue Aufträge eingehen.' : 'Sobald es eine Anfrage gibt, die zu dir passt, siehst du sie hier.'} />}
         {!!market.data && <OtherJobs jobs={otherJobs} card={card} />}
       </>}
+      {seg === 'saved' && (saved.data?.length ? saved.data.map(card) : saved.data ? <Empty icon="heart" title="Noch nichts gemerkt" text="Tippe auf einem Auftrag oben rechts auf das Herz, um ihn dir zu merken." /> : null)}
       {seg === 'offers' && (offers.data?.length ? offers.data.map(f => <OfferRow key={f.id} f={f} />) : <Empty icon="euro" title="Noch keine Angebote" text="Gib bei offenen Aufträgen dein erstes Angebot ab." />)}
       {seg === 'history' && <>
         <FilterChips value={filter} onChange={setFilter} />

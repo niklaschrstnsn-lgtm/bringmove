@@ -959,6 +959,11 @@ export const MIGRATIONS: Migration[] = [
     id: '2026-12-31-02-order-flags',
     up: db => { db.exec(`CREATE TABLE order_flags (order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE, flag TEXT NOT NULL CHECK (flag IN ('test')), set_by TEXT NOT NULL, set_at INTEGER NOT NULL, PRIMARY KEY (order_id, flag))`); },
   },
+  {
+    // Aufträge merken (savedjobs.ts): Kurier merkt sich offene Aufträge
+    id: '2026-12-31-03-order-saved',
+    up: db => { db.exec('CREATE TABLE order_saved (driver_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE, saved_at INTEGER NOT NULL, PRIMARY KEY (driver_id, order_id))'); },
+  },
 ];
 
 export function runMigrations(db: Db) {

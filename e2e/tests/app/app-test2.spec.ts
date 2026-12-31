@@ -107,6 +107,17 @@ test('Kurier: Karte mit Strecke und Richtpreis, Preis eintippen, Rechtstext im S
     await expect(page.getByRole('button', { name: label, exact: true }).filter({ visible: true })).toBeVisible();
   }
   await expect(seen(page, /^Kommode/).first()).toBeVisible();
+  // Auftrag merken (P1-3): Herz auf der Auftragsseite, Liste unter „Gemerkt“
+  await tap(page, /^Kommode/);
+  await page.getByRole('button', { name: 'Auftrag merken' }).filter({ visible: true }).click();
+  await expect(seen(page, 'Auftrag gemerkt')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Nicht mehr merken' }).filter({ visible: true })).toBeVisible();
+  await back(page);
+  await seen(page, 'Gemerkt').first().click();
+  await expect(seen(page, 'Gemerkte Aufträge')).toBeVisible();
+  await expect(seen(page, /^Kommode/).first()).toBeVisible();
+  await shot(page, 'gemerkt');
+  await seen(page, 'Offen').first().click();
   await shot(page, 'auftragsliste');
 
   // 17./18. Angebotsseite

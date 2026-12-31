@@ -10,6 +10,7 @@ import { MODE_LABEL, type Mode } from '@/components/Modes';
 import { Button, ChoiceChips, Chip, Field, HeaderSub, Icon, Info, LinkBtn, List, Loading, Row, Screen, Sheet, Soft, T, Card, Photo } from '@/components/ui';
 import { C, F, R, live, paint } from '@/lib/theme';
 import { useAction, useOrder } from '@/lib/hooks';
+import { SaveJob } from '@/components/SaveJob';
 import { useSession } from '@/lib/session';
 import { del, post, type CarryTo, type Order } from '@/lib/api';
 import { ago, money, PRICE_HINT, carryLong, weightLabel, helpersIncl, sizeName, twoLines } from '@/lib/format';
@@ -59,7 +60,7 @@ function JobBody({ o }: { o: Order }) {
   const p = price ?? 0;
   if (o.direct?.waiting && !taken) return <DirectBooking o={o} />;
   return (
-    <Screen header={<HeaderSub title="Auftrag" />}
+    <Screen header={<HeaderSub title="Auftrag" right={!taken ? <SaveJob o={o} /> : undefined} />}
       footer={!taken && online && !blocked && !full ? <>
         {!counter && wish != null ? <>
           <Button label={pending && mine?.kind === 'accept' ? 'Angaben aktualisieren' : `Auftrag annehmen (${money(wish)})`} loading={busy} onPress={() => send({ accept: true }, { title: pending ? 'Angebot aktualisiert' : 'Auftrag angenommen', text: `Zum Wunschpreis von ${money(wish)} · Der Kunde bestätigt die Buchung.` })} />

@@ -36,6 +36,7 @@ import { birthDateProblem, plateFormat, realDate } from './regeln.ts';
 import { hashPassword, verifyPassword, createSession, signToken, requireAuth, requireAdmin, hashCode, type Auth } from './auth.ts';
 import { notify, postMessage, readChatNotes, unreadNotes, sendSms, smsConfigured } from './messaging.ts';
 import * as O from './orders.ts';
+import { forgetSavedJobs, registerSavedJobRoutes } from './savedjobs.ts';
 import { registerAppGate } from './appgate.ts';
 import { appBase, hostsOn, redirectFor, rewriteHost, setupHosts } from './hosts.ts';
 import { registerWaitlist, cleanupWaitlist } from './waitlist.ts';
@@ -432,7 +433,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       run(`UPDATE orders SET status = 'cancelled', cancelled_by = 'customer', cancelled_at = ? WHERE customer_id = ? AND status = 'open'`, now(), a.userId);
       run(`UPDATE offers SET status = 'withdrawn' WHERE driver_id = ? AND status = 'pending'`, a.userId);
       rememberPrivateUsage(a.userId); rememberSuspended(a.userId); forgetWatch(a.userId);
-      onAccountDeleted(a.userId); forgetServices(a.userId); forgetShops(a.userId); forgetAds(a.userId); run('DELETE FROM nearby_hidden WHERE user_id = ?', a.userId); forgetLocal(a.userId); forgetLocalFollows(a.userId); forgetGroups(a.userId); forgetPeople(a.userId); forgetShopAccount(a.userId);
+      onAccountDeleted(a.userId); forgetSavedJobs(a.userId); forgetServices(a.userId); forgetShops(a.userId); forgetAds(a.userId); run('DELETE FROM nearby_hidden WHERE user_id = ?', a.userId); forgetLocal(a.userId); forgetLocalFollows(a.userId); forgetGroups(a.userId); forgetPeople(a.userId); forgetShopAccount(a.userId);
       onPayeeAccountDeleted(a.userId);
       run(`UPDATE users SET deleted_at = ?, email = ?, first_name = 'Gelöschtes', last_name = 'Konto', phone = NULL, middle_name = NULL, avatar_upload = NULL, bio = NULL, google_sub = NULL, apple_sub = NULL WHERE id = ?`, now(), `deleted-${a.userId}@bringmove.invalid`, a.userId);
       run('UPDATE sessions SET revoked = 1 WHERE user_id = ?', a.userId);
@@ -531,6 +532,7 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   /* ================= Fahrer ================= */
   app.get('/api/driver/market', async req => O.market(requireAuth(req, 'driver'), (req.query as any).sort, (req.query as any).all === '1'));
+  registerSavedJobRoutes(app);
   app.get('/api/driver/market/others', async req => O.marketOthers(requireAuth(req, 'driver'), (req.query as any).all === '1'));
   app.post('/api/orders/:oid/issue', async req => reportIssue(requireAuth(req, 'driver'), (req.params as any).oid, B(req)));
   app.post('/api/orders/:oid/reschedule', async req => reschedule(requireAuth(req), (req.params as any).oid, B(req)));
