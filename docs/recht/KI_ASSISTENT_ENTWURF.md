@@ -65,7 +65,7 @@ Grenzen: höchstens 10 € im Monat (`AI_MONTHLY_EURO` kann nur senken), 30 Aufr
 ## Anzeige aus Foto (gebaut am 31.12.2026)
 Text der Zustimmung: vom Eigentümer am 31.12.2026 freigegeben, Wortlaut in `backend/src/ai.ts` (`PHOTO_CONSENT`). Bis der folgende Absatz freigegeben und veröffentlicht ist, ist die Funktion nur für Testkonten offen (`AI_PHOTO` nicht gesetzt).
 
-### Ergänzung für die Datenschutzerklärung (ENTWURF, noch nicht freigegeben, nicht veröffentlichen)
+### Ergänzung für die Datenschutzerklärung (vom Eigentümer am 31.12.2026 freigegeben, veröffentlicht in Abschnitt 13 der App-Datenschutzerklärung)
 > **Anzeige aus Foto:** Wenn du es erlaubst und auf „Anzeige aus dem Titelbild ausfüllen“ tippst, senden wir dieses eine Foto an Mistral AI. Die KI schlägt Titel, Beschreibung und Kategorie vor. Standort und Aufnahmedaten entfernen wir beim Hochladen aus dem Foto. Was auf dem Bild zu sehen ist, können wir nicht unkenntlich machen. Mistral speichert Foto und Antwort bis zu 30 Tage, um Missbrauch zu erkennen. Für das Training haben wir die Nutzung abgeschaltet. Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), die du jederzeit in der App zurücknehmen kannst.
 
 Offen: echter Aufruf mit Schlüssel (Bildformat aus dem offiziellen Paket `@mistralai/mistralai` übernommen, docs.mistral.ai aus der Cloud-Umgebung gesperrt); tatsächliche Kosten je Foto danach in Konsole → Statistik ablesen.
