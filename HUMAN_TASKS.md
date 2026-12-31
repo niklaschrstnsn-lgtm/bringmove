@@ -162,7 +162,7 @@ Entwürfe und 13 Fragen für Anwalt und Steuerberater liegen in `docs/recht/` un
 4. Einige Helfer in Darmstadt finden, dann Konsole → Einstellungen → Schalter → „Helfer & Handwerker“.
 
 ### H-27 · Wegbeschreibung in der App einschalten
-1. Text für die Datenschutzerklärung freigeben (Claude zeigt ihn): Position des Kuriers und Zieladresse gehen zur Berechnung an OpenRouteService in Heidelberg.
+1. Erledigt 31.12.2026: Text in der Datenschutzerklärung der App freigegeben (Abschnitt 5): Position des Kuriers und Zieladresse gehen zur Berechnung an OpenRouteService in Heidelberg.
 2. Kostenloses Konto bei openrouteservice.org anlegen und den Schlüssel nur auf Render als `ORS_API_KEY` eintragen, danach „Manual Deploy“.
 Bis dahin öffnet der Kurier die Karten-App.
 
