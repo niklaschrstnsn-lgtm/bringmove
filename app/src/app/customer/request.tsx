@@ -9,6 +9,8 @@ import { Pressable, View, useWindowDimensions } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Check, ChoiceChips, Field, HeaderSub, Icon, IconFill, Info, Label, Lines, RadioList, Screen, Select, Sheet, Soft, StepTitle, T, Thumb, TileChoice, ErrorText, Photo, PhotoBusy } from '@/components/ui';
 import { Glyph, type IconName } from '@/components/Icon';
+import { AiFill } from '@/components/AiFill';
+import type { AiSuggestion } from '@/lib/ai';
 import { fillFrom, readAd, splitAd, type AdInfo } from '@/lib/adfill';
 import { QuickTiles, QUICK, autoTitle, FURNITURE_SIZE, More, FurnitureChips, Handling, handlingLine, PickupDetails, DropDetails, detailErrors, detailsLine, type Details } from '@/components/RequestDetails';
 import { C, R, easy, paint, line } from '@/lib/theme';
@@ -234,6 +236,19 @@ function Wizard({ edit, step0, saved, from, listing, item, purchase, ad, title, 
     const info = readAd(url, text), f = fillFrom({ ...r, adUrl: url }, adInfo, info, listing ? { maxSize: listing.maxSize, fixedHelpers: listing.helpers } : {});
     setAdText(text); setAdInfo(info); setAdFilled(f.filled); setR(f.req);
   };
+  // KI-Hilfe: eigene Eingaben bleiben, übernommen wird nur in leere, vorbelegte oder zuletzt von ihr gefüllte Felder
+  const [aiTitle, setAiTitle] = useState('');
+  const applyAi = (s: AiSuggestion) => {
+    const filled: string[] = [], x = { ...r }, own = !!r.title.trim() && r.title !== aiTitle;
+    if (s.title && !own) { x.title = s.title; setAiTitle(s.title); x.category = textGuess(s.title)?.category ?? (s.assembly && s.assembly !== 'none' ? 'Möbel' : 'Sonstiges'); x.kind = undefined; x.details = { ...x.details, furnitureType: undefined }; filled.push(s.title); }
+    if (s.size && !ownSize) { x.size = s.size; filled.push(`Größe ${sizeName(s.size).toLowerCase()}`); }
+    if (s.assembly && s.assembly !== 'none' && x.category === 'Möbel') { x.assembly = s.assembly; filled.push('Montage'); }
+    if (s.helpers && !x.helpers) { x.helpers = s.helpers; filled.push(s.helpers === 1 ? '1 Helfer' : `${s.helpers} Helfer`); }
+    const day = s.day ? dateToDay(s.day) : x.day;
+    if (s.day && slotsOn(day).length) { x.day = day; if (!slotsOn(day).includes(x.slot)) x.slot = ''; filled.push(day === 'Heute' || day === 'Morgen' || day === 'Übermorgen' ? day.toLowerCase() : dayText(day)); }
+    if (s.slot && x.day === day && slotsOn(day).includes(s.slot)) { x.slot = s.slot; filled.push(`${s.slot} Uhr`); }
+    setR(x); return filled;
+  };
   const adOpen = [!r.category && 'Kategorie', !r.multi && !r.size && 'Größe', (!r.pickupStreet.trim() || !r.pickupZip) && 'Abholadresse', !r.dropStreet.trim() && 'Lieferadresse', !r.slot && !r.express && 'Zeit'].filter(Boolean).join(', ');
   const pickupPlace = usePlace(r.pickupZip, 'order').data, dropPlace = usePlace(r.dropZip, 'order').data;
   const zipPlaces = { pickup: zipOk(r.pickupZip) ? pickupPlace : undefined, drop: zipOk(r.dropZip) ? dropPlace : undefined };
@@ -340,6 +355,7 @@ function Wizard({ edit, step0, saved, from, listing, item, purchase, ad, title, 
       {step === 1 && <>
         <StepTitle t={purchase ? 'Gegenstand' : 'Was soll transportiert werden?'} s={purchase ? 'Das holt der Kurier für dich ab.' : undefined} />
         {purchase ? <Lines><Sum big icon="box" label="Artikel aus deinem Kauf" value={`${r.title} · ${r.category} · Größe ${r.size}`} /></Lines> : <>
+        {!listing && !r.multi && !edit && <AiFill onFill={applyAi} />}
         <TileChoice value={kind} onChange={setKind} options={KIND_TILES} />
         <More title="Online gekauft? Link einfügen" summary={r.adUrl?.trim() || 'Wir füllen die Anfrage aus der Anzeige für dich aus'} start={!!r.adUrl || kind === 'waren'} force={!!errs.adUrl}>
           <Field icon="send" label="Link zur Anzeige (optional)" value={r.adUrl ?? ''} onChangeText={(v: string) => applyAd(v, adText)} autoCapitalize="none" keyboardType="url" placeholder="z. B. kleinanzeigen.de/s-anzeige/…" error={errs.adUrl} />

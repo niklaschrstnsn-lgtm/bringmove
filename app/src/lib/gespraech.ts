@@ -5,6 +5,7 @@
 import { DISTRICTS, floorLabel, sizeName, textGuess } from './format';
 import { ASK_ITEM, itemRule } from './regeln';
 import { thingOf, wayFor, type Way } from './wegweiser';
+import type { AiSuggestion } from './ai';
 
 type Spot = { street?: string; zip?: string; /** vom Kunden bestätigt */ ok?: boolean; floor?: number; lift?: boolean };
 export type Data = { title?: string; titleOk?: boolean; itemOk?: string; size?: string; assembly?: string; pickup: Spot; /** '' = unbekannt */ person?: string; /** '' = keine Nummer */ phone?: string; phoneOk?: boolean; drop: Spot; helpers?: number; /** JJJJ-MM-TT */ day?: string; slot?: string };
@@ -205,6 +206,14 @@ const HELP = /\b(hilfe|menschen|mitarbeiter\w*|kundendienst|support)\b/;
 const NOT_UNDERSTOOD = 'Das habe ich leider nicht verstanden.';
 
 /** Eine Antwort verarbeiten. Verändert talk nicht, gibt den neuen Stand zurück */
+/** KI-Hilfe: Vorschlag zur ersten Antwort einfügen. Nur was noch fehlt und möglich ist; den Gegenstand bestätigt der Kunde wie immer mit „Ja“ */
+export function withAi(before: Talk, h: Heard, s: AiSuggestion, env: Env): Heard {
+  const known = h.talk.d.title, title = known ?? (s.title && itemRule(s.title)?.kind !== 'block' && ['move', 'ask'].includes(wayFor(s.title).kind) ? s.title : undefined);
+  if (!title) return h;
+  const day = s.day && env.days.includes(s.day) ? s.day : undefined, slot = day && s.slot && env.slots(day).includes(s.slot) ? s.slot : undefined;
+  const d: Data = { ...h.talk.d, title, titleOk: false, size: s.size ?? h.talk.d.size, ...(s.assembly && furnitureIn({ ...h.talk.d, title }) ? { assembly: s.assembly } : {}), ...(s.helpers !== undefined ? { helpers: s.helpers } : {}), ...(day ? { day, slot } : {}) };
+  return { talk: { d, past: known ? h.talk.past : [...before.past, before.d].slice(-30), misses: 0 }, lead: day ? `Ich habe mir gemerkt: ${dayName(day)}${slot ? `, ${slotName(slot)}` : ''}.` : '' };
+}
 export function hear(t: Talk, said: string, env: Env): Heard {
   const step = stepOf(t, env), s = plain(said), d = t.d;
   const next = (x: Partial<Data>, lead = ''): Heard => ({ talk: { d: { ...d, ...x }, past: [...t.past, d].slice(-30), misses: 0 }, lead });
@@ -248,7 +257,7 @@ export function hear(t: Talk, said: string, env: Env): Heard {
 
   switch (step) {
     case 'was': case 'wasOk': {
-      if (step === 'wasOk' && yn != null && s.split(' ').length <= 3) return yn ? next({ titleOk: true }) : next({ title: undefined }, 'Entschuldigung. Dann noch einmal.');
+      if (step === 'wasOk' && yn != null && s.split(' ').length <= 3) return yn ? next({ titleOk: true }) : next({ title: undefined, size: undefined, assembly: undefined }, 'Entschuldigung. Dann noch einmal.');
       const text = step === 'wasOk' ? said.replace(/^\s*(nein|nee|nicht)[\s,.]*/i, '') : said, way = wayFor(text), thing = thingOf(text);
       if (way.kind === 'move' || way.kind === 'ask' && thing && !/^(wer|wie|warum|was|wann|wo|welche\w*|erzaehl\w*|xyz)\b/.test(plain(text))) {
         if (!thing) return { talk: { ...t, misses: 0 }, lead: 'Gern. Was ist es denn?' };
