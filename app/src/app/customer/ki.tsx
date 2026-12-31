@@ -6,9 +6,10 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Platform, Pressable, TextInput, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { AlarmNote } from '@/components/AiFill';
+import { ChatPhoto, type ItemIdea } from '@/components/ChatPhoto';
 import { Robot } from '@/components/Easy';
 import { MicButton } from '@/components/MicButton';
-import { Button, Icon, LinkBtn, Screen, T, Thumb } from '@/components/ui';
+import { Button, Icon, LinkBtn, Photo, Screen, T, Thumb } from '@/components/ui';
 import { askChat, keepWish, wishOf, type ChatFields } from '@/lib/ai';
 import { canCall, useCall } from '@/lib/call';
 import { keepSpoken } from '@/lib/gespraech';
@@ -24,7 +25,8 @@ import { marketPath, useSession } from '@/lib/session';
 import { useDictation } from '@/lib/speech';
 import { C, F, R } from '@/lib/theme';
 
-type Line = { me?: boolean; text: string };
+type Line = { me?: boolean; text: string; photo?: string };
+const SIZE_WORD: Record<string, string> = { XS: 'sehr klein, passt in einen Rucksack', S: 'klein, wie ein Karton', M: 'mittel, wie ein Stuhl', L: 'groß, wie ein Sofa oder Schrank' };
 type Stop = { alarm?: 'emergency' | 'fraud'; links: { label: string; to: string }[] };
 const EMPTY: Places = { pickup: {}, drop: {} };
 
@@ -87,6 +89,18 @@ export default function AiChat() {
     call.end(); keepSpoken(me.id, dataOf(fields, places)); router.replace(`/customer/request?step=${self ? 1 : 4}&ki=1` as any);
   };
   const restart = () => { mic.cancel(); call.end(); setFields({}); setPlaces(EMPTY); setAsking(null); setPriceWanted(false); setDone(false); setDown(''); setStop(null); setText(''); setWanted(null); setHits([]); setLines([{ text: 'Gern, von vorn. Was soll transportiert werden?' }]); };
+  /** Foto geschickt: Die KI nennt Gegenstand und Größe, eigene Angaben bleiben stehen */
+  const photo = (uri: string) => { mic.cancel(); setStop(null); setDown(''); setWanted(null); setHits([]); setBusy(true); setLines(x => [...x, { me: true, text: '(Foto geschickt)', photo: uri }]); };
+  const seen = (idea: ItemIdea | null, message: string | null) => {
+    setBusy(false);
+    const say = (text: string) => setLines(x => [...x, { text }]);
+    if (!idea?.title) { say(message ?? 'Sag mir bitte, was es ist.'); return; }
+    const halt = stopFor(idea.title);
+    if (halt) { say(halt.say); setStop(halt.alarm ? { alarm: halt.kind === 'fraud' ? 'fraud' : 'emergency', links: [] } : { links: halt.buttons.filter(b => !b.to.startsWith('/customer/anfrage')) }); return; }
+    const size = fields.size ?? idea.size ?? undefined, ask = !places.pickup.street && !fields.pickupTown;
+    setFields(f => ({ ...f, title: f.title ?? idea.title!, size: (f.size ?? idea.size ?? undefined) as ChatFields['size'] })); if (ask) setAsking('pickupTown');
+    say(`Auf dem Foto sehe ich: ${idea.title}${size ? `, ${SIZE_WORD[size]}` : ''}. Stimmt das nicht, sag es mir einfach. ${ask ? 'Wo holen wir es ab?' : 'Wie geht es weiter?'}`);
+  };
   const send = () => { const t = text.trim(); if (t && !busy) void answer(t); };
   return <Screen gap={12} header={<ChatHead name="KI-Assistent" sub="Sucht und plant mit dir" fallback="/customer" face={<Robot size={58} />} />}
     footer={done ? <Button label="Übersicht öffnen" arrow onPress={() => finish()} /> : call.phase !== 'off' ? <View style={{ gap: 10, alignItems: 'center' }}>
@@ -100,12 +114,13 @@ export default function AiChat() {
       {canCall() && !stop?.alarm && <Button small kind="outline" icon="phone" label="Mit der KI sprechen" disabled={busy || !lines.length} onPress={() => { mic.cancel(); call.start([...lines].reverse().find(l => !l.me)?.text ?? 'Was soll transportiert werden?'); }} />}
       {!!mic.problem && <T size={14} color={C.red} accessibilityLiveRegion="polite">{mic.problem}</T>}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <ChatPhoto disabled={busy} onPhoto={photo} onIdea={seen} />
         <TextInput value={text} onChangeText={t => { if (mic.listening) mic.cancel(); setText(t); }} onSubmitEditing={send} returnKeyType="send" maxLength={600} accessibilityLabel="Deine Nachricht" placeholder={mic.listening ? 'Ich höre zu …' : 'Schreib oder sprich …'} placeholderTextColor={C.muted}
           style={[{ flex: 1, minWidth: 0, minHeight: 48, borderRadius: 24, borderWidth: 1, borderColor: mic.listening ? C.red : C.line, backgroundColor: C.card, paddingHorizontal: 18, fontFamily: F.regular, fontSize: 16, color: C.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
         <MicButton mic={mic} before={text} onText={setText} />
         <Pressable onPress={send} disabled={busy || !text.trim()} accessibilityRole="button" accessibilityLabel="Senden" style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? C.fillDark : C.bubble || C.fill, opacity: busy || !text.trim() ? 0.45 : 1 })}><Icon name="send" size={21} color="#fff" /></Pressable>
       </View></View>}>
-    <View accessibilityLiveRegion="polite" style={{ gap: 8 }}>{lines.map((l, i) => <Bubble key={i} mine={l.me} tail={!lines[i + 1] || !!lines[i + 1].me !== !!l.me}><T raw size={17} color={l.me ? '#fff' : C.ink}>{l.text}</T></Bubble>)}
+    <View accessibilityLiveRegion="polite" style={{ gap: 8 }}>{lines.map((l, i) => <Bubble key={i} mine={l.me} tail={!lines[i + 1] || !!lines[i + 1].me !== !!l.me}>{l.photo ? <Photo source={{ uri: l.photo }} accessibilityLabel="Dein Foto" style={{ width: 180, height: 135, borderRadius: 12 }} /> : <T raw size={17} color={l.me ? '#fff' : C.ink}>{l.text}</T>}</Bubble>)}
       {busy && <T size={14.5} color={C.muted} style={{ marginLeft: 8 }}>Einen Moment …</T>}</View>
     {!busy && hits.map(h => <Pressable key={h.key} onPress={() => { call.end(); router.push(h.to as any); }} accessibilityRole="button" accessibilityLabel={`${h.area}: ${h.title}`} style={({ pressed }) => ({ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 10, borderRadius: R.card, borderWidth: 1, borderColor: C.line, backgroundColor: C.card, opacity: pressed ? 0.8 : 1 })}>
       <Thumb uri={h.image} size={56} radius={12} />

@@ -114,3 +114,16 @@ test('Anzeige aus Foto: nur Testkonten, eigene Zustimmung, nur eigene öffentlic
   await allow(); await call('PUT', '/ai/consent', u.t, { on: false }); assert.equal((await look(mine)).status, 403);
   config.aiPreviewEmails = [];
 });
+
+test('Foto im Chat: nur mit Zustimmung, nur Gegenstand und Größe, nichts wird gespeichert', async () => {
+  const { PHOTO_CONSENT } = await import('../src/ai.ts');
+  live(); const u = await user(); config.aiPreviewEmails = [u.email];
+  const image = `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString('base64')}`, send = (img: string) => { clearAllHits(); return call('POST', '/ai/photo-chat', u.t, { image: img }); };
+  const files = () => one('SELECT COUNT(*) n FROM uploads')!.n;
+  assert.equal((await send(image)).status, 403); assert.equal(sent.length, 0);
+  await call('PUT', '/ai/photo-consent', u.t, { on: true, version: PHOTO_CONSENT.version });
+  answer = async () => new Response(JSON.stringify({ usage: { prompt_tokens: 3000, completion_tokens: 30 }, choices: [{ message: { content: JSON.stringify({ title: 'Graues Sofa', size: 'XXL', adresse: 'Weg 1' }) } }] }));
+  const before = files(); assert.deepEqual((await send(image)).body, { idea: { title: 'Graues Sofa', size: null }, message: null }); assert.equal(files(), before);
+  assert.equal((await send('https://example.org/a.jpg')).status, 400); assert.equal(sent.length, 1);
+  config.aiPreviewEmails = []; assert.equal((await send(image)).status, 503);
+});

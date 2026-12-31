@@ -8,6 +8,15 @@ import { refreshAll, useSession } from '@/lib/session';
 
 export type PhotoIdea = { title: string | null; description: string | null; category: string | null };
 
+/** Die Frage vor dem ersten Foto (Inserieren und KI-Chat). Der Wortlaut kommt vom Server */
+export function PhotoConsentSheet({ ask, busy, onAllow, onClose, no }: { ask: { version: string; text: string[] } | null; busy: boolean; onAllow: () => void; onClose: () => void; no: string }) {
+  return <Sheet visible={!!ask} onClose={onClose} title="Foto für die KI">
+    {ask?.text.map(t => <T key={t}>{t}</T>)}
+    <Button label="Fotos für die KI erlauben" loading={busy} onPress={onAllow} />
+    <Button kind="outline" label={no} onPress={onClose} />
+  </Sheet>;
+}
+
 export function PhotoAi({ imageId, onIdea }: { imageId: string; onIdea: (idea: PhotoIdea) => void }) {
   const { me, showToast } = useSession();
   const [ask, setAsk] = useState<{ version: string; text: string[] } | null>(null), [busy, setBusy] = useState(false), [note, setNote] = useState('');
@@ -38,10 +47,6 @@ export function PhotoAi({ imageId, onIdea }: { imageId: string; onIdea: (idea: P
   return <>
     <Button small kind="outline" label="Anzeige aus dem Titelbild ausfüllen" loading={busy && !ask} onPress={() => void start()} />
     {note ? <T size={13.5}>{note}</T> : null}
-    <Sheet visible={!!ask} onClose={() => setAsk(null)} title="Anzeige aus Foto">
-      {ask?.text.map(t => <T key={t}>{t}</T>)}
-      <Button label="Fotos für die KI erlauben" loading={busy} onPress={() => void allow()} />
-      <Button kind="outline" label="Selbst schreiben" onPress={() => setAsk(null)} />
-    </Sheet>
+    <PhotoConsentSheet ask={ask} busy={busy} onAllow={() => void allow()} onClose={() => setAsk(null)} no="Selbst schreiben" />
   </>;
 }
