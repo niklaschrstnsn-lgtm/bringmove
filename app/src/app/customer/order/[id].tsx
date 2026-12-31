@@ -18,7 +18,7 @@ import { ItemsList } from '@/components/Items';
 import { OfferFaces, WaitBar } from '@/components/Searching';
 import { onWay } from '@/components/Start';
 import type { Order } from '@/lib/api';
-import { PickupCodeCard, PickupCodeTask, useCodeToSend } from '@/components/PickupCode';
+import { ActivePill, BigBtn, navyBg, PickupCodeCard, PickupCodeTask, useCodeToSend } from '@/components/PickupCode';
 
 const IDX: Record<string, number> = { confirmed: 1, at_pickup: 1, in_transit: 2, at_dropoff: 3, delivered: 4 };
 
@@ -57,7 +57,7 @@ export default function OrderDetail() {
       <CourierNow o={o} />
       {sendCode && <PickupCodeTask o={o} />}
       {IDX[o.status] != null && <Card padded style={{ gap: 14 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}><T w="bold" size={13} color={C.navySoft} style={{ letterSpacing: 0.8 }}>AUFTRAGSFORTSCHRITT</T><Chip label={IDX[o.status] >= 4 ? 'Erledigt' : `Schritt ${IDX[o.status] + 1} von 4`} tone={IDX[o.status] >= 4 ? 'green' : 'blue'} /></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}><T w="bold" size={13} color={C.navySoft} style={{ letterSpacing: 0.8 }}>AUFTRAGSFORTSCHRITT</T>{IDX[o.status] >= 4 ? <ActivePill done /> : <Chip label={`Schritt ${IDX[o.status] + 1} von 4`} tone="blue" />}</View>
         <StatusSteps labels={['Gebucht', 'Abholung', 'Unterwegs', 'Zustellung']} current={IDX[o.status]} /></Card>}
       {o.status === 'open' && o.direct?.waiting && <Soft style={{ gap: 8 }}><Chip label="Direktbuchung · Warte auf Bestätigung" tone="blue" dot />
         <T>{o.direct.driver?.company ?? o.direct.driver?.name} bestätigt deine Buchung (Gesamtpreis <T w="bold">{money(o.direct.price)}</T>, „{o.direct.listingTitle}“). Du wirst benachrichtigt.</T>
@@ -66,12 +66,13 @@ export default function OrderDetail() {
       {o.status === 'open' && !o.direct?.waiting && <Soft style={{ gap: 8 }}><Chip label={orderState(o).label} tone={o.offerCount ? 'green' : 'blue'} dot /><T>{orderState(o).text} Veröffentlicht {ago(o.createdAt)}.</T>
         {o.offerCount ? <OfferFaces id={o.id} /> : <WaitBar label="Warten auf Angebote" />}
         {o.offerCount > 0 && <Button label="Angebote vergleichen" onPress={() => router.push(`/customer/offers/${o.id}`)} />}
-        {o.canEdit && <Button label="Anfrage bearbeiten" icon="pencil" kind={o.offerCount > 0 ? 'outline' : 'primary'} onPress={() => router.push({ pathname: '/customer/request', params: { edit: o.id } })} />}
-        <Pressable accessibilityRole="button" accessibilityLabel="Anfrage zurückziehen" onPress={() => setCancel(true)} style={{ minHeight: 48, borderRadius: R.pill, borderWidth: 1.5, borderColor: line('#F3C4C4'), backgroundColor: C.card, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' }}>
+        {o.canEdit && <BigBtn filled={!o.offerCount} icon="pencil" label="Anfrage bearbeiten" onPress={() => router.push({ pathname: '/customer/request', params: { edit: o.id } })} />}
+        <Pressable accessibilityRole="button" accessibilityLabel="Anfrage zurückziehen" onPress={() => setCancel(true)} style={{ minHeight: 54, borderRadius: R.field, borderWidth: 1.5, borderColor: line('#F3C4C4'), backgroundColor: C.card, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="refresh" size={18} color={C.red} /><T w="semibold" size={15.5} color={C.red}>Anfrage zurückziehen</T></Pressable></Soft>}
       {o.status === 'cancelled' && <Info tone="grey">{o.cancelledBy === 'customer' ? 'Dieser Auftrag wurde von dir storniert.' : o.cancelledBy === 'staff' ? 'Dieser Auftrag wurde von unserem Team beendet.' : 'Dieser Auftrag wurde storniert.'}</Info>}
       {o.status === 'expired' && <Info tone="grey">Diese Anfrage ist abgelaufen – das Zeitfenster ist vorbei.</Info>}
-      <Card style={{ flexDirection: 'row', gap: 14, padding: 12 }}><Thumb uri={o.image} size={104} />
+      <Card style={{ flexDirection: 'row', gap: 14, padding: 12 }}><View><Thumb uri={o.image} size={104} />
+        <View style={{ position: 'absolute', top: 6, right: 6, width: 30, height: 30, borderRadius: 9, backgroundColor: navyBg(), alignItems: 'center', justifyContent: 'center' }}><Icon name={o.category === 'Möbel' ? 'sofa' : o.category === 'Elektrogeräte' ? 'washer' : 'box'} size={17} color="#fff" /></View></View>
         <View style={{ flex: 1, gap: 4 }}><T w="bold" size={19} color={C.navy}>{o.title}</T><T size={13} color={C.muted}>{o.category} · Größe {o.size}{o.value != null ? ` · Warenwert ${money(o.value)}` : ''}</T>
           <View style={{ height: 1, backgroundColor: C.line, marginVertical: 2 }} />
           <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Icon name="pin" size={15} color={C.navySoft} /><T size={13.5} color={C.navySoft} style={{ flex: 1 }}>{o.pickup.district.replace('Darmstadt-', '')} → {o.drop.district.replace('Darmstadt-', '')}</T></View>

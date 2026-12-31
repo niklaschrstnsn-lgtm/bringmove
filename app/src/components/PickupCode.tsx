@@ -2,11 +2,12 @@
  * Solange er nicht verschickt ist, steht er als nächste Aufgabe ganz oben im Auftrag und auf der Startseite.
  * „Verschickt“ merkt sich nur dieses Gerät; der Server weiß davon nichts. */
 import { useState } from 'react';
-import { Share, View } from 'react-native';
+import { Pressable, Share, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Card, CodeShow, ErrorText, LinkBtn, Sheet, T, Task, CopyBtn } from './ui';
-import { C, R, easy, line, paint } from '@/lib/theme';
+import { C, R, easy, isDark, line, paint } from '@/lib/theme';
+import { Logo } from './Start';
 import { Icon } from './Icon';
 import { post, storage, type Order } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
@@ -68,27 +69,40 @@ function useEasyWords(o: Order) {
 
 const CopyCode = ({ code }: { code: string }) => { const { showToast } = useSession(); return <View style={{ alignItems: 'center' }}><CopyBtn text={code} label="Code kopieren" what="Abholcode" onFail={() => showToast({ title: 'Kopieren nicht möglich', text: `Dein Abholcode: ${code}` })} /></View>; };
 
-/** Oben im Auftrag (Vorlage des Eigentümers 31.12.2026): Schloss, „Abholcode teilen“, Code in weißer Karte, Teilen und Kopieren */
+/** Knöpfe wie in der Vorlage: dunkelblau gefüllt bzw. weiß mit Rand, Symbol vor dem Text */
+export const navyBg = () => isDark() ? C.fill : '#0F2152';
+export function BigBtn({ label, icon, onPress, filled }: { label: string; icon: 'send' | 'copy' | 'check' | 'pencil'; onPress: () => void; filled?: boolean }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => ({ minHeight: 54, borderRadius: R.field, flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, opacity: pressed ? 0.85 : 1,
+    backgroundColor: filled ? navyBg() : C.card, borderWidth: filled ? 0 : 1.5, borderColor: line('#C9D8F5') })}>
+    <Icon name={icon} size={20} color={filled ? '#fff' : C.blue} /><T w="bold" size={16.5} color={filled ? '#fff' : C.blue}>{label}</T></Pressable>;
+}
+/** Grünes Kennzeichen „Auftrag aktiv“ (Vorlage des Eigentümers) */
+export const ActivePill = ({ done }: { done?: boolean }) => <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', backgroundColor: C.greenBg, borderRadius: 999, paddingVertical: 6, paddingLeft: 6, paddingRight: 12 }}>
+  <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={14} color="#fff" strokeWidth={3} /></View>
+  <T w="bold" size={13.5} color={C.green}>{done ? 'Erledigt' : 'Auftrag aktiv'}</T></View>;
+
+/** Oben im Auftrag (Vorlage des Eigentümers 31.12.2026): Logo + „Auftrag aktiv“, Schloss, „Abholcode teilen“, Code in weißer Karte, Teilen und Kopieren */
 export function PickupCodeTask({ o }: { o: Order }) {
-  const share = useShareCode(o), own = useEasyWords(o), { showToast } = useSession();
+  const share = useShareCode(o), own = useEasyWords(o), { showToast } = useSession(), [copied, setCopied] = useState(false);
   if (own) return <Task icon="lock" title={own.title} text={own.text}><CodeShow code={o.pickupCode!} /><CopyCode code={o.pickupCode!} />{own.own ? <Button label="Verstanden" onPress={() => { void remember(o); }} /> : <><Button label="Code verschicken" onPress={share} /><LinkBtn label="Schon weitergegeben" onPress={() => { void remember(o); }} /></>}</Task>;
+  const copy = async () => { try { await (globalThis as any).navigator.clipboard.writeText(o.pickupCode!); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { showToast({ title: 'Kopieren nicht möglich', text: `Dein Abholcode: ${o.pickupCode}` }); } };
   return (
-    <View accessibilityLabel="Deine nächste Aufgabe: Abholcode teilen" style={{ backgroundColor: C.soft, borderRadius: R.card, padding: 16, gap: 12, borderWidth: 1, borderColor: line('#DCE6FA') }}>
+    <View accessibilityLabel="Deine nächste Aufgabe: Abholcode teilen" style={{ backgroundColor: C.soft, borderRadius: R.card, padding: 16, gap: 14, borderWidth: 1, borderColor: line('#DCE6FA'), overflow: 'hidden' }}>
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width: 120, height: 40, borderTopLeftRadius: R.card, borderTopWidth: 5, borderLeftWidth: 5, borderColor: C.accent }} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}><Logo height={26} /><ActivePill /></View>
       <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
-        <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: paint('#D6E4FF'), alignItems: 'center', justifyContent: 'center' }}><Icon name="lock" size={28} color={C.blue} /></View>
-        <View style={{ flex: 1, gap: 2 }}><T size={14} w="semibold" color={C.navySoft}>Deine nächste Aufgabe</T><T w="extrabold" size={22} color={C.navy}>Abholcode teilen</T></View>
+        <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: paint('#D6E4FF'), alignItems: 'center', justifyContent: 'center' }}><Icon name="lock" size={30} color={C.blue} /></View>
+        <View style={{ flex: 1, gap: 2 }}><T size={14.5} w="semibold" color={C.navySoft}>Deine nächste Aufgabe</T><T w="extrabold" size={24} color={C.navy}>Abholcode teilen</T></View>
       </View>
       <T size={15} color={C.navySoft}>{`Schick den Code an den Verkäufer, zum Beispiel im Kleinanzeigen-Chat. Er nennt ihn ${firstName(o.driver!.name)} bei der Übergabe.`}</T>
-      <View style={{ backgroundColor: C.card, borderRadius: R.field, paddingTop: 12, paddingBottom: 4, alignItems: 'center' }}>
-        <T w="semibold" size={13} color={C.navySoft} style={{ letterSpacing: 0.6 }}>Dein Abholcode für den Verkäufer</T>
+      <View style={{ backgroundColor: C.card, borderRadius: R.field, paddingTop: 14, paddingBottom: 6, alignItems: 'center', borderWidth: 1, borderColor: line('#E3EAF8') }}>
+        <T w="bold" size={13} color={C.navySoft} style={{ letterSpacing: 2 }}>DEIN ABHOLCODE</T>
         <CodeShow code={o.pickupCode!} />
       </View>
-      <Button label="Abholcode teilen" icon="send" onPress={share} />
-      <View style={{ borderWidth: 1.5, borderColor: line('#C9D8F5'), borderRadius: R.pill, alignItems: 'center', backgroundColor: C.card }}>
-        <CopyBtn text={o.pickupCode!} label="Code kopieren" what="Abholcode" size={16} onFail={() => showToast({ title: 'Kopieren nicht möglich', text: `Dein Abholcode: ${o.pickupCode}` })} />
-      </View>
+      <BigBtn filled icon="send" label="Abholcode teilen" onPress={() => void share()} />
+      <BigBtn icon={copied ? 'check' : 'copy'} label={copied ? 'Kopiert' : 'Code kopieren'} onPress={() => void copy()} />
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' }}><Icon name="help" size={16} color={C.navySoft} /><T size={13.5} color={C.navySoft}>Du kannst den Code jederzeit erneut teilen.</T></View>
       <SendToCourier o={o} />
-      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' }}><Icon name="help" size={16} color={C.muted} /><T size={13.5} color={C.muted}>Du kannst den Code jederzeit erneut teilen.</T></View>
       <LinkBtn label="Schon verschickt" onPress={() => { void remember(o); }} />
     </View>
   );
