@@ -92,3 +92,26 @@ test('Suchen ist kein Transport: Die App bietet den Marktplatz an, nichts geht a
   await expect(page.getByLabel('Marktplatz durchsuchen').filter({ visible: true }).last()).toHaveValue('Sofa');
   expect(sent).toHaveLength(0);
 });
+
+test('Mit der KI sprechen: Sie liest vor, hört zu und antwortet, bis man auflegt', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as any; w.spoken = []; w.hear = [] as string[];
+    w.SpeechRecognition = class { onresult: any; onend: any; onerror: any; lang = ''; interimResults = false;
+      start() { setTimeout(() => { const t = w.hear.shift(); if (t) this.onresult?.({ results: [[{ transcript: t }]] }); else this.onerror?.({ error: 'no-speech' }); this.onend?.(); }, 300); }
+      stop() {} abort() {} };
+    w.SpeechSynthesisUtterance = class { text: string; constructor(t: string) { this.text = t; } };
+    Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => [], cancel: () => {}, speak: (u: any) => { w.spoken.push(u.text); setTimeout(() => u.onend?.(), 50); } } });
+  });
+  const sent = await mistral(page, [() => ({ reply: 'Wie groß ist das Sofa ungefähr?', fields: { title: 'Sofa' }, asking: 'size' }), () => ({ reply: 'Alles klar, ein großes Sofa. Wo holen wir es ab?', fields: { title: 'Sofa', size: 'L' }, asking: 'pickupAddress' })]);
+  await start(page, 'Sina', 'Ich muss ein Sofa bringen lassen');
+  await expect(seen(page, 'Wie groß ist das Sofa ungefähr?')).toBeVisible();
+  await page.evaluate(() => { (window as any).hear = ['Es ist groß']; });
+  await btn(page, 'Mit der KI sprechen').click();
+  await expect(seen(page, 'Alles klar, ein großes Sofa. Wo holen wir es ab?')).toBeVisible();
+  await expect(seen(page, 'Es ist groß')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window as any).spoken.join(' '))).toContain('Wo holen wir es ab?');
+  await expect(seen(page, 'Ich habe nichts gehört.')).toBeVisible();
+  await shot(page, 'sprechen');
+  await btn(page, 'Auflegen').click(); await expect(btn(page, 'Mit der KI sprechen')).toBeVisible();
+  expect(sent).toHaveLength(2);
+});
