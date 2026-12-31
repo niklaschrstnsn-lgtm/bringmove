@@ -69,7 +69,6 @@ test('höchstens vier je Platz, stündlicher Wechsel, danach ausgebucht', async 
   const shops = []; for (let i = 0; i < 3; i++) { const s = await shop(`Laden ${i}`); shops.push(s); assert.equal((await book(s.token)).status, 200); const a = last(s.id); await staff(a.id, 'accept'); assert.equal((await staff(a.id, 'paid')).status, 200); }
   const five = await shop('Laden 5'), r = await book(five.token); assert.equal(r.body.error, 'full'); assert.ok((await call('GET', '/biz-ads', five.token)).body.places[0].fullUntil > now());
   assert.equal((await book(five.token, { place: 'community', size: 'small', amount: 7.9, text: 'Zehn Stück für fünf Euro.' })).status, 200);
-  assert.equal((await book(five.token, { place: 'market', amount: 14.9 })).status, 200); // dritter Platz: Marktplatz
   const t = now(), seen = [0, 1, 2, 3].map(h => currentAd('home', t + h * 3600_000)!.owner_id); assert.equal(new Set(seen).size, 4);
   const nos = all('SELECT invoice_no FROM business_ads WHERE invoice_no IS NOT NULL ORDER BY invoice_no').map(x => Number(x.invoice_no.slice(-4))); assert.deepEqual(nos, [1, 2, 3, 4]); // lückenlos
   // ablehnen, zurückziehen, Zahlungsfrist
@@ -77,6 +76,7 @@ test('höchstens vier je Platz, stündlicher Wechsel, danach ausgebucht', async 
   await book(five.token, { place: 'community', amount: 14.9 }); const b = last(five.id); assert.equal((await call('POST', `/biz-ads/${b.id}/cancel`, kunde.token)).status, 404); assert.equal((await call('POST', `/biz-ads/${b.id}/cancel`, five.token)).status, 200);
   await book(five.token, { place: 'community', amount: 14.9 }); const c = last(five.id); await staff(c.id, 'accept'); adsTick(now() + 8 * DAY); assert.equal(one('SELECT status FROM business_ads WHERE id = ?', c.id)!.status, 'cancelled');
   assert.equal(last(blumen.id).status, 'ended'); assert.equal((await call('POST', `/biz-ads/${last(blumen.id).id}/cancel`, blumen.token)).status, 409);
+  assert.equal((await book(five.token, { place: 'market', amount: 14.9 })).status, 200); // dritter Platz: Marktplatz
 });
 
 test('Abo und Anzeige teilen sich die Rechnungsnummern; Auskunft und Löschung', async () => {

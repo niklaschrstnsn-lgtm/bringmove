@@ -59,6 +59,8 @@ test('Eingangssperre: ohne E-Mail-Link und SMS-Code kommt man nicht in die App; 
   await expect(page.getByText(neu, { exact: true }).filter({ visible: true })).toBeVisible();
   await confirmEmail(page);
   await expect(page.getByText('Bestätige noch deine Handynummer, dann kann es losgehen.').filter({ visible: true })).toBeVisible();
+  // Die Nummer aus der Registrierung wird nicht noch einmal abgefragt
+  await expect(page.getByLabel('Handynummer', { exact: true }).filter({ visible: true })).toHaveCount(0); await expect(btn(page, 'Andere Nummer verwenden')).toBeVisible();
   // Falscher Code öffnet nichts
   await btn(page, 'Code per SMS senden').click();
   const code = (await page.getByText(/Dein Code ist \d{6}/).innerText()).match(/\d{6}/)![0];

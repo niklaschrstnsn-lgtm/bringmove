@@ -8,16 +8,18 @@ import { post, type Me } from '@/lib/api';
 export function PhoneConfirm({ me, onDone }: { me: Me; onDone?: () => void }) {
   const { C } = useLook();
   const { run, busy, error, setError } = useAction();
-  const [phone, setPhone] = useState(''); const [sent, setSent] = useState<{ phone: string; devCode?: string } | null>(null); const [code, setCode] = useState('');
+  const [phone, setPhone] = useState(''), [other, setOther] = useState(false), typed = other || !me.phone; // Nummer aus der Registrierung: nicht noch einmal fragen
+  const [sent, setSent] = useState<{ phone: string; devCode?: string } | null>(null); const [code, setCode] = useState('');
   const send = async () => { const r = await run(() => post<{ phone: string; devCode?: string }>('/me/phone/send-code', phone.trim() ? { phone } : {})); if (r) { setCode(''); setSent(r); } };
   return (
     <Soft style={{ gap: 12 }}>
       <T w="bold" size={18} color={C.navy}>Handynummer bestätigen</T>
       {!sent ? <>
-        {me.phone && <T>Deine Nummer: {me.phone.replace(/ /g, '\u00A0')}</T>}
-        <Field icon="phone" label="Handynummer" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder={me.phone ? 'Andere Nummer verwenden' : '+49 151 12345678'} />
+        {me.phone && !typed && <T>Wir schicken den Code an deine Nummer <T w="semibold">{me.phone.replace(/ /g, '\u00A0')}</T>.</T>}
+        {typed && <Field icon="phone" label={me.phone ? 'Andere Handynummer' : 'Handynummer'} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+49 151 12345678" />}
         <ErrorText>{error}</ErrorText>
-        <Button label="Code per SMS senden" loading={busy} onPress={send} />
+        <Button label="Code per SMS senden" loading={busy} why="Gib zuerst deine Handynummer ein." disabled={typed && phone.replace(/\D/g, '').length < 7} onPress={send} />
+        {!!me.phone && <LinkBtn label={other ? 'Doch meine Nummer nehmen' : 'Andere Nummer verwenden'} size={14.5} onPress={() => { setError(null); setPhone(''); setOther(!other); }} />}
       </> : <>
         <T>Wir haben dir einen 6-stelligen Code an {sent.phone.replace(/ /g, '\u00A0')} gesendet.</T>
         {sent.devCode && <Info tone="grey">{`Entwicklungsmodus: Dein Code ist ${sent.devCode}`}</Info>}
