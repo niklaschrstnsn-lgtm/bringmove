@@ -20,6 +20,20 @@ export function stopFor(said: string): Way | null {
   return w.alarm || ['person', 'forbidden', 'medicine'].includes(w.kind) ? { ...w, say: du(w.say) } : null;
 }
 
+/* ---------- Suchen statt transportieren (Wunsch Eigentümer 31.12.2026) ---------- */
+const TRANSPORT = /(transport|liefer|abhol|abgeholt|bring|umzug|umzieh|fahrer|kurier|helfer|jemand|tragen|schlepp|entsorg)/i;
+const FILLER = /^(?:(?:nach|ein|eine|einen|einem|einer|ne|nen|mir|noch|nur|mal|gerade|jetzt|erstmal|erst|gebrauchte[nrs]?|neue[nrs]?|günstige[nrs]?|billige[nrs]?|schöne[nrs]?)\s+)+/i;
+/** Will die Person etwas finden oder kaufen? null = nein. item '' = ja, aber ohne Gegenstand („ich suche nur eins“) */
+export function searchFor(said: string): { item: string } | null {
+  const t = said.trim().replace(/^(?:(?:hallo|hi|hey|also|nein|ne)[\s,!.]+)+/i, '');
+  if (TRANSPORT.test(t)) return null;
+  const m = /^(?:ich\s+)?(?:suche|such)\b(.*)$/i.exec(t) ?? /^ich\s+(?:will|möchte|würde gern[e]?)\s+(.*?)\s*(?:kaufen|finden)\b/i.exec(t);
+  if (!m) return null;
+  const item = m[1].split(/[.,!?;]| für | in | bis | unter /i)[0].trim().replace(FILLER, '').replace(FILLER, '').trim();
+  if (!item || /^(?:ein[se]?|nur|welche[sn]?|etwas|was)\b/i.test(item) || item.split(/\s+/).length > 3) return { item: '' };
+  return { item: item.replace(/^./, c => c.toUpperCase()) };
+}
+
 /* ---------- Adressen ---------- */
 export type Spot = { street?: string; zip?: string; floor?: number; lift?: boolean };
 export type Places = { pickup: Spot; drop: Spot };

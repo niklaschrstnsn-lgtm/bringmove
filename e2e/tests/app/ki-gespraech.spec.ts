@@ -1,6 +1,6 @@
 /* Die KI führt das Gespräch (customer/ki.tsx, docs/KI_GESPRAECH.md). Die Antworten von Mistral sind nachgestellt, es geht nichts ins Internet. */
 import { test, expect, type Page } from '@playwright/test';
-import { du, haveOf, readPlaces, stopFor } from '../../../app/src/lib/kigespraech';
+import { du, haveOf, readPlaces, searchFor, stopFor } from '../../../app/src/lib/kigespraech';
 import { back, btn, email, open, register, verifyCustomer, watchErrors } from './helpers';
 
 const seen = (page: Page, t: string | RegExp) => page.getByText(t).filter({ visible: true }).last();
@@ -77,4 +77,18 @@ test('Beispiel 5, Ausfall und Selbst ausfüllen: Verbotenes geht nicht an die KI
   await write(page, 'Dann ein kleines Regal von Kleinanzeigen'); await expect(seen(page, 'Ein Regal, gern. In welchem Ort steht es?')).toBeVisible();
   await write(page, 'Bessungen'); await expect(seen(page, /gerade nicht verfügbar/)).toBeVisible(); expect(sent.length).toBe(2);
   await btn(page, 'Selbst weiter ausfüllen').click(); await expect(page.getByLabel('Bezeichnung', { exact: true }).filter({ visible: true }).last()).toHaveValue('Regal');
+});
+
+test('Suchen ist kein Transport: Die App bietet den Marktplatz an, nichts geht an die KI', async ({ page }) => {
+  expect(searchFor('Suche ein sofa')).toEqual({ item: 'Sofa' }); expect(searchFor('Ich suche nur eins')).toEqual({ item: '' }); expect(searchFor('Ich möchte ein gebrauchtes Fahrrad kaufen')).toEqual({ item: 'Fahrrad' });
+  expect(searchFor('Suche jemanden, der mein Sofa abholt')).toBeNull(); expect(searchFor('Ein Sofa nach Mainz')).toBeNull(); expect(searchFor('Ich suche einen Fahrer')).toBeNull();
+  await page.addInitScript(() => localStorage.setItem('bringmove.preview.market', '1'));
+  const sent = await mistral(page, []);
+  await start(page, 'Suse', 'Suche ein Sofa');
+  await expect(seen(page, /Du suchst „Sofa“\? Dann schau zuerst im Marktplatz/)).toBeVisible();
+  await write(page, 'Ich suche nur eins'); await expect(seen(page, /Mit dem Knopf unten kommst du direkt zur Suche/)).toBeVisible();
+  await shot(page, 'suche');
+  await btn(page, 'Im Marktplatz nach „Sofa“ suchen').click();
+  await expect(page.getByLabel('Marktplatz durchsuchen').filter({ visible: true }).last()).toHaveValue('Sofa');
+  expect(sent).toHaveLength(0);
 });
