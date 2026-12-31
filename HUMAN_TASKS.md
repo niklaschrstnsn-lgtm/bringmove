@@ -163,8 +163,9 @@ Entwürfe und 13 Fragen für Anwalt und Steuerberater liegen in `docs/recht/` un
 
 ### H-27 · Wegbeschreibung in der App einschalten
 1. Erledigt 31.12.2026: Text in der Datenschutzerklärung der App freigegeben (Abschnitt 5): Position des Kuriers und Zieladresse gehen zur Berechnung an OpenRouteService in Heidelberg.
-2. Kostenloses Konto bei openrouteservice.org anlegen und den Schlüssel nur auf Render als `ORS_API_KEY` eintragen, danach „Manual Deploy“.
-Bis dahin öffnet der Kurier die Karten-App.
+2. Erledigt 31.12.2026: Schlüssel steht auf Render als `ORS_API_KEY`.
+3. Einmal bei einer echten Lieferfahrt „Wegbeschreibung starten“ testen. Klappt die Route nicht, öffnet der Kurier die Karten-App; im Render-Log steht dann „Kartendienst (…): Antwort …“.
+4. Technik bis 31.03.2027: HeiGIT schaltet die Adresssuche `pelias` ab, Nachfolger ist `photon` (`backend/src/tracking.ts`, `geocode`).
 
 ### Erledigt
 - 06.12.2026: Masterplan freigegeben; Provision 10 %, Marktplatz-Käufergebühr 5 % (mind. 0,50 €), gemeinsame Zahlung, keine Warenwert-Obergrenze (Haftung in AGB → H-08).

@@ -13,10 +13,10 @@ const answer = { features: [{ geometry: { coordinates: LINE }, properties: { sum
 test('Kurier fährt los, bekommt Abbiegehinweise und der Kunde sieht jeden Schritt', async ({ page, context }) => {
   const errors = watchErrors(page); const calls: string[] = [];
   await page.addInitScript(() => localStorage.setItem('bringmove.preview.ors', 'test'));
-  await context.route('https://api.openrouteservice.org/**', async r => {
+  await context.route('https://api.heigit.org/**', async r => {
     const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers });
-    const geo = r.request().url().includes('/geocode/'); if (!geo) calls.push(`${new URL(r.request().url()).pathname} ${r.request().postData()}`);
+    const geo = r.request().url().includes('/pelias/v1/search/structured'); if (!geo) calls.push(`${new URL(r.request().url()).pathname} ${r.request().postData()}`);
     return r.fulfill({ headers, json: geo ? { features: [{ geometry: { coordinates: [8.647, 49.87] }, properties: { layer: 'address' } }] } : answer });
   });
   await context.grantPermissions(['geolocation']); await context.setGeolocation({ latitude: 49.8727, longitude: 8.651, accuracy: 8 });
@@ -37,7 +37,7 @@ test('Kurier fährt los, bekommt Abbiegehinweise und der Kunde sieht jeden Schri
   await context.setGeolocation({ latitude: 49.8704, longitude: 8.651, accuracy: 8 }); await expect(seen(page, /^[45]0 m$/)).toBeVisible();
   await context.setGeolocation({ latitude: 49.87, longitude: 8.649, accuracy: 8 }); await expect(seen(page, 'Ziel erreicht')).toBeVisible();
   await btn(page, 'Ganze Wegbeschreibung anzeigen').click(); await shot(page, 'navi-2');
-  expect(calls).toHaveLength(1); expect(calls[0]).toContain('driving-car');
+  expect(calls).toHaveLength(1); expect(calls[0]).toContain('/openrouteservice/v2/directions/driving-car/geojson');
   await page.waitForTimeout(600); await go(page, '/driver/ride'); await expect(seen(page, 'Auf dem Weg zur Abholung')).toBeVisible();
 
   // Kunde: sieht „auf dem Weg“, dann „am Abholort“ – ohne Standort

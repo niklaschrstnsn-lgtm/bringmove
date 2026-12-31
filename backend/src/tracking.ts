@@ -16,14 +16,18 @@ import { throttle } from './ratelimit.ts';
 type Pt = { lat: number; lng: number };
 const routeCache = new Map<string, { at: number; from: Pt; minutes: number; km: number; line: [number, number][]; streets: { from: number; to: number; name: string }[] }>();
 
+/** HeiGIT hat api.openrouteservice.org am 24.11.2026 abgeschaltet (410). Der Dienst für Adressen (pelias) soll am 31.03.2027 enden, Nachfolger: photon */
+const HEIGIT = 'https://api.heigit.org';
+/** Nur Dienst und Statuszahl ins Protokoll, nie Adresse oder Position */
+const refused = (what: string, status: number) => console.error(`Kartendienst (${what}): Antwort ${status}`);
 async function ors(path: string, body: object) {
-  const res = await fetch(`https://api.openrouteservice.org${path}`, { method: 'POST', headers: { authorization: config.orsKey, 'content-type': 'application/json', accept: 'application/json, application/geo+json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(4000) });
-  if (!res.ok) throw new Error(`ORS ${res.status}`);
+  const res = await fetch(`${HEIGIT}/openrouteservice${path}`, { method: 'POST', headers: { authorization: config.orsKey, 'content-type': 'application/json', accept: 'application/json, application/geo+json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(4000) });
+  if (!res.ok) { refused('Route', res.status); throw new Error(`ORS ${res.status}`); }
   return res.json() as Promise<any>;
 }
 async function geocode(street: string, zip: string): Promise<Pt | null> {
-  const r = await fetch(`https://api.openrouteservice.org/geocode/search/structured?address=${encodeURIComponent(street)}&postalcode=${zip}&country=DE&size=1`, { headers: { authorization: config.orsKey }, signal: AbortSignal.timeout(4000) });
-  if (!r.ok) return null;
+  const r = await fetch(`${HEIGIT}/pelias/v1/search/structured?address=${encodeURIComponent(street)}&postalcode=${zip}&country=DE&size=1`, { headers: { authorization: config.orsKey }, signal: AbortSignal.timeout(4000) });
+  if (!r.ok) { refused('Adresse', r.status); return null; }
   const f = (await r.json() as any).features?.[0], layer = f?.properties?.layer, c = f?.geometry?.coordinates;
   if (layer && !['address', 'street', 'venue'].includes(layer)) return null; // nur der Ort gefunden: zu ungenau
   return c ? { lng: c[0], lat: c[1] } : null;
