@@ -6,7 +6,7 @@ import { Pressable, Share, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Card, CodeShow, ErrorText, LinkBtn, Sheet, T, Task, CopyBtn } from './ui';
-import { C, R, easy, isDark, line, paint } from '@/lib/theme';
+import { C, R, easy, line, paint } from '@/lib/theme';
 import { Logo } from './Start';
 import { Icon } from './Icon';
 import { post, storage, type Order } from '@/lib/api';
@@ -70,7 +70,7 @@ function useEasyWords(o: Order) {
 const CopyCode = ({ code }: { code: string }) => { const { showToast } = useSession(); return <View style={{ alignItems: 'center' }}><CopyBtn text={code} label="Code kopieren" what="Abholcode" onFail={() => showToast({ title: 'Kopieren nicht möglich', text: `Dein Abholcode: ${code}` })} /></View>; };
 
 /** Knöpfe wie in der Vorlage: dunkelblau gefüllt bzw. weiß mit Rand, Symbol vor dem Text */
-export const navyBg = () => isDark() ? C.fill : '#0F2152';
+export const navyBg = () => C.cta || C.fill;
 export function BigBtn({ label, icon, onPress, filled }: { label: string; icon: 'send' | 'copy' | 'check' | 'pencil'; onPress: () => void; filled?: boolean }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => ({ minHeight: 54, borderRadius: R.field, flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, opacity: pressed ? 0.85 : 1,
     backgroundColor: filled ? navyBg() : C.card, borderWidth: filled ? 0 : 1.5, borderColor: line('#C9D8F5') })}>
