@@ -117,11 +117,25 @@ try {
 
   await t('FAQ klappt auf und enthält FAQ-Schema', async () => {
     const { page, ctx } = await open('/');
-    const item = page.locator('.faq-item').nth(6);
+    const item = page.locator('#faq .faq-item').nth(6);
     await item.locator('summary').click();
     assert.ok(await item.evaluate(d => d.open));
     const ld = await page.$$eval('script[type="application/ld+json"]', s => s.map(x => JSON.parse(x.textContent)['@type']));
     assert.ok(ld.includes('FAQPage') && ld.includes('Organization'));
+    await ctx.close();
+  });
+
+  await t('Aufs Handy holen: Anleitung für iPhone und Android, nicht im FAQ-Schema', async () => {
+    const { page, ctx } = await open('/', { ...devices['iPhone 13'] });
+    const box = page.locator('#handy');
+    for (const [name, step] of [['iPhone (Safari)', 'Zum Home-Bildschirm'], ['Android (Chrome)', 'App installieren']]) {
+      await box.locator('summary', { hasText: name }).click();
+      await box.locator('li', { hasText: step }).waitFor();
+    }
+    assert.equal(/Zugangscode/.test(await box.innerText()), WAITLIST);
+    assert.equal(await noOverflow(page), 0);
+    const ld = await page.$$eval('script[type="application/ld+json"]', s => s.map(x => x.textContent).join(' '));
+    assert.ok(!/Zum Home-Bildschirm/.test(ld));
     await ctx.close();
   });
 

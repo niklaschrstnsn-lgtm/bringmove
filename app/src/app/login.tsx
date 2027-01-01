@@ -4,6 +4,8 @@ import { HomeHero, HomeSheet, homeCard } from '@/components/HomeHero';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Field, LinkBtn, Screen, T, ErrorText } from '@/components/ui';
 import { useSession, refreshAll, homePath } from '@/lib/session';
+import { InstallCard } from '@/components/InstallCard';
+import { Icon, type IconName } from '@/components/Icon';
 import { SocialButtons, setPendingGoogle } from '@/components/GoogleButton';
 import type { AppleResult } from '@/components/AppleButton';
 import { ApiError, demoApi, isDemo, type Me } from '@/lib/api';
@@ -18,6 +20,25 @@ import { backTo, openAfterLogin } from '@/lib/weiter';
 function DemoReset() {
   const { showToast } = useSession();
   return <LinkBtn label="Alle Demo-Daten in diesem Browser löschen" size={13} color={C.muted} onPress={async () => { await demoApi()?.reset(); showToast({ title: 'Daten gelöscht', text: 'Die App startet wieder leer.' }); }} />;
+}
+
+/** Unter dem Formular: der Weg zum neuen Konto und kurz, was BringMove kann (Wunsch Eigentümer 01.01.2027, die Seite wirkte leer) */
+const CAN: [IconName, string, string][] = [
+  ['box', 'Transport anfragen', 'Kuriere aus deiner Region machen dir Angebote.'],
+  ['truck', 'Als Kurier verdienen', 'Zu Fuß, mit Rad oder Auto. Den Preis nennst du selbst.'],
+  ['lock', 'Sicher übergeben', 'Abholung und Lieferung werden mit einem Code bestätigt.'],
+];
+function NewHere({ onRegister }: { onRegister: () => void }) {
+  return <View style={{ gap: 18 }}>
+    <View style={{ gap: 8 }}>
+      <T w="semibold" size={15} color={C.muted} style={{ textAlign: 'center' }}>Noch kein Konto?</T>
+      <Button label="Konto erstellen" kind="outline" onPress={onRegister} />
+    </View>
+    <View style={{ gap: 14, paddingHorizontal: 4 }}>{CAN.map(([icon, title, text]) => <View key={title} style={{ flexDirection: 'row', gap: 14 }}>
+      <Icon name={icon} size={24} color={C.blue} />
+      <View style={{ flex: 1 }}><T w="bold" size={15.5} color={C.navy}>{title}</T><T size={14} color={C.muted}>{text}</T></View>
+    </View>)}</View>
+  </View>;
 }
 
 export default function Login() {
@@ -84,6 +105,8 @@ function LoginForm({ role, publish, ziel, weiter }: { role?: string; publish?: s
         <View style={{ ...homeCard, padding: 18, gap: 14 }}>{form}</View>
         {!!weiter && <LinkBtn label="Noch kein Konto? Kostenlos registrieren" onPress={() => router.push({ pathname: '/register', params: { role: 'customer', weiter } })} />}
         {publish && <LinkBtn label="Noch kein Konto? Registrieren" onPress={() => router.push({ pathname: '/register', params: { role: role ?? '', publish } })} />}
+        {!weiter && !publish && !shopDoor && !easy.on && <NewHere onRegister={() => router.push({ pathname: '/register', params: { role: role ?? '', ziel: ziel ?? '' } })} />}
+        <InstallCard />
         <LinkBtn label="Hilfe & Support" size={15} onPress={() => router.push('/help')} />
         {isDemo() && <DemoReset />}
       </HomeSheet>
