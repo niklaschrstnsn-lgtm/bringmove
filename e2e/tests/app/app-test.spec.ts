@@ -41,6 +41,8 @@ test('Nach der Buchung: Auftragsseite mit Abholcode als erster Aufgabe, auch auf
   await page.screenshot({ path: 'test-results/t1-start.png' });
   await btn(page, 'Code ansehen und schicken').click();
   // Erledigt: Aufgabe weg, der Code bleibt weiter unten stehen – auch nach dem Neuladen
+  // Der Testbrowser hat kein Teilen-Menü: nachgestellt, wie auf dem Handy
+  await page.evaluate(() => Object.defineProperty(navigator, 'share', { configurable: true, value: async () => {} }));
   await btn(page, 'Abholcode teilen').click();
   await expect(seen(page, 'Abholcode teilen')).toHaveCount(0);
   await expect(btn(page, 'Code erneut teilen')).toBeVisible();
