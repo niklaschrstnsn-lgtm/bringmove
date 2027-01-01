@@ -85,7 +85,6 @@ function LoginForm({ role, publish, ziel, weiter }: { role?: string; publish?: s
   if (desk) return <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1, backgroundColor: '#F6F8FD' }}><DeskSplit title="Schön, dass du wieder da bist!" text="Melde dich mit dem Konto deines Geschäfts an. Danach bearbeitest du deine Seite und siehst, wie viele Leute sie besuchen."
     image={<DeskExample />}><T w="bold" size={22} color={C.navy}>Als Geschäft anmelden</T>{form}<LinkBtn label="Hilfe & Support" size={14} color={C.muted} onPress={() => router.push('/help')} /></DeskSplit></ScrollView>;
   const back = () => router.canGoBack() ? router.back() : shopDoor ? leaveToSite() : router.replace('/');
-  const register = !!weiter || !!publish; // wer etwas Angefangenes mitbringt, braucht den Weg hier, sonst ginge es verloren
   if (easy.on) return (
     <Screen bleed padded={false} gap={0}>
       <HomeHero role="customer" title="Schön, dass Sie wieder da sind!" sub="Bitte melden Sie sich an." onBack={back} />
@@ -98,6 +97,7 @@ function LoginForm({ role, publish, ziel, weiter }: { role?: string; publish?: s
       </HomeSheet>
     </Screen>
   );
+  // Zum Registrieren führt die Startseite; nur wer etwas Angefangenes mitbringt (weiter, publish), braucht den Weg hier, sonst ginge es verloren
   // Wunsch Eigentümer 01.01.2027: Videos der Startseite laufen im Hintergrund, die Eingaben stehen weiter unten
   const fg = light ? C.navy : '#fff';
   return (
@@ -120,7 +120,6 @@ function LoginForm({ role, publish, ziel, weiter }: { role?: string; publish?: s
               {form}
               {!!weiter && <LinkBtn label="Noch kein Konto? Kostenlos registrieren" onPress={() => router.push({ pathname: '/register', params: { role: 'customer', weiter } })} />}
               {publish && <LinkBtn label="Noch kein Konto? Registrieren" onPress={() => router.push({ pathname: '/register', params: { role: role ?? '', publish } })} />}
-              {!register && !shopDoor && <LinkBtn label="Noch kein Konto? Jetzt erstellen" onPress={() => router.push({ pathname: '/register', params: { role: role ?? '', ziel: ziel ?? '' } })} />}
             </View>
             <LinkBtn label="Hilfe & Support" size={15} color={fg} onPress={() => router.push('/help')} />
             {isDemo() && <DemoReset color={fg} />}
