@@ -11,3 +11,5 @@ add(list,'Alles neu starten','',function(){window.BringMoveDemo.reset().then(fun
 box.appendChild(list);
 add(box,'Vorführen','bm-open',function(){box.classList.toggle('on');});
 document.body.appendChild(box);
+// Während der Navigation gehört der Bildschirm ganz der Karte
+setInterval(function(){box.style.display=location.pathname.indexOf('/nav/')>=0?'none':'';},500);

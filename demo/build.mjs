@@ -43,7 +43,8 @@ for (const f of readdirSync(jsDir)) {
 cpSync(join(web, 'assets'), join(dist, 'assets'), { recursive: true });
 
 // Seite: Basis-URL merken, Skripte mit absoluter URL laden, dann Pfad auf „/“ setzen (Expo Router)
-const loader = `(function(){${show ? 'window.__BM_SHOW=1;try{localStorage.setItem("bringmove.preview.market","1")}catch(e){}' : ''}var home=location.href;var b=location.href.split('#')[0].split('?')[0].replace(/[^/]*$/,'');window.__BM_BASE=b;
+const loader = `${show ? readFileSync(join(root, 'demo/vorfuehr-karte.js'), 'utf8') : ''}
+(function(){${show ? 'window.__BM_SHOW=1;try{localStorage.setItem("bringmove.preview.market","1")}catch(e){}' : ''}var home=location.href;var b=location.href.split('#')[0].split('?')[0].replace(/[^/]*$/,'');window.__BM_BASE=b;
 var s=${JSON.stringify(['demo-api.js', ...scripts.map(f => 'js/' + f)])};
 s.forEach(function(f){var e=document.createElement('script');e.src=b+f;e.async=false;e.charset='utf-8';document.body.appendChild(e);});
 try{history.replaceState(null,'','/');}catch(e){}
