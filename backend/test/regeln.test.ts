@@ -53,6 +53,13 @@ test('Abholcode-Meldung: einfache Ansicht mit „Sie“ und ohne Kleinanzeigen',
   await call('PATCH', '/me', k, { settings: { easy: false } });
 });
 
+test('Bargeld ist nicht transportierbar, Reden über Barzahlung bleibt erlaubt', async () => {
+  for (const t of ['Bargeld', 'Geld', '500 Euro Bargeld', 'Umschlag mit Bargeld', 'Tasche voller Geld', 'Bar-Geld', 'Ich möchte Bargeld transportieren']) assert.equal(itemRule(t)?.group, 'cash', t);
+  for (const t of ['Spielgeld', 'Geldbörse', 'Geldschrank', 'Monopoly Geld', 'Banknoten Sammlung', 'Münzsammlung', 'Nur Bargeld', 'Ich zahle mit Bargeld', 'Geld ist knapp, was kostet das?', 'Sofa, Bezahlung mit Bargeld']) assert.equal(itemRule(t), null, t);
+  assert.equal((await call('POST', '/orders', k, { ...base, title: 'Umschlag mit Bargeld', date: tomorrow, slot: '10:00–12:00' })).status, 400);
+  assert.equal(riskCheck('Sofa', 'Bargeld'), null);
+});
+
 test('App und Backend benutzen genau dieselben Regeln', () => {
   const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
   assert.equal(read('../../app/src/lib/regeln.ts'), read('../src/regeln.ts'), 'app/src/lib/regeln.ts und backend/src/regeln.ts müssen gleich sein');

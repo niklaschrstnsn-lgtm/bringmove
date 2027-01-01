@@ -197,7 +197,7 @@ export function riskCheck(title: string, description: string | null): string | n
   // In der Beschreibung zählen Tiere und Essen nicht: „Nichtraucherhaushalt, ein Hund“ ist kein Angebot
   // Bei Spielen, Filmen und Büchern beschreibt „Waffen“ den Inhalt: nicht ablehnen, das Team sieht es sich an
   const media = inText?.group === 'weapon' && !inTitle && /(^| )(\p{L}*spiele?|game|film|dvd|blu ?ray|buch|b\u00fccher|roman|comic|lego|playmobil|ps[345]|xbox|nintendo)( |$)/u.test(itemWords(title));
-  const textBlock = inText?.kind === 'block' && !['animal', 'food'].includes(inText.group) && !media;
+  const textBlock = inText?.kind === 'block' && !['animal', 'food', 'cash'].includes(inText.group) && !media;
   if (inTitle?.kind === 'block' || textBlock || list.some(w => SALE_ALWAYS.test(w) || /^(welpen?|kätzchen)$/.test(w)) || SALE_PHRASE.test(words) || itemWords(title).split(' ').some(w => SALE_WORDS.test(w)))
     fail(400, 'prohibited', 'Dieser Artikel darf auf BringMove nicht angeboten werden. Bitte sieh dir die erlaubten Artikel in der Hilfe an.');
   if (media || inTitle || list.some(w => SALE_WORDS.test(w))) return 'Artikel bitte ansehen: könnte nicht erlaubt sein'; // unklar („Messer“, „Abholung mit Ausweis“)
