@@ -26,7 +26,30 @@ const NAVY = '10,30,92'; // C.navy
  * Als App installiert färbt Android den Bereich unter der Seite fest in der Farbe aus dem Manifest (weiß, passend zur Tab-Leiste);
  * weder theme-color noch Seitenhintergrund ändern daran etwas. Dort läuft das Bild deshalb unten weiß aus statt dunkelblau.
  */
-const installedOnAndroid = () => Platform.OS === 'web' && typeof window !== 'undefined' && /Android/i.test(navigator.userAgent) && window.matchMedia('(display-mode: standalone)').matches;
+export const installedOnAndroid = () => Platform.OS === 'web' && typeof window !== 'undefined' && /Android/i.test(navigator.userAgent) && window.matchMedia('(display-mode: standalone)').matches;
+
+/** Hintergrund für Gäste: Standbild, darüber die Videos, oben hell und unten dunkelblau auslaufend (Startseite und Anmeldung) */
+export function GuestBackdrop({ light, top, bottom }: { light: boolean; top: { height: `${number}%`; minHeight: number }; bottom: { height: `${number}%`; minHeight: number } }) {
+  // Im Browser nimmt der Streifen unter der Seite die Hintergrundfarbe an: hier dunkelblau wie der Verlauf
+  useFocusEffect(useCallback(() => {
+    if (Platform.OS !== 'web' || light) return;
+    const theme = document.querySelector('meta[name="theme-color"]');
+    const before = theme?.getAttribute('content');
+    document.body.style.backgroundColor = C.navy;
+    theme?.setAttribute('content', C.navy);
+    return () => { document.body.style.backgroundColor = ''; if (before) theme?.setAttribute('content', before); };
+  }, [light]));
+  return <>
+    {/* Standbild über die ganze Fläche (bleibt, bis das erste Video läuft; kein Wischen) */}
+    <Image source={BG} resizeMode="cover" accessibilityLabel="Kurier übergibt ein Paket, im Hintergrund weitere Kuriere zu Fuß, mit Rad und Auto" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }} />
+    {/* Darüber kurze Szenen als Video, die ineinander überblenden */}
+    <StartVideo />
+    {/* Oben hell auslaufend (Logo und Text gut lesbar) */}
+    <Fade to="bottom" stops={[[0, WHITE, 0.97], [0.55, WHITE, 0.75], [1, WHITE, 0]]} style={top} />
+    {/* Unten auslaufend hinter den Knöpfen: dunkelblau, in der installierten Android-App weiß */}
+    <Fade to="bottom" stops={light ? [[0, WHITE, 0], [0.45, WHITE, 0.9], [1, WHITE, 1]] : [[0, NAVY, 0], [0.45, NAVY, 0.88], [1, NAVY, 1]]} style={{ top: 'auto', bottom: 0, ...bottom }} />
+  </>;
+}
 
 export function StartPage() {
   const { draft } = useSession(), market = useMarketLive();
@@ -37,28 +60,10 @@ export function StartPage() {
   const [light] = useState(installedOnAndroid);
   const fg = light ? C.navy : '#fff';
 
-  // Im Browser nimmt der Streifen unter der Seite die Hintergrundfarbe an: hier dunkelblau wie der Verlauf
-  useFocusEffect(useCallback(() => {
-    if (Platform.OS !== 'web' || light) return;
-    const theme = document.querySelector('meta[name="theme-color"]');
-    const before = theme?.getAttribute('content');
-    document.body.style.backgroundColor = C.navy;
-    theme?.setAttribute('content', C.navy);
-    return () => { document.body.style.backgroundColor = ''; if (before) theme?.setAttribute('content', before); };
-  }, [light]));
-
   return (
     <View style={{ flex: 1, backgroundColor: '#DCE8F8', alignItems: 'center' }}>
       <View style={{ flex: 1, width, overflow: 'hidden' }}>
-        {/* Standbild über die ganze Fläche (bleibt, bis das erste Video läuft; kein Wischen) */}
-        <Image source={BG} resizeMode="cover" accessibilityLabel="Kurier übergibt ein Paket, im Hintergrund weitere Kuriere zu Fuß, mit Rad und Auto" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }} />
-        {/* Darüber kurze Szenen als Video, die ineinander überblenden */}
-        <StartVideo />
-
-        {/* Oben hell auslaufend (Logo und Text gut lesbar) */}
-        <Fade to="bottom" stops={[[0, WHITE, 0.97], [0.55, WHITE, 0.75], [1, WHITE, 0]]} style={{ height: '52%', minHeight: insets.top + 400 }} />
-        {/* Unten auslaufend hinter den Knöpfen: dunkelblau, in der installierten Android-App weiß */}
-        <Fade to="bottom" stops={light ? [[0, WHITE, 0], [0.45, WHITE, 0.9], [1, WHITE, 1]] : [[0, NAVY, 0], [0.45, NAVY, 0.88], [1, NAVY, 1]]} style={{ top: 'auto', bottom: 0, height: '48%', minHeight: insets.bottom + 330 }} />
+        <GuestBackdrop light={light} top={{ height: '52%', minHeight: insets.top + 400 }} bottom={{ height: '48%', minHeight: insets.bottom + 330 }} />
 
         {/* Kopf: Logo mittig (kein Menü mehr, Wunsch Eigentümer 21.12.2026) */}
         <View style={{ paddingTop: insets.top + 14, alignItems: 'center' }}>

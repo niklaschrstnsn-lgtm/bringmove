@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { HomeHero, HomeSheet, homeCard } from '@/components/HomeHero';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Button, Field, LinkBtn, Screen, T, ErrorText } from '@/components/ui';
+import { Button, Field, LinkBtn, Screen, T, ToastView, ErrorText, MAX_W } from '@/components/ui';
 import { useSession, refreshAll, homePath } from '@/lib/session';
-import { InstallCard } from '@/components/InstallCard';
-import { Icon, type IconName } from '@/components/Icon';
+import { Icon } from '@/components/Icon';
+import { Logo } from '@/components/Start';
+import { GuestBackdrop, installedOnAndroid } from '@/components/StartPage';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SocialButtons, setPendingGoogle } from '@/components/GoogleButton';
 import type { AppleResult } from '@/components/AppleButton';
 import { ApiError, demoApi, isDemo, type Me } from '@/lib/api';
@@ -17,29 +19,13 @@ import { publishDraft, type Req } from '@/lib/draft';
 import { backTo, openAfterLogin } from '@/lib/weiter';
 
 /** Nur in der Browser-Demo: alle im Browser gespeicherten Daten löschen (es gibt keine Beispielkonten) */
-function DemoReset() {
+function DemoReset({ color = C.muted }: { color?: string }) {
   const { showToast } = useSession();
-  return <LinkBtn label="Alle Demo-Daten in diesem Browser löschen" size={13} color={C.muted} onPress={async () => { await demoApi()?.reset(); showToast({ title: 'Daten gelöscht', text: 'Die App startet wieder leer.' }); }} />;
+  return <LinkBtn label="Alle Demo-Daten in diesem Browser löschen" size={13} color={color} onPress={async () => { await demoApi()?.reset(); showToast({ title: 'Daten gelöscht', text: 'Die App startet wieder leer.' }); }} />;
 }
 
-/** Unter dem Formular: der Weg zum neuen Konto und kurz, was BringMove kann (Wunsch Eigentümer 01.01.2027, die Seite wirkte leer) */
-const CAN: [IconName, string, string][] = [
-  ['box', 'Transport anfragen', 'Kuriere aus deiner Region machen dir Angebote.'],
-  ['truck', 'Als Kurier verdienen', 'Zu Fuß, mit Rad oder Auto. Den Preis nennst du selbst.'],
-  ['lock', 'Sicher übergeben', 'Abholung und Lieferung werden mit einem Code bestätigt.'],
-];
-function NewHere({ onRegister }: { onRegister: () => void }) {
-  return <View style={{ gap: 18 }}>
-    <View style={{ gap: 8 }}>
-      <T w="semibold" size={15} color={C.muted} style={{ textAlign: 'center' }}>Noch kein Konto?</T>
-      <Button label="Konto erstellen" kind="outline" onPress={onRegister} />
-    </View>
-    <View style={{ gap: 14, paddingHorizontal: 4 }}>{CAN.map(([icon, title, text]) => <View key={title} style={{ flexDirection: 'row', gap: 14 }}>
-      <Icon name={icon} size={24} color={C.blue} />
-      <View style={{ flex: 1 }}><T w="bold" size={15.5} color={C.navy}>{title}</T><T size={14} color={C.muted}>{text}</T></View>
-    </View>)}</View>
-  </View>;
-}
+/** Durchscheinende Eingabekarte, damit das Video dahinter zu sehen bleibt (Wunsch Eigentümer 01.01.2027); im Browser mit Weichzeichner */
+const GLASS = { backgroundColor: 'rgba(255,255,255,0.76)', borderColor: 'rgba(255,255,255,0.75)', boxShadow: 'none', elevation: 0, ...(Platform.OS === 'web' ? { backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)' } : null) } as object;
 
 export default function Login() {
   const params = useLocalSearchParams<{ role?: string; publish?: string; ziel?: string; weiter?: string }>();
@@ -48,7 +34,8 @@ export default function Login() {
 
 /** Eine Anmeldung für alle (Wunsch Eigentümer 23.12.2026): die App erkennt am Konto, ob Kunde, Kurier oder Geschäft, und öffnet den passenden Bereich */
 function LoginForm({ role, publish, ziel, weiter }: { role?: string; publish?: string; ziel?: string; /** Seite, auf der es danach weitergeht (Marktplatz als Gast) */ weiter?: string }) {
-  const desk = useDesk();
+  const desk = useDesk(), insets = useSafeAreaInsets();
+  const [light] = useState(installedOnAndroid);
   const { login, google, apple, draft, saveDraft, showToast } = useSession();
   const [email, setEmail] = useState(''), [pw, setPw] = useState(''), [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false);
   async function submit() {
@@ -97,19 +84,49 @@ function LoginForm({ role, publish, ziel, weiter }: { role?: string; publish?: s
   </>;
   if (desk) return <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1, backgroundColor: '#F6F8FD' }}><DeskSplit title="Schön, dass du wieder da bist!" text="Melde dich mit dem Konto deines Geschäfts an. Danach bearbeitest du deine Seite und siehst, wie viele Leute sie besuchen."
     image={<DeskExample />}><T w="bold" size={22} color={C.navy}>Als Geschäft anmelden</T>{form}<LinkBtn label="Hilfe & Support" size={14} color={C.muted} onPress={() => router.push('/help')} /></DeskSplit></ScrollView>;
-  return (
+  const back = () => router.canGoBack() ? router.back() : shopDoor ? leaveToSite() : router.replace('/');
+  if (easy.on) return (
     <Screen bleed padded={false} gap={0}>
-      <HomeHero role="customer" title={easy.on ? 'Schön, dass Sie wieder da sind!' : 'Schön, dass du wieder da bist!'} sub={easy.on ? 'Bitte melden Sie sich an.' : shopDoor ? 'Melde dich als Geschäft an.' : 'Ein Zugang für Kunden, Kuriere und Geschäfte'}
-        onBack={() => router.canGoBack() ? router.back() : shopDoor ? leaveToSite() : router.replace('/')} />
+      <HomeHero role="customer" title="Schön, dass Sie wieder da sind!" sub="Bitte melden Sie sich an." onBack={back} />
       <HomeSheet gap={12}>
         <View style={{ ...homeCard, padding: 18, gap: 14 }}>{form}</View>
         {!!weiter && <LinkBtn label="Noch kein Konto? Kostenlos registrieren" onPress={() => router.push({ pathname: '/register', params: { role: 'customer', weiter } })} />}
         {publish && <LinkBtn label="Noch kein Konto? Registrieren" onPress={() => router.push({ pathname: '/register', params: { role: role ?? '', publish } })} />}
-        {!weiter && !publish && !shopDoor && !easy.on && <NewHere onRegister={() => router.push({ pathname: '/register', params: { role: role ?? '', ziel: ziel ?? '' } })} />}
-        <InstallCard />
         <LinkBtn label="Hilfe & Support" size={15} onPress={() => router.push('/help')} />
         {isDemo() && <DemoReset />}
       </HomeSheet>
     </Screen>
+  );
+  // Zum Registrieren führt die Startseite; nur wer etwas Angefangenes mitbringt (weiter, publish), braucht den Weg hier, sonst ginge es verloren
+  // Wunsch Eigentümer 01.01.2027: Videos der Startseite laufen im Hintergrund, die Eingaben stehen weiter unten
+  const fg = light ? C.navy : '#fff';
+  return (
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: '#DCE8F8', alignItems: 'center' }}>
+      <View style={{ flex: 1, width: '100%', maxWidth: MAX_W, overflow: 'hidden' }}>
+        <GuestBackdrop light={light} top={{ height: '34%', minHeight: insets.top + 240 }} bottom={{ height: '48%', minHeight: insets.bottom + 330 }} />
+        <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 6, paddingBottom: insets.bottom + 18 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10 }}>
+            <Pressable onPress={back} accessibilityRole="button" accessibilityLabel="Zurück" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={26} color={C.navy} /></Pressable>
+            <View style={{ flex: 1, alignItems: 'center' }}><Logo height={36} /></View>
+            <View style={{ width: 44 }} />
+          </View>
+          <View style={{ paddingHorizontal: 22, paddingTop: 14, gap: 4 }}>
+            <T accessibilityRole="header" w="bold" size={24} color={C.navy} center style={{ letterSpacing: -0.4 }}>Schön, dass du wieder da bist!</T>
+            <T w="medium" size={15.5} color={C.navy} center>{shopDoor ? 'Melde dich als Geschäft an.' : 'Ein Zugang für Kunden, Kuriere und Geschäfte'}</T>
+          </View>
+          <View style={{ flex: 1, minHeight: 40 }} />
+          <View style={{ paddingHorizontal: 16, gap: 12 }}>
+            <View style={[{ ...homeCard, padding: 18, gap: 14 }, GLASS]}>
+              {form}
+              {!!weiter && <LinkBtn label="Noch kein Konto? Kostenlos registrieren" onPress={() => router.push({ pathname: '/register', params: { role: 'customer', weiter } })} />}
+              {publish && <LinkBtn label="Noch kein Konto? Registrieren" onPress={() => router.push({ pathname: '/register', params: { role: role ?? '', publish } })} />}
+            </View>
+            <LinkBtn label="Hilfe & Support" size={15} color={fg} onPress={() => router.push('/help')} />
+            {isDemo() && <DemoReset color={fg} />}
+          </View>
+        </ScrollView>
+      </View>
+      <ToastView />
+    </KeyboardAvoidingView>
   );
 }
