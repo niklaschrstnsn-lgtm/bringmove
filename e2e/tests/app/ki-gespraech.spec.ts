@@ -52,6 +52,14 @@ test('Regeln der App: Adressen, Notfall und Verbotenes', () => {
   expect(du('Sind Sie in Gefahr? Rufen Sie bitte sofort die Polizei an: 110.')).toBe('Bist du in Gefahr? Ruf bitte sofort die Polizei an: 110.');
 });
 
+test('Korrigierte Adresse: nur die genannte Seite ändert sich, bei Unklarheit wird gefragt', () => {
+  const both = { pickup: { street: 'Heidelberger Straße 103', zip: '64285' }, drop: { street: 'Luisenplatz 5', zip: '64283' } };
+  const a = readPlaces('Die Abholadresse ist falsch, richtig ist Rheinstraße 7', both, null); expect(a.pickup.street).toBe('Rheinstraße 7'); expect(a.drop).toEqual(both.drop);
+  const b = readPlaces('Liefern doch lieber Rheinstraße 7', both, 'dropAddress'); expect(b.drop.street).toBe('Rheinstraße 7'); expect(b.pickup).toEqual(both.pickup);
+  const c = readPlaces('Doch lieber Rheinstraße 7', both, null); expect(c.pickup).toEqual(both.pickup); expect(c.drop).toEqual(both.drop); expect(c.open?.street).toBe('Rheinstraße 7');
+  const d = readPlaces('Abholung', c, null); expect(d.pickup.street).toBe('Rheinstraße 7'); expect(d.drop).toEqual(both.drop); expect(d.open).toBeUndefined();
+});
+
 test('Beispiel 1 bis zur Übersicht: KI fragt nach, Preis von der App, Adressen bleiben hier, abgeschickt wird erst mit dem Knopf', async ({ page }) => {
   const errors = watchErrors(page), sent = await mistral(page, [
     () => ({ reply: 'Alles klar, eine 2-Meter-Couch von Griesheim nach Darmstadt. Wann würde es euch passen?', fields: { title: 'Couch', size: 'L', measure: '2 Meter', pickupTown: 'Griesheim', dropTown: 'Darmstadt' }, asking: 'day' }),
@@ -66,9 +74,10 @@ test('Beispiel 1 bis zur Übersicht: KI fragt nach, Preis von der App, Adressen 
   await write(page, 'Zweiter Stock ohne Aufzug, bei meinem Vater Erdgeschoss.');
   await expect(seen(page, /^Grob kannst du mit \d+ bis \d+ € rechnen, das ist nur ein Richtwert\. Den endgültigen Preis nennt dir der Kurier\. Jetzt fehlen mir/)).toBeVisible(); await shot(page, 'gespraech');
   await write(page, 'Rheinstraße 12, 64347 Griesheim'); await expect(seen(page, 'Danke. Und wohin soll die Couch?')).toBeVisible();
-  await write(page, 'Heidelberger Straße 3, 64285'); await expect(seen(page, /^Super, ich habe alles\. Ich öffne dir jetzt die Übersicht/)).toBeVisible();
+  await write(page, 'Heidelberger Straße 3, 64285'); await expect(seen(page, /^Super, ich habe alles\. Soll ich Kuriere dafür fragen\?/)).toBeVisible();
   for (const s of sent) for (const secret of ['Rheinstra', 'Heidelberger', '64347', '64285', 'Lena']) expect(s).not.toContain(secret);
-  await btn(page, 'Übersicht öffnen').click(); await expect(seen(page, /^Couch/)).toBeVisible(); await expect(seen(page, /Rheinstraße 12/)).toBeVisible();
+  await expect(page.getByLabel('Deine Angaben').filter({ visible: true })).toContainText('Rheinstraße 12, 64347'); await shot(page, 'gespraech-fertig');
+  await btn(page, 'Ja, Kuriere fragen').click(); await expect(seen(page, /^Couch/)).toBeVisible(); await expect(seen(page, /Rheinstraße 12/)).toBeVisible();
   await expect(btn(page, 'Anfrage veröffentlichen')).toBeVisible(); await shot(page, 'uebersicht'); expect(errors).toEqual([]);
 });
 
