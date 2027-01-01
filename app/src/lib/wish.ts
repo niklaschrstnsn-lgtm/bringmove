@@ -16,10 +16,13 @@ const HELP = /handwerker|helfer\b|\bputzhilfe|reinigungskraft|rasenm\u00e4h|\bmo
 const SHOP = /(\w*l\u00e4den|\w*laden|shops?|gesch\u00e4fte?)\b/i;
 const LEAD = /^(?:(?:ich (?:will|m\u00f6chte|muss|brauche)|einen?|transport|lieferung)\s+)*(?:(?:f\u00fcr|von)\s+)?(?:(?:ein|eine|einen|einem|einer|mein|meine|meinen)\s+)?/i;
 
+/** „Ich hätte gern ein Schlafsofa“ ist eine Suche. Nur mit „ein/eine/einen“, und nur in der Leiste: Im KI-Gespräch wäre „ich hätte gern …“ eine Antwort */
+const WANT = /^(?:(?:hallo|hi|hey)[\s,!.]+)?(?:ich\s+)?(?:h(?:\u00e4|ae)tte\s+gerne?|(?:will|m\u00f6chte)(?:\s+gerne?)?)\s+(?=(?:eine?n?)\s+(?!anfrage|auftrag|termin|frage|konto|anzeige|inserat))/i;
+
 export function routeOf(text: string): Route {
   const t = text.trim(), way = stopFor(t);
   if (way) return { to: 'stop', way };
-  const wanted = searchFor(t);
+  const wanted = searchFor(t.replace(WANT, 'suche '));
   if (wanted) return { to: 'search', wanted };
   const title = /^(transport|lieferung)\b/i.test(t) ? t.replace(LEAD, '') || t : t;
   if (MOVE.test(t)) return { to: 'transport', title };

@@ -36,7 +36,7 @@ test('Kurier fährt los, bekommt Abbiegehinweise und der Kunde sieht jeden Schri
   // Weiterfahren: der Abstand schrumpft, danach kommt der nächste Hinweis
   await context.setGeolocation({ latitude: 49.8704, longitude: 8.651, accuracy: 8 }); await expect(seen(page, /^[45]0 m$/)).toBeVisible();
   await context.setGeolocation({ latitude: 49.87, longitude: 8.649, accuracy: 8 }); await expect(seen(page, 'Ziel erreicht')).toBeVisible();
-  await btn(page, 'Ganze Wegbeschreibung anzeigen').click(); await shot(page, 'navi-2');
+  await btn(page, 'Mehr zur Fahrt').click(); await btn(page, 'Ganze Wegbeschreibung anzeigen').click(); await shot(page, 'navi-2');
   expect(calls).toHaveLength(1); expect(calls[0]).toContain('/openrouteservice/v2/directions/driving-car/geojson');
   await page.waitForTimeout(600); await go(page, '/driver/ride'); await expect(seen(page, 'Auf dem Weg zur Abholung')).toBeVisible();
 
