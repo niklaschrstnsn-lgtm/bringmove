@@ -9,7 +9,7 @@ import { Badge, priceLabel } from './ItemCard';
 import { LoadState } from './LoadState';
 import { Button, Empty, Field, Icon, Loading, Screen, T, Photo } from './ui';
 import { get, type MarketCard } from '@/lib/api';
-import { short } from '@/lib/format';
+import { short, listedOn } from '@/lib/format';
 import { useMarketMeta, useMarketPlace } from '@/lib/market';
 import { zipOk } from '@/lib/places';
 import { useSession } from '@/lib/session';
@@ -48,7 +48,7 @@ function EasyItem({ i }: { i: MarketCard }) {
     <View style={{ width: '100%', height: 200, backgroundColor: C.soft2 }}>{i.image ? <Photo source={{ uri: i.image }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Icon name="box" size={48} color={C.grey} /></View>}
       {(i.top || i.status !== 'active') && <View style={{ position: 'absolute', left: 10, bottom: 10, flexDirection: 'row', gap: 6 }}>{i.top && <Badge label="Anzeige" />}{i.status === 'reserved' && <Badge label="Reserviert" tone="orange" />}</View>}</View>
     <View style={{ padding: 14, gap: 4 }}><T raw w="bold" size={18} color={C.navy}>{i.title}</T><T w="extrabold" size={20} color={i.priceType === 'free' ? C.green : C.navy}>{priceLabel(i).replace(/ VB$/, ', verhandelbar')}</T>
-      <T size={15} color={C.muted}>{short(i.district)}{i.km != null ? `, ${String(i.km).replace('.', ',')} km entfernt` : ''}{i.business ? ', vom Händler' : ''}</T>
+      <T size={15} color={C.muted}>{short(i.district)}{i.km != null ? `, ${String(i.km).replace('.', ',')} km entfernt` : ''}{i.business ? ', vom Händler' : ''}{i.publishedAt ? `, eingestellt: ${listedOn(i.publishedAt)}` : ''}</T>
       {i.bringmove && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="truck" size={22} color={C.green} /><T w="semibold" size={15} color={C.green}>Ein Kurier kann es bringen</T></View>}
       <View accessibilityElementsHidden style={{ minHeight: 48, marginTop: 8, borderRadius: 24, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' }}><T w="bold" size={16.5} color="#fff">Ansehen</T></View></View>
   </Pressable>;

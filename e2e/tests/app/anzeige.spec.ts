@@ -63,6 +63,7 @@ test('Inserat mit mehreren Fotos, Bearbeiten, Angaben und Top-Anzeige; Gesuch au
   await press(page, 'Schwer');
   await btn(page, 'Veröffentlichen').click();
   await visible(page, '150,00 €');
+  await visible(page, 'Eingestellt: Heute');
   await visible(page, '120 × 190 × 60 cm (B × H × T)');
   await visible(page, 'Eiche');
   await visible(page, 'Schwer');

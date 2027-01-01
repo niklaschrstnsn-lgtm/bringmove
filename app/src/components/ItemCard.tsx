@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import { T, Photo } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { C, R } from '@/lib/theme';
-import { ago, money, short } from '@/lib/format';
+import { listedOn, money, short } from '@/lib/format';
 import { useState, type ReactNode } from 'react';
 import { useAction } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
@@ -35,7 +35,7 @@ export function ItemCard({ i, onPress }: { i: MarketCard; onPress: () => void })
         {(i.photos ?? 0) > 1 && <View accessible accessibilityLabel={`${i.photos} Fotos`} style={{ position: 'absolute', right: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(11,18,64,0.72)', borderRadius: 9, paddingHorizontal: 7, paddingVertical: 3 }}><Icon name="camera" size={13} color="#fff" /><T w="semibold" size={12.5} color="#fff">{i.photos}</T></View>}
       </View>
       <View style={{ flex: 1, paddingHorizontal: 14, paddingVertical: 12, gap: 4 }}>
-        <T size={13} color={C.muted} numberOfLines={1} style={{ paddingRight: i.mine ? 0 : 30 }}>{`${short(i.district)}${i.km != null ? ` · ${String(i.km).replace('.', ',')} km` : ''}${i.top || !i.publishedAt ? '' : ` · ${ago(i.publishedAt)}`}`}</T>
+        <T size={13} color={C.muted} numberOfLines={1} style={{ paddingRight: i.mine ? 0 : 30 }}>{`${short(i.district)}${i.km != null ? ` · ${String(i.km).replace('.', ',')} km` : ''}${i.publishedAt ? ` · ${listedOn(i.publishedAt)}` : ''}`}</T>
         <T w="semibold" size={16} color={C.navy} numberOfLines={2}>{i.title}</T>
         <T w="extrabold" size={18} color={i.priceType === 'free' && !wanted ? C.green : C.navy}>{priceLabel(i)}</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginTop: 'auto' }}>
