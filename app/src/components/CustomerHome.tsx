@@ -26,6 +26,7 @@ import { useSession, refreshAll, marketPath } from '@/lib/session';
 import { NearbySection } from '@/components/Nearby';
 import { ServiceNow } from '@/components/ServiceParts';
 import { AdSlot } from '@/components/AdSlot';
+import { InstallCard } from '@/components/InstallCard';
 import { useNow, useOrders } from '@/lib/hooks';
 import { firstName } from '@/lib/format';
 import { type Order } from '@/lib/api';
@@ -152,6 +153,7 @@ export function CustomerHome() {
         <NextTask active={running} unrated={unrated} />
         <HomeTiles items={KINDS.map(k => ({ icon: k.icon, label: k.label, onPress: () => open({ art: k.art }) }))} />
         <Running orders={running} /><ServiceNow role="customer" />
+        <InstallCard />
         <SavedDrafts />
         <AdSlot place="home" />
         <NearbySection />
