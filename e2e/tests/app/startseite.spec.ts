@@ -146,7 +146,11 @@ test('Gäste-Start: Verläufe hinter Text und Knöpfen bleiben auch nach dem Abm
   // Streifen unter der Seite (neuere Android-Browser) dunkelblau, auf anderen Seiten wieder hell
   const bg = () => page.evaluate(() => document.body.style.backgroundColor);
   expect(await bg()).toBe('rgb(8, 18, 63)');
+  // Die Anmeldung hat seit 01.01.2027 denselben Hintergrund; auf der nächsten normalen Seite ist der Streifen wieder hell
   await btn(page, 'Anmelden').click();
+  await expect(btn(page, 'Passwort vergessen?')).toBeVisible();
+  expect(await bg()).toBe('rgb(8, 18, 63)');
+  await btn(page, 'Passwort vergessen?').click();
   await expect.poll(bg).toBe('');
 });
 
