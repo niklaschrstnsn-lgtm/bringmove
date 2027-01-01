@@ -13,7 +13,7 @@ import { useSession } from '@/lib/session';
 import { shareLink } from '@/lib/share';
 import { useAction } from '@/lib/hooks';
 import { del, get, post, put, type MarketItem, type MarketOffer } from '@/lib/api';
-import { dmy, marketFee, money, monthYear, rating, weightLabel } from '@/lib/format';
+import { dmy, marketFee, money, monthYear, rating, weightLabel, listedOn } from '@/lib/format';
 import { TrustBadges } from '@/components/Trust';
 import { useMarketMeta } from '@/lib/market';
 import { Impressum, SellerTypeNote } from '@/components/BusinessInfo';
@@ -149,6 +149,7 @@ export default function ItemScreen() {
           <T w="extrabold" size={22} color={i.priceType === 'free' ? C.green : C.navy}>{priceLabel(i)}</T>
         </View>
         <T size={15} color={C.muted}>{facts}</T>
+        {!!i.publishedAt && <T size={14} color={C.muted}>Eingestellt: {listedOn(i.publishedAt)}</T>}
         {i.quantity > 1 && <T size={14} color={C.muted}>{i.quantity} Stück{wanted ? ' gesucht' : i.priceType === 'free' ? '' : ' · Preis für alle zusammen, wenn nicht anders beschrieben'}</T>}
         {i.myOffer && <T size={14} color={i.myOffer.status === 'accepted' ? C.green : C.muted}>Dein Angebot: {money(i.myOffer.amount)} – {({ pending: 'wartet auf Antwort', accepted: 'angenommen! Wähle jetzt Abholung oder Lieferung.', declined: 'abgelehnt', withdrawn: 'zurückgezogen', expired: 'abgelaufen' })[i.myOffer.status]}</T>}
         {i.mine && (i.top || i.highlighted) && <View style={{ flexDirection: 'row', gap: 6, marginTop: 4 }}>{i.top && <Badge label="Top-Anzeige" />}{i.highlighted && <Badge label="Hervorgehoben" />}</View>}

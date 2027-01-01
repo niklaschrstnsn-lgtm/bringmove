@@ -23,6 +23,8 @@ export function dayTitle(ts: number) {
   if (k === dayKey(Date.now() - DAY)) return 'Gestern';
   return new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', weekday: 'long', day: 'numeric', month: 'long', ...(k.slice(0, 4) === dayKey(Date.now()).slice(0, 4) ? {} : { year: 'numeric' }) }).format(ts);
 }
+/** Datum eines Inserats: „Heute“, „Gestern“, sonst „28.12.2026“ */
+export const listedOn = (ts: number) => dayKey(ts) >= dayKey(Date.now() - DAY) ? dayTitle(ts) : dmy(ts);
 export const rating = (r: number | null | undefined) => (r ?? 0).toFixed(1).replace('.', ',');
 /** Geschützte Leerzeichen: Kennzeichen, Uhrzeiten („08:00 – 10:00 Uhr“) brechen nicht mitten im Ausdruck um */
 export const nb = (s: string | null | undefined) => (s ?? '').replace(/(\d) (–|Uhr)/g, '$1\u00A0$2').replace(/– (\d)/g, '–\u00A0$1').replace(/^([A-ZÄÖÜ]{1,3}-[A-Z]{1,2}) (\d)/, '$1\u00A0$2');
