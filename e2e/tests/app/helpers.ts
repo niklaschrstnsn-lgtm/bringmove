@@ -335,7 +335,7 @@ export async function consentWithdrawal(page: Page) {
 }
 
 /** Wischknopf der Kuriere („Ich bin am Abholort“) ohne Wischen bestätigen: kurz antippen, dann der normale Knopf */
-export async function arrive(page: Page, label: 'Ich bin am Abholort' | 'Ich bin am Lieferort') { await btn(page, label).click(); await btn(page, 'Ohne Wischen bestätigen').click(); }
+export async function arrive(page: Page, label: 'Ich bin am Abholort' | 'Ich bin am Lieferort' | 'Am Abholort angekommen') { await btn(page, label).click(); await btn(page, 'Ohne Wischen bestätigen').click(); }
 /** Wirklich wischen: Griff mit gedrückter Maus nach rechts ziehen. teil = wie weit (1 = ganz) */
 export async function swipe(page: Page, teil = 1) {
   const el = page.getByTestId('wischen').filter({ visible: true }).last(); await el.scrollIntoViewIfNeeded(); const b = (await el.boundingBox())!, y = b.y + b.height / 2, x = b.x + 28;

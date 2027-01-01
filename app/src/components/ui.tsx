@@ -304,10 +304,10 @@ export function Lines({ children }: { children: ReactNode }) {
   const kids = (Array.isArray(children) ? children : [children]).flat().filter(Boolean);
   return <View style={{ borderWidth: 1, borderColor: neo ? C.line : C.lineStrong, borderRadius: R.card, backgroundColor: C.card, ...(neo ? softShadow : {}) }}>{kids.map((c, i) => <View key={i} style={i ? { borderTopWidth: 1, borderTopColor: C.line } : null}>{c}</View>)}</View>;
 }
-export function Toggle({ value, onChange, locked, label }: { value: boolean; onChange?: (v: boolean) => void; locked?: boolean; label?: string }) {
+export function Toggle({ value, onChange, locked, label, green }: { value: boolean; onChange?: (v: boolean) => void; locked?: boolean; label?: string; green?: boolean }) {
   const { C, st } = useKit();
   return <Pressable disabled={locked} onPress={() => onChange?.(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }} aria-checked={value} accessibilityLabel={say(label)}
-    style={[st.toggle, value && { backgroundColor: C.fill }, locked && { backgroundColor: paint('#BFC6D4') }]}><Knob on={value} style={st.knob} /></Pressable>;
+    style={[st.toggle, value && { backgroundColor: green ? C.green : C.fill }, locked && { backgroundColor: paint('#BFC6D4') }]}><Knob on={value} style={st.knob} /></Pressable>;
 }
 export function Empty({ icon = 'box', title, text, children }: { icon?: IconName; title: string; text: string; children?: ReactNode }) {
   return <View style={{ alignItems: 'center', gap: 8, paddingVertical: 28, paddingHorizontal: 12 }}><Icon name={icon} size={44} color={pen('#3C4D80')} /><T w="bold" size={18} color={C.navy} center>{title}</T><T color={C.muted} center>{text}</T>{children}</View>;

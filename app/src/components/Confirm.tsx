@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, PanResponder, Platform, Pressable, View } from 'react-native';
 import { buzz, useReducedMotion } from '@/components/anim';
 import { Button, Icon, LinkBtn, say, T } from '@/components/ui';
-import { C, easy } from '@/lib/theme';
+import { C, easy, paint } from '@/lib/theme';
 
 const HOLD = 1200, KNOB = 48, native = Platform.OS !== 'web';
 const calm = { userSelect: 'none', WebkitTouchCallout: 'none' } as object; // langes Drücken markiert sonst Text oder öffnet ein Menü
@@ -48,22 +48,22 @@ class Slide {
     onPanResponderTerminate: () => this.to(0),
   });
 }
-export function SlideButton({ label, onConfirm, loading }: { label: string; onConfirm: () => void; loading?: boolean }) {
+export function SlideButton({ label, onConfirm, loading, strong }: { label: string; onConfirm: () => void; loading?: boolean; /** dunkle Fläche mit weißem Griff und Haken (Navigation) */ strong?: boolean }) {
   const [slide] = useState(() => new Slide()), [hint, setHint] = useState(false), [n, setN] = useState(0), reduced = useReducedMotion();
   useEffect(() => { slide.set(!loading, () => { onConfirm(); setN(k => k + 1); }); }, [slide, loading, onConfirm]);
   // Geht es danach nicht weiter (Rückfrage, Fehler), rutscht der Griff zurück
   useEffect(() => { if (loading || !n) return; const t = setTimeout(() => slide.to(0), 500); return () => clearTimeout(t); }, [slide, loading, n]);
   if (easy.on || reduced) return <Button label={label} kind="outline" loading={loading} onPress={onConfirm} />;
   return <View style={{ gap: 2 }}>
-    <View testID="wischen" {...slide.pan.panHandlers} onLayout={e => slide.measure(e.nativeEvent.layout.width)} style={[{ borderRadius: 28, backgroundColor: C.soft, overflow: 'hidden' }, Platform.OS === 'web' && ({ touchAction: 'pan-y', ...calm } as object)]}>
+    <View testID="wischen" {...slide.pan.panHandlers} onLayout={e => slide.measure(e.nativeEvent.layout.width)} style={[{ borderRadius: 28, backgroundColor: strong ? paint('#0A1E50') : C.soft, overflow: 'hidden' }, Platform.OS === 'web' && ({ touchAction: 'pan-y', ...calm } as object)]}>
       <Pressable disabled={loading} onPress={() => { if (!slide.justMoved()) setHint(true); }} accessibilityRole="button" accessibilityLabel={say(label)} style={{ height: KNOB + 8, justifyContent: 'center', paddingLeft: KNOB + 14, paddingRight: 18 }}>
-        <T w="semibold" size={16} color={C.blue} center>{label}</T>
+        <T w="semibold" size={16} color={strong ? '#fff' : C.blue} center>{label}</T>
       </Pressable>
-      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 4, top: 4, width: KNOB, height: KNOB, borderRadius: KNOB / 2, backgroundColor: C.fill, alignItems: 'center', justifyContent: 'center', transform: [{ translateX: slide.x }] }}>
-        {loading ? <ActivityIndicator color="#fff" /> : <Icon name="arrow" size={22} color="#fff" />}
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 4, top: 4, width: KNOB, height: KNOB, borderRadius: KNOB / 2, backgroundColor: strong ? '#fff' : C.fill, alignItems: 'center', justifyContent: 'center', transform: [{ translateX: slide.x }] }}>
+        {loading ? <ActivityIndicator color={strong ? '#0A1E50' : '#fff'} /> : <Icon name={strong ? 'check' : 'arrow'} size={22} color={strong ? '#0A1E50' : '#fff'} />}
       </Animated.View>
     </View>
-    <T size={13.5} color={C.muted} center>Zum Bestätigen nach rechts wischen</T>
+    {!strong && <T size={13.5} color={C.muted} center>Zum Bestätigen nach rechts wischen</T>}
     {hint && !loading && <LinkBtn label="Ohne Wischen bestätigen" size={14.5} onPress={onConfirm} />}
   </View>;
 }

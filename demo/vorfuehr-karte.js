@@ -11,8 +11,10 @@ function ll(n){return [n[0]*DLAT,n[1]*DLNG];}
 
 /* ---------- Kartenbild ---------- */
 var cache={};
-window.__BM_TILE=function(z,x,y){
-  var key=z+'/'+x+'/'+y;if(cache[key])return cache[key];
+window.__BM_TILE=function(z,x,y,heading){
+  var turn=Math.round((((heading||0)%360)+360)%360/90)%4*90; // bei gedrehter Karte stehen Straßennamen nie auf dem Kopf
+  function flip(angle){var a=(((angle-turn)%360)+360)%360;return a>90&&a<=270?angle+180:angle;}
+  var key=z+'/'+x+'/'+y+'/'+turn;if(cache[key])return cache[key];
   var size=256*Math.pow(2,z);
   function px(lng){return (lng+180)/360*size-x*256;}
   function py(lat){var r=lat*Math.PI/180;return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*size-y*256;}
@@ -33,9 +35,9 @@ window.__BM_TILE=function(z,x,y){
   function line(x1,y1,x2,y2,main){casing+='<path d="M'+x1+' '+y1+'L'+x2+' '+y2+'" stroke="'+(main?'#E4B94E':'#C6CEDB')+'" stroke-width="'+(wide*(main?1.5:1)+2.5)+'"/>';road+='<path d="M'+x1+' '+y1+'L'+x2+' '+y2+'" stroke="'+(main?'#FFE08A':'#FFFFFF')+'" stroke-width="'+(wide*(main?1.5:1))+'"/>';}
   if(i1-i0<40){
     for(i=i0;i<=i1;i++){var yy=py(i*DLAT);line(-10,yy,266,yy,i%4===0);
-      if(z>=16)for(j=j0;j<j1;j++)if((i+j)%2===0)label+='<text x="'+px((j+0.5)*DLNG)+'" y="'+(yy+4)+'">'+name(QUER,i)+'</text>';}
+      if(z>=16)for(j=j0;j<j1;j++)if((i+j)%2===0){var cx=px((j+0.5)*DLNG);label+='<text x="'+cx+'" y="'+(yy+4)+'" transform="rotate('+flip(0)+' '+cx+' '+yy+')">'+name(QUER,i)+'</text>';}}
     for(j=j0;j<=j1;j++){var xx=px(j*DLNG);line(xx,-10,xx,266,j%4===0);
-      if(z>=16)for(i=i0;i<i1;i++)if((i+j)%2!==0){var cy=py((i+0.5)*DLAT);label+='<text x="'+xx+'" y="'+(cy+4)+'" transform="rotate(-90 '+xx+' '+cy+')">'+name(LAENGS,j)+'</text>';}}
+      if(z>=16)for(i=i0;i<i1;i++)if((i+j)%2!==0){var cy=py((i+0.5)*DLAT);label+='<text x="'+xx+'" y="'+(cy+4)+'" transform="rotate('+flip(-90)+' '+xx+' '+cy+')">'+name(LAENGS,j)+'</text>';}}
   }
   var svg='<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">'+s+'<g fill="none">'+casing+road+'</g><g font-family="Arial,sans-serif" font-size="11" fill="#586074" text-anchor="middle">'+label+'</g></svg>';
   return (cache[key]='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg));

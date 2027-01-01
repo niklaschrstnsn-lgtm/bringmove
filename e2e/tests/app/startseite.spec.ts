@@ -63,6 +63,8 @@ test('Kunde: die eine Leiste – Transport, Notfall, Handwerker, Beispiele', asy
   await ask('Mein Vater ist gestürzt'); // Notfall: feste Antwort statt Anfrage
   await expect(page.getByText(/112/).filter({ visible: true }).first()).toBeVisible();
   await ask('Suche'); await expect(page.getByText('Wonach suchst du genau?').filter({ visible: true })).toBeVisible();
+  // Gesagt wie im echten Leben: gesucht wird nur nach dem Gegenstand, nicht nach dem ganzen Satz (Meldung Eigentümer 01.01.2027)
+  await ask('Ich hätte gerne ein Schlafsofa'); await expect(page.getByText('Zu „Schlafsofa“ finden wir gerade nichts.').filter({ visible: true })).toBeVisible();
   await ask('Kann jemand ein Regal aufbauen?'); // Helfer sind in der Demo zu: ehrlich sagen
   await expect(page.getByText(/Helfer und Handwerker vermitteln wir noch nicht/).filter({ visible: true })).toBeVisible();
   await ask('Die Schrift ist mir zu klein'); await expect(btn(page, 'Große, einfache Ansicht')).toBeVisible();

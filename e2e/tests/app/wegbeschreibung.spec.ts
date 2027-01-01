@@ -30,13 +30,13 @@ test('Kurier fährt los, bekommt Abbiegehinweise und der Kunde sieht jeden Schri
   await page.clock.setSystemTime(Date.now() + 24 * 3600_000);
   await go(page, '/driver/ride'); await go(page, `/driver/nav/${a.id}`);
   await btn(page, 'Ich fahre los').click();
-  await expect(seen(page, 'Rechts abbiegen, Heidelberger Straße')).toBeVisible();
-  await expect(seen(page, '300 m')).toBeVisible(); await expect(seen(page, /^Noch ca\. 4 Min\. · 600 m$/)).toBeVisible();
+  await expect(seen(page, 'Rechts abbiegen')).toBeVisible(); await expect(page.getByText('Heidelberger Straße', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  await expect(seen(page, '300 m')).toBeVisible(); await expect(seen(page, '600 m')).toBeVisible(); await expect(seen(page, '4 Min.')).toBeVisible();
   await shot(page, 'navi-1');
   // Weiterfahren: der Abstand schrumpft, danach kommt der nächste Hinweis
   await context.setGeolocation({ latitude: 49.8704, longitude: 8.651, accuracy: 8 }); await expect(seen(page, /^[45]0 m$/)).toBeVisible();
   await context.setGeolocation({ latitude: 49.87, longitude: 8.649, accuracy: 8 }); await expect(seen(page, 'Ziel erreicht')).toBeVisible();
-  await btn(page, 'Ganze Wegbeschreibung anzeigen').click(); await shot(page, 'navi-2');
+  await btn(page, 'Mehr zur Fahrt').click(); await btn(page, 'Ganze Wegbeschreibung anzeigen').click(); await shot(page, 'navi-2');
   expect(calls).toHaveLength(1); expect(calls[0]).toContain('/openrouteservice/v2/directions/driving-car/geojson');
   await page.waitForTimeout(600); await go(page, '/driver/ride'); await expect(seen(page, 'Auf dem Weg zur Abholung')).toBeVisible();
 
