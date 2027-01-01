@@ -2,9 +2,9 @@
 const ENDE = 22.9, SCHLUSS = ['Menschen verbinden.<br>Dinge bewegen.', 'Start in Darmstadt, danach Stadt für Stadt'];
 /* Szenen: [Beginn, Art, Inhalt, Bildmitte quer | hoch (bei auf und folie: Clip dahinter), Extra], siehe film.html */
 const S = [
-  [0,     'folie', 'schrank', 'flur'],
+  [0,     'folie', 'schrank', 'schieben'],
   [1.72,  'folie', 'waschmaschine', 'transporter'],
-  [3.55,  'clip', 'flur', '50|48', {ab:1.9}],
+  [3.55,  'clip', 'schieben', '50|51', {ab:0}],
   [5.98,  'l'],
   [7.1,   'auf', 'transport', 'transporter', {ganz:1, zeit:[[0,.35],[.85,1.2],[.9,1.45],[1.52,2.1]], kam:[[0,.37,50,50,-10,4,1],[1.55,.38,50,50,5,2,0]], kamh:[[0,.58,50,51,-7,4,0],[1.55,.6,50,51,5,2,0]]}],
   [8.64,  'auf', 'markt', 'stuhl', {ganz:1, zeit:[[0,.1],[1.1,1.5],[2.6,3.2]], kam:[[0,.37,50,50,10,4,0],[2.6,.38,50,50,-6,2,0]], kamh:[[0,.58,50,51,8,4,0],[2.6,.6,50,51,-5,2,0]]}],

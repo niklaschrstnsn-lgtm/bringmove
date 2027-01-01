@@ -70,7 +70,7 @@ Damit der Schlussakkord auf das Filmende fällt, werden für die Vorstellung sec
 Danach `MUSIK=musik-kurier.wav node marketing/vorstellung/bauen.mjs quer --film=kurier --ton` und dasselbe mit `hoch` und dem anderen Film. Beim Sprechen liegt die Musik etwa 16 dB unter der Stimme.
 
 ## Bewegt (Werbespot)
-Stimme „Jessica“ (Eleven v4) vom Eigentümer, 01.01.2027, Datei `szenen/bewegt.mp3`. App-Aufnahmen: `cd e2e && NUR=transport,markt,gruppe npx playwright test -c werbung.config.ts film -g "Spot:"`. Der Schrank (`ebenen/schrank-v.webp`) ist gezeichnet, bis ein Foto da ist.
+Stimme „Jessica“ (Eleven v4) vom Eigentümer, 01.01.2027, Datei `szenen/bewegt.mp3`. App-Aufnahmen: `cd e2e && NUR=transport,markt,gruppe npx playwright test -c werbung.config.ts film -g "Spot:"`. Schrank (`ebenen/schrank-v.webp`) und `clips/schieben.mp4` stammen aus KI-Bildern des Eigentümers (01.01.2027).
 
 1. Der Schrank muss weg.
 2. Die Waschmaschine muss her.
