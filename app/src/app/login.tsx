@@ -24,6 +24,9 @@ function DemoReset({ color = C.muted }: { color?: string }) {
   return <LinkBtn label="Alle Demo-Daten in diesem Browser löschen" size={13} color={color} onPress={async () => { await demoApi()?.reset(); showToast({ title: 'Daten gelöscht', text: 'Die App startet wieder leer.' }); }} />;
 }
 
+/** Durchscheinende Eingabekarte, damit das Video dahinter zu sehen bleibt (Wunsch Eigentümer 01.01.2027); im Browser mit Weichzeichner */
+const GLASS = { backgroundColor: 'rgba(255,255,255,0.76)', borderColor: 'rgba(255,255,255,0.75)', boxShadow: 'none', elevation: 0, ...(Platform.OS === 'web' ? { backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)' } : null) } as object;
+
 export default function Login() {
   const params = useLocalSearchParams<{ role?: string; publish?: string; ziel?: string; weiter?: string }>();
   return <LoginForm role={params.role ?? (shopDoor || params.ziel === 'webseite' ? 'shop' : undefined)} publish={params.publish} ziel={params.ziel} weiter={backTo(params.weiter)} />;
@@ -113,7 +116,7 @@ function LoginForm({ role, publish, ziel, weiter }: { role?: string; publish?: s
           </View>
           <View style={{ flex: 1, minHeight: 40 }} />
           <View style={{ paddingHorizontal: 16, gap: 12 }}>
-            <View style={{ ...homeCard, padding: 18, gap: 14 }}>
+            <View style={[{ ...homeCard, padding: 18, gap: 14 }, GLASS]}>
               {form}
               {!!weiter && <LinkBtn label="Noch kein Konto? Kostenlos registrieren" onPress={() => router.push({ pathname: '/register', params: { role: 'customer', weiter } })} />}
               {publish && <LinkBtn label="Noch kein Konto? Registrieren" onPress={() => router.push({ pathname: '/register', params: { role: role ?? '', publish } })} />}
