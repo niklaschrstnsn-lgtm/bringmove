@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
-import { HomeHero, HomeSheet, homeCard } from '@/components/HomeHero';
+import { homeCard } from '@/components/HomeHero';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Button, Field, LinkBtn, Screen, T, ToastView, ErrorText, MAX_W } from '@/components/ui';
+import { Button, Field, LinkBtn, T, ToastView, ErrorText, MAX_W } from '@/components/ui';
 import { useSession, refreshAll, homePath } from '@/lib/session';
 import { Icon } from '@/components/Icon';
 import { Logo } from '@/components/Start';
@@ -85,18 +85,6 @@ function LoginForm({ role, publish, ziel, weiter }: { role?: string; publish?: s
   if (desk) return <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1, backgroundColor: '#F6F8FD' }}><DeskSplit title="Schön, dass du wieder da bist!" text="Melde dich mit dem Konto deines Geschäfts an. Danach bearbeitest du deine Seite und siehst, wie viele Leute sie besuchen."
     image={<DeskExample />}><T w="bold" size={22} color={C.navy}>Als Geschäft anmelden</T>{form}<LinkBtn label="Hilfe & Support" size={14} color={C.muted} onPress={() => router.push('/help')} /></DeskSplit></ScrollView>;
   const back = () => router.canGoBack() ? router.back() : shopDoor ? leaveToSite() : router.replace('/');
-  if (easy.on) return (
-    <Screen bleed padded={false} gap={0}>
-      <HomeHero role="customer" title="Schön, dass Sie wieder da sind!" sub="Bitte melden Sie sich an." onBack={back} />
-      <HomeSheet gap={12}>
-        <View style={{ ...homeCard, padding: 18, gap: 14 }}>{form}</View>
-        {!!weiter && <LinkBtn label="Noch kein Konto? Kostenlos registrieren" onPress={() => router.push({ pathname: '/register', params: { role: 'customer', weiter } })} />}
-        {publish && <LinkBtn label="Noch kein Konto? Registrieren" onPress={() => router.push({ pathname: '/register', params: { role: role ?? '', publish } })} />}
-        <LinkBtn label="Hilfe & Support" size={15} onPress={() => router.push('/help')} />
-        {isDemo() && <DemoReset />}
-      </HomeSheet>
-    </Screen>
-  );
   // Zum Registrieren führt die Startseite; nur wer etwas Angefangenes mitbringt (weiter, publish), braucht den Weg hier, sonst ginge es verloren
   // Wunsch Eigentümer 01.01.2027: Videos der Startseite laufen im Hintergrund, die Eingaben stehen weiter unten
   const fg = light ? C.navy : '#fff';
@@ -111,12 +99,13 @@ function LoginForm({ role, publish, ziel, weiter }: { role?: string; publish?: s
             <View style={{ width: 44 }} />
           </View>
           <View style={{ paddingHorizontal: 22, paddingTop: 14, gap: 4 }}>
-            <T accessibilityRole="header" w="bold" size={24} color={C.navy} center style={{ letterSpacing: -0.4 }}>Schön, dass du wieder da bist!</T>
-            <T w="medium" size={15.5} color={C.navy} center>{shopDoor ? 'Melde dich als Geschäft an.' : 'Ein Zugang für Kunden, Kuriere und Geschäfte'}</T>
+            <T accessibilityRole="header" w="bold" size={24} color={C.navy} center style={{ letterSpacing: -0.4 }}>{easy.on ? 'Schön, dass Sie wieder da sind!' : 'Schön, dass du wieder da bist!'}</T>
+            <T w="medium" size={15.5} color={C.navy} center>{easy.on ? 'Bitte melden Sie sich an.' : shopDoor ? 'Melde dich als Geschäft an.' : 'Ein Zugang für Kunden, Kuriere und Geschäfte'}</T>
           </View>
           <View style={{ flex: 1, minHeight: 40 }} />
           <View style={{ paddingHorizontal: 16, gap: 12 }}>
-            <View style={[{ ...homeCard, padding: 18, gap: 14 }, GLASS]}>
+            {/* Bei „Einfach & groß“ fast deckend, sonst verschwindet der graue Knopf */}
+            <View style={[{ ...homeCard, padding: 18, gap: 14 }, GLASS, easy.on && { backgroundColor: 'rgba(255,255,255,0.95)' }]}>
               {form}
               {!!weiter && <LinkBtn label="Noch kein Konto? Kostenlos registrieren" onPress={() => router.push({ pathname: '/register', params: { role: 'customer', weiter } })} />}
               {publish && <LinkBtn label="Noch kein Konto? Registrieren" onPress={() => router.push({ pathname: '/register', params: { role: role ?? '', publish } })} />}
