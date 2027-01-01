@@ -41,9 +41,9 @@ test('Nach der Buchung: Auftragsseite mit Abholcode als erster Aufgabe, auch auf
   await page.screenshot({ path: 'test-results/t1-start.png' });
   await btn(page, 'Code ansehen und schicken').click();
   // Erledigt: Aufgabe weg, der Code bleibt weiter unten stehen – auch nach dem Neuladen
-  await btn(page, 'Schon verschickt').click();
+  await btn(page, 'Abholcode teilen').click();
   await expect(seen(page, 'Abholcode teilen')).toHaveCount(0);
-  await expect(btn(page, 'Code noch einmal an Verkäufer schicken')).toBeVisible();
+  await expect(btn(page, 'Code erneut teilen')).toBeVisible();
   await back(page);
   await expect(seen(page, 'Kommode').first()).toBeVisible();
   await expect(seen(page, 'Abholcode teilen')).toHaveCount(0);
