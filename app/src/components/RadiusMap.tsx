@@ -2,6 +2,7 @@
  * und die Orte im Umkreis aus der eigenen PLZ-Datenbank (GeoNames). Die Ortsnamen und Punkte kommen von uns –
  * so bleibt die Karte verständlich, auch wenn die Kacheln nicht laden (z. B. offline). */
 import { useState } from 'react';
+import { tileUrl } from './LiveMap';
 import { Image, Linking, Pressable, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg';
 import { Loading, T } from './ui';
@@ -62,7 +63,7 @@ export function RadiusMap({ zip, km, height = 260, grow }: { zip: string; km: nu
     <View style={{ gap: 6 }}>
       <View onLayout={onLayout} style={{ height, borderRadius: 13, backgroundColor: '#EEF2F8', overflow: 'hidden' }} accessible
         accessibilityLabel={`Karte: ${km} Kilometer Umkreis um ${c.name}, ${inside} Orte im Umkreis`}>
-        {tiles.map(t => <Image key={`${z}-${t.x}-${t.y}`} source={{ uri: `https://tile.openstreetmap.org/${z}/${t.x}/${t.y}.png` }} style={{ position: 'absolute', left: t.x * TS - left, top: t.y * TS - top, width: TS + 0.5, height: TS + 0.5, opacity: 0.9 }} />)}
+        {tiles.map(t => <Image key={`${z}-${t.x}-${t.y}`} source={{ uri: tileUrl(z, t.x, t.y) }} style={{ position: 'absolute', left: t.x * TS - left, top: t.y * TS - top, width: TS + 0.5, height: TS + 0.5, opacity: 0.9 }} />)}
         {!!width && <Svg width={width} height={height} style={{ position: 'absolute', left: 0, top: 0 }}>
           {/* Außerhalb abdunkeln, Kreis hell */}
           <Path d={`M0 0 H${width} V${height} H0 Z M${width / 2 - r} ${height / 2} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0 Z`} fill={C.deep} fillOpacity={0.12} fillRule="evenodd" />
