@@ -5,6 +5,7 @@
  */
 import initSqlJs from 'sql.js/dist/sql-asm.js';
 import { Buffer } from 'buffer';
+import { seedShow, SHOW_ACCOUNTS, SHOW_PASSWORD } from './vorfuehren.ts';
 import sLogo from './beispiel/logo.png';
 import sEimer from './beispiel/eimer.jpg';
 import sBraut from './beispiel/brautstrauss.jpg';
@@ -48,7 +49,7 @@ Object.assign(g.process.env, {
   PAYMENT_MODE: g.__BM_PAYMODE ?? g.localStorage?.getItem('bringmove.preview.paymode') ?? 'direct',
   // KI-Hilfe: in der Demo immer aus. Klicktests sehen damit nur die Zustimmung, einen Anbieter gibt es hier nicht
   ASSISTANT_ENABLED: g.localStorage?.getItem('bringmove.preview.ki') === '1' ? 'on' : '', MISTRAL_API_KEY: g.localStorage?.getItem('bringmove.preview.ki') === '1' ? 'nur-vorschau' : '', AI_PHOTO: g.localStorage?.getItem('bringmove.preview.ki') === '1' ? 'on' : '',
-  ORS_API_KEY: g.localStorage?.getItem('bringmove.preview.ors') ?? '', // Wegbeschreibung: nur für Klicktests
+  ORS_API_KEY: g.__BM_SHOW ? 'vorfuehrung' : g.localStorage?.getItem('bringmove.preview.ors') ?? '', // Wegbeschreibung: nur für Klicktests
   // Beispielangaben für die Abo-Bestellung (keine echte Bankverbindung)
   INVOICE_NAME: 'Beispiel Inhaber', INVOICE_ADDRESS: 'Musterstraße 1, 64283 Darmstadt', INVOICE_IBAN: 'DE89370400440532013000', INVOICE_TAX_ID: '00 000 00000', INVOICE_VAT: 'klein',
   SHOP_PLAN_PRICES: g.__BM_SHOP_PRICES ?? g.localStorage?.getItem('bringmove.preview.shopprices') ?? '', // Laden-Abos: ohne Angabe „Preis noch offen“
@@ -89,7 +90,11 @@ const SAMPLES: Record<string, string> = {
 };
 /** Schriften der Geschäftsseiten: In der Demo gibt es die Dateien der Website nicht */
 const FONTS: Record<string, string> = { instrument: fText, 'young-serif': fSerif, 'sofia-condensed': fSign };
-const KEY = 'bringmove.demo.v2'; // v2: ohne Beispieldaten
+/** Vorführ-App: eigener Speicher, Beispieldaten und Rollenwechsel (vorfuehren.ts) */
+const SHOW = !!g.__BM_SHOW;
+const KEY = SHOW ? 'bringmove.show.v1' : 'bringmove.demo.v2'; // v2: ohne Beispieldaten
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Berlin' });
+let seeded = '';
 let app: any, resetDb: () => void;
 
 const ready = (async () => {
@@ -97,20 +102,29 @@ const ready = (async () => {
   g.__BM_FILES = {};
   try {
     const s = g.localStorage?.getItem(KEY);
-    if (s) { const j = JSON.parse(s); g.__BM_DB_BYTES = Buffer.from(j.db, 'base64'); g.__BM_FILES = j.files ?? {}; }
+    // Vorführdaten von gestern wären abgelaufen, deshalb beginnt jeder Tag frisch
+    if (s) { const j = JSON.parse(s); if (!SHOW || j.day === today()) { seeded = j.day ?? ''; g.__BM_DB_BYTES = Buffer.from(j.db, 'base64'); g.__BM_FILES = j.files ?? {}; } }
   } catch { g.__BM_DB_BYTES = null; }
   const appMod = await import('../src/app.ts');
   const dbMod = await import('../src/db.ts');
   resetDb = dbMod.resetDb; // keine Beispieldaten: die Demo startet leer wie der Echtbetrieb
   app = await appMod.buildApp();
+  if (SHOW && !g.__BM_DB_BYTES) await seed();
 })();
+async function seed() {
+  await seedShow(handle);
+  seeded = today(); persist();
+}
 
 let timer: any;
 function persist() {
   clearTimeout(timer);
-  timer = setTimeout(() => {
-    try { g.localStorage?.setItem(KEY, JSON.stringify({ db: Buffer.from(g.__BM_DB.export()).toString('base64'), files: g.__BM_FILES })); } catch { /* Speicher voll oder gesperrt: Demo läuft trotzdem weiter */ }
-  }, 250);
+  timer = setTimeout(save, 250);
+}
+/** Sofort sichern, z. B. bevor die Seite beim Rollenwechsel neu lädt */
+function save() {
+  clearTimeout(timer);
+  try { g.localStorage?.setItem(KEY, JSON.stringify({ day: seeded || undefined, db: Buffer.from(g.__BM_DB.export()).toString('base64'), files: g.__BM_FILES })); } catch { /* Speicher voll oder gesperrt: Demo läuft trotzdem weiter */ }
 }
 /** Fotos verkleinern, damit sie in den Browser-Speicher passen */
 function shrink(dataUrl: string): Promise<string> {
@@ -135,6 +149,9 @@ function fixUrls(body: any) {
 
 async function request(method: string, url: string, headers: Record<string, string> = {}, body?: any) {
   await ready;
+  return handle(method, url, headers, body);
+}
+async function handle(method: string, url: string, headers: Record<string, string> = {}, body?: any) {
   let file: any;
   if (body && typeof body === 'object' && '__file' in body) {
     file = { mimetype: body.mime || 'image/jpeg', filename: 'foto.jpg', file: { dataUrl: await shrink(body.__file), truncated: false } };
@@ -149,7 +166,16 @@ async function reset() {
   await ready;
   try { g.localStorage?.removeItem(KEY); } catch {}
   g.__BM_DB_BYTES = null; g.__BM_FILES = {};
-  resetDb(); persist();
+  resetDb();
+  if (SHOW) { await seed(); save(); } else persist();
+}
+/** Vorführ-App: als Kunde, Kurier oder Geschäft ansehen */
+async function signIn(who: keyof typeof SHOW_ACCOUNTS) {
+  const r = await request('POST', '/api/auth/login', {}, { email: SHOW_ACCOUNTS[who], password: SHOW_PASSWORD });
+  if (!r.body?.token) return false;
+  save();
+  g.localStorage?.setItem('bringmove.token', r.body.token);
+  return true;
 }
 
-g.BringMoveDemo = { ready, request, reset, demo: true };
+g.BringMoveDemo = { ready, request, reset, signIn, demo: true };

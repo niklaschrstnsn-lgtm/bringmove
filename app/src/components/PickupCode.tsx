@@ -38,7 +38,7 @@ function useShareCode(o: Order) {
     try { const r = await Share.share({ message: msg }); if (r?.action !== Share.dismissedAction) await remember(o); } // im Browser kommt keine Rückgabe
     catch (e) {
       if ((e as Error)?.name === 'AbortError') return; // Teilen-Menü wieder geschlossen
-      try { await (globalThis as any).navigator?.clipboard?.writeText(msg); showToast({ title: 'Nachricht kopiert', text: easy.on ? 'Sie können sie jetzt in eine Nachricht einfügen.' : 'Füge sie im Chat mit dem Verkäufer ein.' }); }
+      try { await (globalThis as any).navigator?.clipboard?.writeText(msg); await remember(o); showToast({ title: 'Nachricht kopiert', text: easy.on ? 'Sie können sie jetzt in eine Nachricht einfügen.' : 'Füge sie im Chat mit dem Verkäufer ein.' }); }
       catch { showToast({ title: 'Teilen nicht möglich', text: `Dein Abholcode: ${o.pickupCode}` }); }
     }
   };
@@ -81,11 +81,10 @@ export const ActivePill = ({ done }: { done?: boolean }) => <View style={{ flexD
   <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={14} color="#fff" strokeWidth={3} /></View>
   <T w="bold" size={13.5} color={C.green}>{done ? 'Erledigt' : 'Auftrag aktiv'}</T></View>;
 
-/** Oben im Auftrag (Vorlage des Eigentümers 31.12.2026): Logo + „Auftrag aktiv“, Schloss, „Abholcode teilen“, Code in weißer Karte, Teilen und Kopieren */
+/** Oben im Auftrag (Vorlage des Eigentümers 31.12.2026): Logo + „Auftrag aktiv“, Schloss, „Abholcode teilen“, Code in weißer Karte, ein Knopf zum Teilen, einer zum Kurier (Wunsch Eigentümer 01.01.2027) */
 export function PickupCodeTask({ o }: { o: Order }) {
-  const share = useShareCode(o), own = useEasyWords(o), { showToast } = useSession(), [copied, setCopied] = useState(false);
+  const share = useShareCode(o), own = useEasyWords(o);
   if (own) return <Task icon="lock" title={own.title} text={own.text}><CodeShow code={o.pickupCode!} /><CopyCode code={o.pickupCode!} />{own.own ? <Button label="Verstanden" onPress={() => { void remember(o); }} /> : <><Button label="Code verschicken" onPress={share} /><LinkBtn label="Schon weitergegeben" onPress={() => { void remember(o); }} /></>}</Task>;
-  const copy = async () => { try { await (globalThis as any).navigator.clipboard.writeText(o.pickupCode!); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { showToast({ title: 'Kopieren nicht möglich', text: `Dein Abholcode: ${o.pickupCode}` }); } };
   return (
     <View accessibilityLabel="Deine nächste Aufgabe: Abholcode teilen" style={{ backgroundColor: C.soft, borderRadius: R.card, padding: 16, gap: 14, borderWidth: 1, borderColor: line('#DCE6FA'), overflow: 'hidden' }}>
       <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width: 120, height: 40, borderTopLeftRadius: R.card, borderTopWidth: 5, borderLeftWidth: 5, borderColor: C.accent }} />
@@ -100,10 +99,7 @@ export function PickupCodeTask({ o }: { o: Order }) {
         <CodeShow code={o.pickupCode!} />
       </View>
       <BigBtn filled icon="send" label="Abholcode teilen" onPress={() => void share()} />
-      <BigBtn icon={copied ? 'check' : 'copy'} label={copied ? 'Kopiert' : 'Code kopieren'} onPress={() => void copy()} />
-      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' }}><Icon name="help" size={16} color={C.navySoft} /><T size={13.5} color={C.navySoft}>Du kannst den Code jederzeit erneut teilen.</T></View>
       <SendToCourier o={o} />
-      <LinkBtn label="Schon verschickt" onPress={() => { void remember(o); }} />
     </View>
   );
 }
@@ -123,8 +119,8 @@ export function PickupCodeCard({ o }: { o: Order }) {
   if (own) return <Card padded style={{ gap: 4 }}><T w="bold" size={16} color={C.navy}>Abholcode</T><CodeShow code={o.pickupCode!} /><CopyCode code={o.pickupCode!} />{o.pickup.codeVia === 'customer' ? <><T size={13.5}>{own.text}</T>{!own.own && <Button label="Code noch einmal verschicken" kind="outline" onPress={share} />}</>
     : <T size={13.5}>{`Per SMS an ${o.pickup.sellerName || 'die Person vor Ort'} gesendet. ${driver} braucht ihn bei der Abholung.`}</T>}{!own.own && <SendToCourier o={o} />}</Card>;
   return (
-    <Card padded style={{ gap: 4 }}><T w="bold" size={16} color={C.navy}>Abholcode für den Verkäufer</T><CodeShow code={o.pickupCode!} /><CopyCode code={o.pickupCode!} />{o.pickup.codeVia === 'customer'
-      ? <>{!o.pickupCodeSent && <T size={13.5}>Der Verkäufer braucht diesen Code. Er nennt ihn {driver} bei der Übergabe.</T>}<Button label="Code noch einmal an Verkäufer schicken" kind="outline" onPress={share} /></>
+    <Card padded style={{ gap: 4 }}><T w="bold" size={16} color={C.navy}>Abholcode für den Verkäufer</T><CodeShow code={o.pickupCode!} />{o.pickup.codeVia === 'customer'
+      ? <>{!o.pickupCodeSent && <T size={13.5}>Der Verkäufer braucht diesen Code. Er nennt ihn {driver} bei der Übergabe.</T>}<Button label="Code erneut teilen" kind="outline" onPress={share} /></>
       : <T size={13} color={C.muted}>Per SMS an {o.pickup.sellerName || 'den Verkäufer'} gesendet. {driver} braucht ihn bei der Abholung.</T>}<SendToCourier o={o} /></Card>
   );
 }

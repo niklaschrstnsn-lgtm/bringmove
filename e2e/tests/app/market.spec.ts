@@ -63,9 +63,24 @@ test('Marktplatz: verkaufen, suchen, merken, Preis vorschlagen, kaufen (privat),
   await btn(page, 'Merken').click();
   await expect(btn(page, 'Von der Merkliste entfernen')).toBeVisible();
   await btn(page, 'Angebot abgeben').click();
+  // Preisregler: beginnt beim Verkäuferpreis, Einschätzung folgt dem Abstand, Ungültiges lässt sich nicht senden
+  const regler = page.getByRole('slider', { name: 'Preis einstellen' }).filter({ visible: true });
+  await expect(btn(page, /^Für .* nehmen$/)).toBeVisible();
+  await expect(page.getByText(/Verkäuferpreis erreicht/).filter({ visible: true })).toBeVisible();
+  await regler.press('ArrowLeft');
+  await expect(page.getByText(/Gute Ausgangslage/).filter({ visible: true })).toBeVisible();
+  await regler.click({ position: { x: 5, y: 22 } });
+  await expect(page.getByText(/Eher geringe Chance/).filter({ visible: true })).toBeVisible();
+  await fill(page, 'Dein Angebot', '999');
+  await expect(btn(page, 'Angebot senden')).toBeDisabled();
   await fill(page, 'Dein Angebot', '70');
-  await btn(page, 'Angebot senden').click();
+  await expect(page.getByText(/%/).filter({ visible: true })).toHaveCount(0);
+  await btn(page, /^70,00\s€ anbieten$/).click();
   await expect(page.getByText('Angebot gesendet').filter({ visible: true }).first()).toBeVisible();
+  await btn(page, 'Angebot abgeben').click();
+  await expect(page.getByText('Dieses Angebot hast du schon gesendet.').filter({ visible: true })).toBeVisible();
+  await expect(btn(page, 'Angebot senden')).toBeDisabled();
+  await btn(page, 'Abbrechen').click();
   await back(page);
   await logout(page);
 

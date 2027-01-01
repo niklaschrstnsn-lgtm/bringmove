@@ -9,6 +9,8 @@ import { C } from '@/lib/theme';
 
 type Pt = { lat: number; lng: number };
 const TILE = 256;
+/** Die Vorführ-App hat kein Netz und zeichnet ihre Karte selbst (demo/vorfuehr-karte.js) */
+export const tileUrl = (z: number, x: number, y: number): string => (globalThis as any).__BM_TILE?.(z, x, y) ?? `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
 const project = (p: Pt, z: number) => {
   const s = TILE * 2 ** z, r = (p.lat * Math.PI) / 180;
   return { x: ((p.lng + 180) / 360) * s, y: ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * s };
@@ -67,7 +69,7 @@ export function LiveMap({ pickup, drop, driver, heading, route = [], target = 'd
         onResponderGrant={e => setDrag({ x0: e.nativeEvent.pageX, y0: e.nativeEvent.pageY, dx: 0, dy: 0 })}
         onResponderMove={e => { const { pageX, pageY } = e.nativeEvent; setDrag(d => d && { ...d, dx: pageX - d.x0, dy: pageY - d.y0 }); }}
         onResponderRelease={endDrag} onResponderTerminate={endDrag}>
-        {tiles.map(t => <Image key={`${z}-${t.x}-${t.y}`} source={{ uri: `https://tile.openstreetmap.org/${z}/${t.x}/${t.y}.png` }} style={{ position: 'absolute', left: t.x * TILE - left, top: t.y * TILE - top, width: TILE, height: TILE }} />)}
+        {tiles.map(t => <Image key={`${z}-${t.x}-${t.y}`} source={{ uri: tileUrl(z, t.x, t.y) }} style={{ position: 'absolute', left: t.x * TILE - left, top: t.y * TILE - top, width: TILE, height: TILE }} />)}
         {!!width && <Svg width={width} height={height} style={{ position: 'absolute', left: 0, top: 0 }}>
           {route.length > 1 && <Polyline points={line(route)} fill="none" stroke={C.fill} strokeOpacity={solid ? 0.8 : 0.45} strokeWidth={solid ? 7 : 5} strokeDasharray={solid ? undefined : '2 9'} strokeLinecap="round" strokeLinejoin="round" />}
           {/* Abholung (grün) und Ziel (dunkelblau, Fahne) */}
@@ -90,7 +92,7 @@ export function LiveMap({ pickup, drop, driver, heading, route = [], target = 'd
         {view !== 'all' && <MapPill label="Ganze Strecke" onPress={() => setMode('all')} />}
       </View>
       <Pressable onPress={() => Linking.openURL('https://www.openstreetmap.org/copyright')} style={{ position: 'absolute', right: 0, top: 0, backgroundColor: 'rgba(255,255,255,0.85)', paddingHorizontal: 6, paddingVertical: 2, borderBottomLeftRadius: 6 }} accessibilityRole="link">
-        <T size={10} color="#535D78">© OpenStreetMap-Mitwirkende</T>
+        <T size={10} color="#535D78">{(globalThis as any).__BM_TILE ? 'Beispielkarte' : '© OpenStreetMap-Mitwirkende'}</T>
       </Pressable>
     </View>
   );

@@ -1,6 +1,7 @@
 /* Marktplatz: ein Inserat – Fotos, Preis, Verkäufer, Angebot abgeben oder zum Preis nehmen (private Zahlung), Nachricht, Merken, Melden.
  * Für die Verkäuferin/den Verkäufer: Kaufanfragen und Preisvorschläge, Bearbeiten, Verkauft, Verlängern, Löschen. */
-import { useState, type ReactNode } from 'react';
+import { OfferPrice, offerProblem, offerText, parseOffer } from '@/components/OfferPrice';
+import { useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -84,6 +85,7 @@ export default function ItemScreen() {
   const [privateOk, setPrivateOk] = useState(false);
   const [payPick, setPayMode] = useState<'platform' | 'private'>('platform');
   const [amount, setAmount] = useState('');
+  const sending = useRef(false);
   const [reason, setReason] = useState('');
   const [details, setDetails] = useState('');
   const [promo, setPromo] = useState<PromoKind>('top');
@@ -92,7 +94,7 @@ export default function ItemScreen() {
   if (q.isError) return <Screen header={<HeaderSub title="Inserat" />}><Info tone="grey">{q.error instanceof Error ? q.error.message : 'Dieses Inserat ist nicht mehr verfügbar.'}</Info></Screen>;
   if (!q.data) return <Screen header={<HeaderSub title="Inserat" />}><Loading /></Screen>;
   const i = q.data;
-  const open = (k: SheetKind) => { setError(null); if (k === 'buy') { setHandover(i.pickup ? 'pickup' : 'bringmove'); setPrivateOk(false); } setSheet(k); };
+  const open = (k: SheetKind) => { setError(null); if (k === 'offer') setAmount(offerText(i.myOffer?.status === 'pending' ? i.myOffer.amount : i.price)); if (k === 'buy') { setHandover(i.pickup ? 'pickup' : 'bringmove'); setPrivateOk(false); } setSheet(k); };
   /** Gäste sehen alles, handeln aber erst mit Konto; danach geht es bei diesem Inserat weiter. Melden bleibt ohne Konto möglich */
   const needLogin = (text: string) => { if (token) return false; askAccount({ text, weiter: `/market/item/${i.id}` }); return true; };
   const contact = async () => { if (needLogin('Zum Schreiben brauchst du ein Konto, damit dir geantwortet werden kann.')) return; const r = await run(() => post<{ thread: string }>(`/market/items/${i.id}/contact`)); if (r) router.push(`/chat/${encodeURIComponent(r.thread)}`); };
@@ -103,8 +105,16 @@ export default function ItemScreen() {
   const platform = i.priceType !== 'free' && payMode === 'platform';
   const buyTotal = platform ? Math.round((buyPrice + marketFee(buyPrice)) * 100) / 100 : buyPrice;
   const buy = async () => { const p = await run(() => post<{ id: string }>(`/market/items/${i.id}/buy`, { handover, paymentMode: i.priceType === 'free' ? 'private' : payMode, acceptPrivate: privateOk }), { title: 'Kaufanfrage gesendet', text: 'Der Verkäufer wird benachrichtigt.' }); if (p) { setSheet(null); router.push(`/market/purchase/${p.id}`); } };
-  /** Voller Preis oder mehr: gleich zur Kaufanfrage, dort steht der Preis des Inserats */
-  const offer = async () => { if (Number(amount.replace(',', '.')) >= i.price) { open('buy'); return; } if (await run(() => post(`/market/items/${i.id}/offers`, { amount }), { title: 'Angebot gesendet', text: 'Du bekommst Bescheid, sobald der Verkäufer antwortet.' })) { setSheet(null); setAmount(''); void q.refetch(); } };
+  /** Genau der Preis: gleich zur Kaufanfrage. Darunter: Preisvorschlag wie bisher. `sending` fängt den Doppeltipp ab */
+  const sent = i.myOffer?.status === 'pending' && parseOffer(amount) === i.myOffer.amount;
+  const offerWhy = offerProblem(amount, i.price) ?? (sent ? 'Dieses Angebot hast du schon gesendet.' : null);
+  const offer = async () => {
+    if (offerWhy || sending.current) return;
+    if (parseOffer(amount)! >= i.price) { open('buy'); return; }
+    sending.current = true;
+    try { if (await run(() => post(`/market/items/${i.id}/offers`, { amount }), { title: 'Angebot gesendet', text: 'Du bekommst Bescheid, sobald der Verkäufer antwortet.' })) { setSheet(null); void q.refetch(); } }
+    finally { sending.current = false; }
+  };
   const report = async () => { if (await run(() => post('/market/reports', { targetType: 'item', targetId: i.id, reason, details }), { title: 'Danke für deine Meldung', text: 'Unser Team prüft das Inserat.' })) { setSheet(null); setReason(''); setDetails(''); } };
   const decide = (f: MarketOffer, a: 'accept' | 'decline') => { void run(() => post(`/market/offers/${f.id}/${a}`), { title: a === 'accept' ? 'Preisvorschlag angenommen' : 'Preisvorschlag abgelehnt' }).then(() => q.refetch()); };
   const markSold = async () => { if (await run(() => post(`/market/items/${i.id}/sold`), { title: 'Als verkauft markiert', text: 'Du findest den Artikel unter „Verkäufe“.' })) { setSheet(null); void q.refetch(); } };
@@ -216,13 +226,9 @@ export default function ItemScreen() {
         <ErrorText>{error}</ErrorText>
       </Sheet>
       <Sheet visible={sheet === 'offer'} onClose={() => setSheet(null)} title="Angebot abgeben"
-        actions={<><Button label="Angebot senden" why="Gib zuerst deinen Preis ein." disabled={!amount} loading={busy} onPress={offer} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
-        <Pressable onPress={() => open('buy')} accessibilityRole="button" accessibilityLabel={`Für ${money(i.price)} nehmen`} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: R.field, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? C.soft2 : C.soft })}>
-          <Icon name="check" size={22} color={C.blue} /><View style={{ flex: 1 }}><T w="semibold" color={C.navy}>Für {money(i.price)} nehmen</T><T size={13.5} color={C.muted}>Preis passt: Abholung oder Lieferung wählen</T></View><Icon name="right" size={18} />
-        </Pressable>
-        <T w="semibold" color={C.navy}>Oder nenn deinen Preis</T>
-        <Field label="Dein Angebot" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" suffix="€" />
-        <T size={13.5} color={C.muted}>Der Verkäufer hat {meta.data?.offerHours ?? 48} Stunden Zeit zu antworten.</T>
+        actions={<><Button label={offerWhy ? 'Angebot senden' : parseOffer(amount)! >= i.price ? `Für ${money(i.price)} nehmen` : `${money(parseOffer(amount)!)} anbieten`} why={!amount.trim() || sent ? offerWhy : undefined} disabled={!!offerWhy} loading={busy} onPress={offer} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
+        <OfferPrice price={i.price} value={amount} onChange={v => { setError(null); setAmount(v); }} />
+        <T size={13.5} color={C.muted}>Der Verkäufer hat {meta.data?.offerHours ?? 48} Stunden Zeit zu antworten.{i.myOffer?.status === 'pending' && !sent ? ' Dein neues Angebot ersetzt das bisherige.' : ''}</T>
         <ErrorText>{error}</ErrorText>
       </Sheet>
       <Sheet visible={sheet === 'report'} onClose={() => setSheet(null)} title="Inserat melden"
