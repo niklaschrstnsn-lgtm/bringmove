@@ -75,6 +75,11 @@ test('Untere Leiste: Der helle Fleck gleitet zum aktiven Punkt, wischen über di
 test('Menü erklärt, wie BringMove im ganzen Bildschirm öffnet', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1' })); // nur im Handy-Browser zu sehen
   await open(page, { contact: false }); await register(page, 'customer', { first: 'Volker', last: 'Voll', email: email('voll') });
+  // Karte auf der Startseite: Anleitung öffnen, wegtippen
+  const card = page.getByText('BringMove aufs Handy holen').filter({ visible: true });
+  await btn(page, 'So geht’s').scrollIntoViewIfNeeded(); if (process.env.DESIGN_SHOTS) await page.screenshot({ path: `${process.env.DESIGN_SHOTS}/karte.png` });
+  await btn(page, 'So geht’s').click(); await expect(page.getByText(/Öffne BringMove ab jetzt über das Symbol/).filter({ visible: true }).last()).toBeVisible(); await btn(page, 'Verstanden').click();
+  await btn(page, 'Hinweis zum Installieren schließen').click(); await expect(card).toHaveCount(0);
   await btn(page, 'Menü öffnen').click(); await btn(page, 'Ganzer Bildschirm').click(); await expect(page.getByText(/Öffne BringMove ab jetzt über das Symbol/).filter({ visible: true }).last()).toBeVisible();
   await page.waitForTimeout(400); if (process.env.DESIGN_SHOTS) await page.screenshot({ path: `${process.env.DESIGN_SHOTS}/voll.png` }); await btn(page, 'Verstanden').click(); await expect(page.getByText(/Öffne BringMove ab jetzt/).filter({ visible: true })).toHaveCount(0);
 });

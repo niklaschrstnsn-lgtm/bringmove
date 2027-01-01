@@ -17,7 +17,7 @@ const HINT: Record<'denied' | 'ios-install' | 'unsupported', string> = {
   unsupported: 'Dieser Browser unterstützt keine Mitteilungen. Wir schicken dir ungelesene Meldungen per E-Mail.',
 };
 
-export function PushCard({ variant = 'settings', text }: { variant?: 'settings' | 'prompt'; text?: string }) {
+export function PushCard({ variant = 'settings', text, noInstall }: { variant?: 'settings' | 'prompt'; text?: string; noInstall?: boolean }) {
   const key = useWebPushKey();
   const { showToast } = useSession();
   const [state, setState] = useState<WebPushState | null>(null);
@@ -39,7 +39,7 @@ export function PushCard({ variant = 'settings', text }: { variant?: 'settings' 
   const off = async () => { setBusy(true); try { await disableWebPush(); } finally { setState(await webPushState()); setBusy(false); } };
 
   if (variant === 'prompt') {
-    if (hidden || (state !== 'off' && state !== 'ios-install')) return null;
+    if (hidden || (state !== 'off' && state !== 'ios-install') || (noInstall && state === 'ios-install')) return null; // noInstall: Die Seite zeigt schon die Installier-Karte
     const dismiss = () => { setHidden(true); void storage.set(DISMISS, String(Date.now())); };
     return (
       <Card padded style={{ gap: 10, backgroundColor: C.soft, borderColor: line('#D6E0F5') }}>

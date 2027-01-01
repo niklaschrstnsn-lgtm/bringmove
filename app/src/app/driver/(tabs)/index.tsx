@@ -24,6 +24,7 @@ import { ContactCheck } from '@/components/ContactCheck';
 import { JobFacts } from '@/components/JobFacts';
 import { TradeUploadCard } from '@/components/TradeInfo';
 import { PushCard } from '@/components/PushCard';
+import { InstallCard } from '@/components/InstallCard';
 import { ago, dmy, money, carryShort, isoDate, sizeName } from '@/lib/format';
 
 export function JobCard({ o }: { o: Order }) {
@@ -154,7 +155,8 @@ export default function DriverHome() {
   const pushPrompt = <>
     {me && <PlateNotice me={me} />}{me && <LimitNotice me={me} />}{me && <IdentityNotice me={me} />}
     {me && !me.employer && <ContactCheck me={me} what="Angebote abzugeben und Geld zu bekommen" />}
-    <PushCard variant="prompt" text="Erfahre sofort von neuen Aufträgen in deiner Nähe – auch wenn BringMove geschlossen ist." />
+    <InstallCard />
+    <PushCard variant="prompt" noInstall text="Erfahre sofort von neuen Aufträgen in deiner Nähe – auch wenn BringMove geschlossen ist." />
   </>;
   const locked = (t: string) => <OnlineCard online={false} locked={t} />;
   const setOnline = (v: boolean) => run(() => post('/driver/online', { online: v }), { title: v ? 'Du bist online' : 'Du bist offline', text: v ? 'Du erhältst jetzt neue Anfragen.' : d?.workArea?.notifyOffline ? 'Neue Aufträge melden wir dir weiter, weil du das eingeschaltet hast.' : 'Neue Aufträge melden wir dir nicht. Ansehen kannst du sie weiter.' });
