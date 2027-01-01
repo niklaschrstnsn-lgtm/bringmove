@@ -65,7 +65,7 @@ test('Nach der Buchung: Auftragsseite mit Abholcode als erster Aufgabe, auch auf
   await btn(page, 'Navigation starten').click();
   await expect(page).toHaveURL(/driver\/nav\//);
   await expect(btn(page, 'Navigation starten')).toHaveCount(0); // Übergang fertig
-  await arrive(page, 'Ich bin am Abholort');
+  await arrive(page, 'Am Abholort angekommen');
   await btn(page, 'Ja, ich bin schon da').click();
   await expect(btn(page, 'Abholung bestätigen')).toBeVisible();
   expect(errors).toEqual([]);

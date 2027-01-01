@@ -51,7 +51,9 @@ export function LiveMap({ pickup, drop, driver, heading, route = [], target = 'd
   const center = () => {
     if (view === 'free') return { x: mid.x * size, y: mid.y * size };
     const ps = view === 'follow' ? [project(driver!, z)] : pts.map(p => project(p, z));
-    return { x: (Math.max(...ps.map(p => p.x)) + Math.min(...ps.map(p => p.x))) / 2, y: (Math.max(...ps.map(p => p.y)) + Math.min(...ps.map(p => p.y))) / 2 + 20 }; // etwas Platz für die Karte darunter
+    // Unter einem Hinweis oben rückt die eigene Position in die Mitte des freien Teils (bei gedrehter Karte macht das die Drehung selbst)
+    const below = view === 'follow' && !navi ? inset / 2 : 0;
+    return { x: (Math.max(...ps.map(p => p.x)) + Math.min(...ps.map(p => p.x))) / 2, y: (Math.max(...ps.map(p => p.y)) + Math.min(...ps.map(p => p.y))) / 2 + 20 - below }; // etwas Platz für die Karte darunter
   };
   const c = center(), cx = c.x - (drag?.dx ?? 0), cy = c.y - (drag?.dy ?? 0);
   const turned = navi && view === 'follow';

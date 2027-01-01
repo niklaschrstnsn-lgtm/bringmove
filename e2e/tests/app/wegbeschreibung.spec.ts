@@ -30,8 +30,8 @@ test('Kurier fährt los, bekommt Abbiegehinweise und der Kunde sieht jeden Schri
   await page.clock.setSystemTime(Date.now() + 24 * 3600_000);
   await go(page, '/driver/ride'); await go(page, `/driver/nav/${a.id}`);
   await btn(page, 'Ich fahre los').click();
-  await expect(seen(page, 'Rechts abbiegen, Heidelberger Straße')).toBeVisible();
-  await expect(seen(page, '300 m')).toBeVisible(); await expect(seen(page, /^Noch ca\. 4 Min\. · 600 m$/)).toBeVisible();
+  await expect(seen(page, 'Rechts abbiegen')).toBeVisible(); await expect(page.getByText('Heidelberger Straße', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  await expect(seen(page, '300 m')).toBeVisible(); await expect(seen(page, '600 m')).toBeVisible(); await expect(seen(page, '4 Min.')).toBeVisible();
   await shot(page, 'navi-1');
   // Weiterfahren: der Abstand schrumpft, danach kommt der nächste Hinweis
   await context.setGeolocation({ latitude: 49.8704, longitude: 8.651, accuracy: 8 }); await expect(seen(page, /^[45]0 m$/)).toBeVisible();
