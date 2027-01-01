@@ -46,7 +46,10 @@ kurier: [...wischer(5, 10.4, 14.15, 23.4, 27.3, 30.4, 38.8, 42.9),
   [14.55, 'plopp', -22, -.4, C6], [18.5, 'gut', -26, 0, C6], [20.15, 'plopp', -22, -.3, C6], [21.2, 'plopp', -22, -.3, E6], [22.05, 'plopp', -22, .4, G6], // Privat, Grenze, Auto, Fahrrad, zu Fuß
   [23.8, 'plopp', -22, .4, C6], [27.8, 'hinweis', -25, 0], [29.95, 'gut', -26, .3, G5],                                                  // Gewerbe, Karte
   [33.2, 'kamera', -17, 0], [33.5, 'gut', -26, -.3, E6], ...code([35.68, 35.85, 36.01, 36.18, 36.34, 36.51]), [36.85, 'gut', -25, 0, G6], // Foto, Code
-  [40.77, 'aufsetzen', -17, 0], [40.8, 'gut', -26, 0, C6], [43.1, 'schimmer', -25, 0]] };                                                  // 0 €, Schluss
+  [40.77, 'aufsetzen', -17, 0], [40.8, 'gut', -26, 0, C6], [43.1, 'schimmer', -25, 0]],
+bewegt: [...wischer(5.98, 8.64, 11.27, 15.42, 18.12, 20.3),
+  [.02, 'aufsetzen', -19, 0], [1.2, 'flug', -22, -.6], [1.95, 'aufsetzen', -20, 0], [6.1, 'schimmer', -26, 0], [7.6, 'tippen', -21, 0], [8.2, 'gut', -26, .2, E6],   // Schrank, Waschmaschine, Logo, Anfrage
+  [10.1, 'tippen', -20, 0], [13.3, 'plopp', -23, -.3, C6], [13.95, 'plopp', -23, .3, E6], [14.7, 'plopp', -23, 0, G6], [16.4, 'klingel', -27, .1], [20.45, 'schimmer', -25, 0]] };                                                  // 0 €, Schluss
 export function geraeusche(datei, dauer, film) {
   const n = Math.round(dauer * SR), L = new Float32Array(n), R = new Float32Array(n);
   for (const [t, art, db, seite, wert] of PLAN[film]) {

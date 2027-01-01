@@ -1,6 +1,6 @@
 # Sprechertexte der Filme
 
-Zwei Filme, gleicher Baukasten (`film.html`): **Vorstellung** (Startseite) und **Kurier** (Seite `/fahrer/`). Schnitt und Untertitel stehen je Film in `szenen/<film>.js`, die Stimme in `szenen/<film>.mp3`.
+Drei Filme, gleicher Baukasten (`film.html`): **Vorstellung** (Startseite), **Kurier** (Seite `/fahrer/`) und **Bewegt** (Werbespot, 22 Sekunden). Schnitt und Untertitel stehen je Film in `szenen/<film>.js`, die Stimme in `szenen/<film>.mp3`.
 
 ## Vorstellung
 
@@ -68,3 +68,16 @@ Damit der Schlussakkord auf das Filmende fällt, werden für die Vorstellung sec
 `ffmpeg -i musik.mp3 -filter_complex "[0:a]asplit[a][b];[a]atrim=0:31.761,asetpts=PTS-STARTPTS[x];[b]atrim=17.293,asetpts=PTS-STARTPTS[y];[x][y]acrossfade=d=0.06:c1=qsin:c2=qsin,adelay=650:all=1" musik-vorstellung.wav`
 `ffmpeg -i musik.mp3 -filter_complex "[0:a]asplit[a][b];[a]atrim=0:9.486,asetpts=PTS-STARTPTS[x];[b]atrim=21.465,asetpts=PTS-STARTPTS[y];[x][y]acrossfade=d=0.06:c1=qsin:c2=qsin" musik-kurier.wav`
 Danach `MUSIK=musik-kurier.wav node marketing/vorstellung/bauen.mjs quer --film=kurier --ton` und dasselbe mit `hoch` und dem anderen Film. Beim Sprechen liegt die Musik etwa 16 dB unter der Stimme.
+
+## Bewegt (Werbespot)
+Stimme „Jessica“ (Eleven v4) vom Eigentümer, 01.01.2027, Datei `szenen/bewegt.mp3`. App-Aufnahmen: `cd e2e && NUR=transport,markt,gruppe npx playwright test -c werbung.config.ts film -g "Spot:"`. Der Schrank (`ebenen/schrank-v.webp`) ist gezeichnet, bis ein Foto da ist.
+
+1. Der Schrank muss weg.
+2. Die Waschmaschine muss her.
+3. Und wer hilft beim Tragen?
+4. BringMove!
+5. Transport anfragen.
+6. Im Marktplatz kaufen und verkaufen.
+7. In Gruppen aus Darmstadt und Umgebung tauschen, verschenken und fragen.
+8. Eine App für alles, was bewegt werden will.
+9. BringMove. Menschen verbinden. Dinge bewegen.

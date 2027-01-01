@@ -219,3 +219,39 @@ test('Geschäftsseite', async ({ page }) => {
   await wurzel.evaluate(h => { h.scrollTop = 0; }); await page.waitForTimeout(500);
   const r = new Rolle(page, 'laden'); await r.halt(.4); await r.scrollen(4.2, hoehe * .78, wurzel); await r.halt(.4);
 });
+
+/* ---------- Werbespot „Bewegt“: Marktplatz und Gruppen ---------- */
+test('Spot: Marktplatz und Gruppen', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('bringmove.preview.market', '1'));
+  await page.goto('/'); await page.waitForFunction(() => (globalThis as any).BringMoveDemo); await page.evaluate(() => (globalThis as any).BringMoveDemo.ready);
+  const lena = await account(page, 'customer', 'Lena', 'Becker'), tim = await account(page, 'customer', 'Tim', 'Fischer'), sophie = await account(page, 'customer', 'Sophie', 'Klein');
+  const pic = (t: string, f: string) => upload(page, t, `kategorien/${f}.webp`);
+  for (const [t, title, description, category, price, f, size] of [
+    [tim, 'Esstisch aus Holz', 'Massiv, mit leichten Spuren.', 'moebel', 90, 'k-tisch', 'M'], [sophie, 'Damenfahrrad, 28 Zoll', 'Fährt gut, Licht geht.', 'fahrrad', 120, 'k-fahrrad', 'M'],
+    [tim, 'Waschmaschine', 'Läuft einwandfrei.', 'haushalt', 110, 'k-waschmaschine', 'L'], [sophie, 'Blauer Samtsessel', 'Sehr bequem.', 'moebel', 65, 'k-sessel', 'M'],
+    [tim, 'Sofa, 3-Sitzer', 'Aus einem Haushalt ohne Haustiere.', 'moebel', 180, 'k-sofa', 'L'],
+  ] as const) await api(page, 'POST', '/market/items', t, { title, description, category, condition: 'good', priceType: 'negotiable', price, zip: '64285', size, pickup: true, bringmove: true, imageIds: [await pic(t, f)] });
+  for (const t of [tim, sophie, lena]) await api(page, 'POST', '/groups/darmstadt/join', t, { adult: true });
+  for (const [t, kind, title, text, topic, f] of [
+    [tim, 'help', 'Wer kennt eine gute Fahrradwerkstatt?', 'Meine Schaltung springt. Habt ihr einen Tipp in Darmstadt?', 'bike', ''],
+    [tim, 'gift', 'Esstisch zu verschenken', 'Wir ziehen um und brauchen ihn nicht mehr.', 'furniture', 'k-tisch'],
+    [sophie, 'wanted', 'Tausche Sessel gegen Schreibtisch', 'Der Sessel ist gut erhalten. Ich suche einen kleinen Schreibtisch.', 'furniture', 'k-sessel'],
+  ] as const) { await api(page, 'POST', '/groups/darmstadt/posts', t, { kind, title, text, topic, place: 'Darmstadt', photoIds: f ? [await pic(t, f)] : [] }); await page.waitForTimeout(40); }
+  for (const t of [lena, tim, sophie]) await api(page, 'POST', '/notifications/read-all', t);
+  await as(page, lena, '/');
+  const will = (n: string) => !NUR || NUR.includes(n);
+  if (will('transport')) { // Startseite: „Kleiderschrank“ eintippen, dann geht die Anfrage auf
+    await page.waitForTimeout(5000); const r = new Rolle(page, 'transport'), f = page.getByRole('textbox').filter({ visible: true }).first(), wort = 'Kleiderschrank'; await r.halt(.2); await r.tipp(f, undefined, 2); let da = 0;
+    await r.lauf(.7, async p => { const n = Math.round(wort.length * p); if (n > da) { da = n; await f.fill(wort.slice(0, n)); } }); await r.halt(.1);
+    await f.press('Enter'); await btn(page, /^Transport für/).click(); await expect(seen(page, 'Schritt 1 von 4').first()).toBeVisible(); await page.waitForTimeout(900); await r.halt(1.4);
+  }
+  if (will('markt')) {
+    await page.getByRole('tab', { name: 'Markt' }).filter({ visible: true }).last().click(); await expect(seen(page, 'Sofa, 3-Sitzer').first()).toBeVisible(); await page.waitForTimeout(6000);
+    const r = new Rolle(page, 'markt'); await r.halt(.3); await r.scrollen(1.5, 420, await scroller(page)); await r.halt(.2);
+    await r.tipp(page.getByText('Blauer Samtsessel').filter({ visible: true }).last()); await page.waitForTimeout(1500); await r.halt(1);
+  }
+  if (will('gruppe')) {
+    await as(page, lena, '/groups/darmstadt'); await expect(seen(page, 'Esstisch zu verschenken').first()).toBeVisible(); await page.waitForTimeout(6000);
+    const r = new Rolle(page, 'gruppe'), s = await scroller(page), h = await s.evaluate(e => e.scrollHeight - e.clientHeight); await r.halt(.4); await r.scrollen(3.2, h, s); await r.halt(.6);
+  }
+});
