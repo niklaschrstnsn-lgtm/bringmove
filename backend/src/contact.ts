@@ -16,7 +16,7 @@ const PATTERNS: [RegExp, string][] = [
   [new RegExp(`${DIGIT}(?:[\\s,.-]*${DIGIT}){5,}`), 'Telefonnummer'],
   [/[^\s@]+@[^\s@]+\.[a-z]{2,}|\S+\s*(?:\(at\)|\[at\]|\{at\})\s*\S+|@\s?(?:gmail|gmx|web|outlook|hotmail|icloud|yahoo|t-online)\b/, 'E-Mail-Adresse'],
   [/https?:\/\/|\bwww\.|\b[a-z0-9-]{2,}\.(?:de|com|net|org|eu|app|info|io|me|link|shop|ly)\b/, 'Link'],
-  [/whats ?app|\bwapp\b|telegram|\bsignal\b|\binsta(?:gram)?\b|snapchat|facebook|messenger|discord|western union|\bvenmo\b|\brevolut\b/, 'Kontakt oder Zahlung außerhalb von BringMove'],
+  [/whats ?app|\bwapp\b|telegram|\b(?:ueber|auf|per|bei|via) signal\b|\bsignal[ -](?:nummer|app|messenger)\b|\binsta(?:gram)?\b|snapchat|facebook|messenger(?![ -]?(?:bag|tasche|rucksack|bike|rad\b))|discord|western union|\bvenmo\b|\brevolut\b/, 'Kontakt oder Zahlung außerhalb von BringMove'],
 ];
 /** Absprachen über das Bezahlen. Erlaubt, solange sich beide direkt bezahlen (config.directPay), sonst Umgehung */
 const PAY_TALK = [

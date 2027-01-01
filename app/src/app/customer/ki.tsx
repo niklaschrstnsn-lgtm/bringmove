@@ -5,12 +5,13 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Platform, Pressable, TextInput, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { post } from '@/lib/api';
+import { get, post, type Listing } from '@/lib/api';
 import { dayText } from '@/lib/draft';
 import { Redirect, router } from 'expo-router';
 import { AlarmNote } from '@/components/AiFill';
 import { ChatPhoto, type ItemIdea } from '@/components/ChatPhoto';
 import { HitList } from '@/components/HitList';
+import { ListingCard } from '@/components/ListingCard';
 import { Robot } from '@/components/Easy';
 import { MicButton } from '@/components/MicButton';
 import { Button, Icon, LinkBtn, Photo, Screen, T } from '@/components/ui';
@@ -101,9 +102,12 @@ export default function AiChat() {
     queryFn: () => post<{ couriers: number | null }>('/orders/fit', { size, helpers, weight: fields.weight ?? 'unknown', category: fields.assembly && fields.assembly !== 'none' ? 'Möbel' : '', assembly: fields.assembly ?? 'none',
       pickupFloor: fields.pickupFloor ?? 0, pickupElevator: !!fields.pickupLift, dropFloor: fields.dropFloor ?? 0, dropElevator: !!fields.dropLift, pickupZip: places.pickup.zip, dropZip: places.drop.zip, ...(fields.day && fields.slot ? { date: fields.day, slot: fields.slot } : {}) }) });
   const couriers = done ? fit.data?.couriers ?? null : null;
+  // Kuriere mit eigenem Festpreis, die zu Größe, Helfern und beiden Orten passen: echte, veröffentlichte Angebote, nie erfundene
+  const offers = useQuery({ queryKey: ['kioffers', size, places.pickup.zip], enabled: done && !!size && !!places.pickup.zip, staleTime: 30_000, queryFn: () => get<Listing[]>(`/listings?size=${size}&zip=${places.pickup.zip}`) });
+  const picks = done ? (offers.data ?? []).filter(l => l.bookable && !l.mine && !!l.driver && helpers <= l.helpers && (l.area === 'all' || l.area.some(a => a.zip === places.drop.zip))).slice(0, 3) : [];
   const where = (x: Places['pickup']) => [x.street, x.zip].filter(Boolean).join(', ');
   // Die Karte mit den Angaben ganz zeigen, sobald sie da ist
-  useEffect(() => { if (Platform.OS === 'web' && done) end.current?.scrollIntoView?.({ block: 'end', behavior: 'smooth' }); }, [done, couriers]);
+  useEffect(() => { if (Platform.OS === 'web' && done) end.current?.scrollIntoView?.({ block: 'end', behavior: 'smooth' }); }, [done, couriers, picks.length]);
   if (!me) return <Redirect href="/" />;
   if (!on) return <Redirect href={me.ai?.available ? '/ki-hilfe' : '/customer' as any} />;
 
@@ -153,8 +157,12 @@ export default function AiChat() {
       <T raw size={14.5} color={C.ink}>Abholung: {where(places.pickup)}</T>
       <T raw size={14.5} color={C.ink}>Lieferung: {where(places.drop)}</T>
       {!!fields.day && <T size={14.5} color={C.ink}>Wann: {dayText(fields.day)}{fields.slot ? `, ${fields.slot} Uhr` : ''}</T>}
-      {couriers != null && <T w="semibold" size={14.5} color={C.navy}>{couriers ? `${couriers} ${couriers === 1 ? 'Kurier' : 'Kuriere'} mit passendem Fahrzeug in der Gegend. Zugesagt hat noch niemand.` : 'Gerade ist kein passender Kurier gemeldet. Du kannst trotzdem abschicken.'}</T>}
+      {couriers != null && <T w="semibold" size={14.5} color={C.navy}>{couriers ? `${couriers} ${couriers === 1 ? 'Kurier' : 'Kuriere'} mit passendem Fahrzeug in der Gegend. Zugesagt hat noch niemand.` : picks.length ? 'Für eine Anfrage ist gerade kein Kurier gemeldet. Unten stehen Festpreise, abschicken kannst du trotzdem.' : 'Gerade ist kein passender Kurier gemeldet. Du kannst trotzdem abschicken.'}</T>}
       <T size={13} color={C.muted}>Stimmt etwas nicht? Schreib es einfach.</T>
+    </View>}
+    {!busy && picks.length > 0 && <View style={{ gap: 8 }}>
+      <T w="bold" size={15} color={C.navy}>Diese Kuriere passen und haben einen Festpreis</T>
+      {picks.map(l => <ListingCard key={l.id} l={l} onPress={() => { call.end(); router.push(`/listings/${l.id}` as any); }} />)}
     </View>}
     {!busy && <HitList hits={hits} onOpen={to => { call.end(); router.push(to as any); }} />}
     {wanted && !busy && <View style={{ gap: 8 }}>

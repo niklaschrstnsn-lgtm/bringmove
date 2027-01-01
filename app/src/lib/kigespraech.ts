@@ -3,7 +3,7 @@
  *  - Adressen liest die App selbst aus (addressIn). Die KI erfährt nur „vorhanden“, der Server bekommt die PLZ, um das Gebiet zu prüfen.
  *  - Am Ende wird daraus der Stand für die Übersicht (Data → reqFromTalk). Reine Regeln, ohne React. Test: e2e/tests/app/ki-gespraech.spec.ts */
 import type { ChatFields } from './ai';
-import { addressIn, type Data } from './gespraech';
+import { addressIn, STREET_KIND, type Data } from './gespraech';
 import { wayFor, type Way } from './wegweiser';
 
 /* ---------- „Sie“ → „du“ für die festen Texte aus wegweiser.ts ---------- */
@@ -52,14 +52,20 @@ const HOME = /\b(bei mir|zu mir|(zu|nach) hause|daheim|meine (eigene )?(adresse|
 const full = (s: Spot) => !!s.street && !!s.zip;
 const LEAD = /^(?:(?:lieferung|abholung|liefern|abholen|bringen|ziel|nach|zu|und|dann|bitte|an|die|adresse|ist)[\s:,]+)+/i;
 const tidy = (a: Spot): Spot => a.street ? { ...a, street: a.street.replace(LEAD, '').replace(/^./, c => c.toUpperCase()) } : a;
+/** Uhrzeiten sind keine Hausnummern („morgen um 15 Uhr“) */
+const noTimes = (s: string) => s.replace(/\b(?:um|gegen|ab|bis|von)?\s*\d{1,2}(?:[:.]\d\d)?\s*uhr\b/gi, ' ').replace(/\b(?:um|gegen) \d{1,2}(?:[:.]\d\d)?(?![\w\u00c0-\u024f])(?=\s*(?:[,.!?]|$))/gi, ' ').replace(/\s+/g, ' ').trim();
+/** Im freien Gespräch zählt nur, was wie eine Adresse aussieht („Ich habe 3 Kartons“ ist keine) */
+const looksStreet = (a: Spot, asked: boolean) => { const name = a.street!.replace(/\s+\d+\w?$/, ''); return asked || !!a.zip || STREET_KIND.test(name) || /^(am|im|an|auf|unter|ober|hinter|vor|zum|zur)\b/i.test(name); };
 /** Bis zu zwei Adressen aus einer Nachricht. asking: wonach die KI zuletzt gefragt hat */
 export function readPlaces(said: string, before: Places, asking: string | null | undefined, home?: { street: string; zip: string } | null): Places {
   const found: Spot[] = [];
-  const first = tidy(addressIn(said));
+  const told = noTimes(said), asked = asking === 'pickupAddress' || asking === 'dropAddress';
+  const read = (text: string): Spot => { const a = tidy(addressIn(text)); return a.street && !looksStreet(a, asked) ? { zip: a.zip } : a; };
+  const first = read(told);
   if (first.street || first.zip) {
     found.push(first);
-    const at = first.street ? said.indexOf(first.street.split(' ')[0]) : -1, rest = at >= 0 ? said.slice(at + first.street!.length) : '';
-    const second = rest ? tidy(addressIn(rest.replace(first.zip ?? '#', ' '))) : {};
+    const at = first.street ? told.indexOf(first.street.split(' ')[0]) : -1, rest = at >= 0 ? told.slice(at + first.street!.length) : '';
+    const second = rest ? read(rest.replace(first.zip ?? '#', ' ')) : {};
     if (second.street && second.street !== first.street) found.push(second);
   } else if (home && HOME.test(said) && (asking === 'pickupAddress' || asking === 'dropAddress')) found.push({ street: home.street, zip: home.zip });
   const side = sideIn(said);

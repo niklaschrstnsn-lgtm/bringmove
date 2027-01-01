@@ -2,7 +2,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { pointerFor } from '../../../app/src/lib/pointer';
 import { du, haveOf, readPlaces, searchFor, stopFor } from '../../../app/src/lib/kigespraech';
-import { back, btn, email, fill, itemBasics, logout, open, register, sell, skipBoost, verifyCustomer, watchErrors, withPhoto } from './helpers';
+import { back, btn, email, fill, itemBasics, logout, open, register, sell, skipBoost, verifyCustomer, watchErrors, withPhoto, onboardDriver } from './helpers';
 
 const seen = (page: Page, t: string | RegExp) => page.getByText(t).filter({ visible: true }).last();
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
@@ -57,6 +57,11 @@ test('Korrigierte Adresse: nur die genannte Seite ändert sich, bei Unklarheit w
   const a = readPlaces('Die Abholadresse ist falsch, richtig ist Rheinstraße 7', both, null); expect(a.pickup.street).toBe('Rheinstraße 7'); expect(a.drop).toEqual(both.drop);
   const b = readPlaces('Liefern doch lieber Rheinstraße 7', both, 'dropAddress'); expect(b.drop.street).toBe('Rheinstraße 7'); expect(b.pickup).toEqual(both.pickup);
   const c = readPlaces('Doch lieber Rheinstraße 7', both, null); expect(c.pickup).toEqual(both.pickup); expect(c.drop).toEqual(both.drop); expect(c.open?.street).toBe('Rheinstraße 7');
+  const none = { pickup: {}, drop: {} };
+  expect(readPlaces('Ich habe 3 Kartons', none, 'item')).toBe(none); expect(readPlaces('morgen um 15 Uhr', none, null)).toBe(none);
+  const two = readPlaces('Karton morgen um 15 Uhr, Rheinstraße 12, 64283 nach Heidelberger Straße 3, 64285', none, null);
+  expect([two.pickup.street, two.drop.street]).toEqual(['Rheinstraße 12', 'Heidelberger Straße 3']);
+  expect(readPlaces('Am Karlshof 4', none, null).pickup.street).toBe('Am Karlshof 4'); expect(readPlaces('Mathildenhöhe 1', none, 'pickupAddress').pickup.street).toBe('Mathildenhöhe 1');
   const d = readPlaces('Abholung', c, null); expect(d.pickup.street).toBe('Rheinstraße 7'); expect(d.drop).toEqual(both.drop); expect(d.open).toBeUndefined();
 });
 
@@ -157,4 +162,27 @@ test('Die App zeigt, was BringMove schon kann: im Chat, ohne die KI zu fragen', 
   await write(page, 'Ich kenne mich mit Apps nicht aus');
   await btn(page, 'Große, einfache Ansicht').click(); await expect(seen(page, 'Sind Sie sicher?')).toBeVisible();
   expect(sent).toHaveLength(0);
+});
+
+test('Am Ende schlägt der Chat passende Kuriere mit Festpreis vor', async ({ page }) => {
+  const errors = watchErrors(page);
+  await mistral(page, [() => ({ reply: 'Alles klar.', fields: { title: 'Karton', size: 'S', day: '2000-01-01', slot: '14:00–16:00' } })]);
+  await open(page);
+  await register(page, 'driver', { first: 'Fiona', last: 'Fahrer', email: email('kifahrer'), phone: '0151 11112222' });
+  await onboardDriver(page);
+  await btn(page, 'Angebot erstellen').click();
+  await withPhoto(page, () => btn(page, 'Foto von dir').click());
+  await withPhoto(page, () => btn(page, 'Dein Fahrzeug').click());
+  await fill(page, 'Titel', 'Kleintransport Darmstadt');
+  await fill(page, 'Festpreis', '40');
+  await btn(page, 'Veröffentlichen').click();
+  await expect(btn(page, 'Meine Festpreis-Angebote')).toBeVisible();
+  await logout(page);
+  await start(page, 'Ida', 'Karton morgen um 15 Uhr, Rheinstraße 12, 64283 nach Heidelberger Straße 3, 64285');
+  await expect(seen(page, 'Diese Kuriere passen und haben einen Festpreis')).toBeVisible();
+  await expect(page.getByLabel('Deine Angaben').filter({ visible: true })).toContainText('Abholung: Rheinstraße 12, 64283');
+  await expect(page.getByLabel('Deine Angaben').filter({ visible: true })).toContainText('Lieferung: Heidelberger Straße 3, 64285');
+  await expect(seen(page, '42,99 €')).toBeVisible(); await shot(page, 'kuriere');
+  await seen(page, 'Kleintransport Darmstadt').click();
+  await expect(btn(page, 'Für 42,99 € buchen')).toBeVisible(); expect(errors).toEqual([]);
 });

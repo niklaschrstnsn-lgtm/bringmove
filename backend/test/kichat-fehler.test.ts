@@ -14,3 +14,12 @@ test('Uhrzeit und Tag nur aus den Worten des Kunden', () => {
   assert.equal(timeFrom('Um 10 Uhr morgens').slot, '10:00–12:00');
   assert.equal(dayFrom('Um 10 Uhr morgens', '2027-01-01', ['2027-01-01', '2027-01-02']).named, false);
 });
+
+test('Filter: keine falschen Treffer, Reisepass wird nicht verkauft', async () => {
+  const { contactFindings } = await import('../src/contact.ts'), { riskCheck } = await import('../src/market.ts');
+  for (const ok of ['Das Signal im Keller ist schlecht', 'Der Messenger Bag ist dabei', 'Lampe in Signalrot']) assert.deepEqual(contactFindings(ok), [], ok);
+  for (const bad of ['Schreib mir über Signal', 'meine Signal Nummer', 'per Messenger']) assert.equal(contactFindings(bad).length, 1, bad);
+  assert.ok(riskCheck('PS5 Spiel', 'Ab 18, viele Waffen im Spiel'), 'geht in die Prüfung, wird nicht abgelehnt');
+  assert.throws(() => riskCheck('Karton', 'Pistole mit Munition'));
+  assert.throws(() => riskCheck('Reisepass', ''));
+});
