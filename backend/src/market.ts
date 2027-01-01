@@ -137,7 +137,7 @@ const DAY = 86400_000;
 /* Verbotene Artikel im Marktplatz (Startliste, Freigabe durch den Eigentümer: H-17): die gemeinsame Regel aus regeln.ts
  * (ganze Wörter, „Waffeleisen“ ist erlaubt) und dazu, was nur beim Verkaufen verboten ist. */
 const SALE_ALWAYS = /^(betäubungsmittel|rezeptpflichtige?[nrs]?|replikas?|gutscheincodes?)$|fälschung|gefälscht/;
-const SALE_WORDS = /^(e?zigaretten?|zigarren?|tabak|schnaps|schnäpse|alkohol|spirituosen|wodka|whisky|whiskey|(personal|studenten|schwerbehinderten|blanko)?ausweise?|(führer|blankoführer)scheine?|accounts?)$|(tabak|schnaps)$/;
+const SALE_WORDS = /^(e?zigaretten?|zigarren?|tabak|schnaps|schnäpse|alkohol|spirituosen|wodka|whisky|whiskey|(personal|studenten|schwerbehinderten|blanko)?ausweise?|reisep(a|\u00e4)sse?|(führer|blankoführer)scheine?|accounts?)$|(tabak|schnaps)$/;
 const SALE_PHRASE = /(^| )(konto zu verkaufen|gutschein code|lebende?s? tiere?)( |$)/;
 /* Kontaktdaten/Links im Text → Prüfung (Schutz vor Betrug außerhalb der Plattform) */
 const CONTACT_PATTERNS: [RegExp, string][] = [
@@ -195,10 +195,12 @@ export function riskCheck(title: string, description: string | null): string | n
   const text = `${title}\n${description ?? ''}`;
   const inTitle = itemRule(title), inText = itemRule(description ?? ''), words = itemWords(text), list = words.split(' ');
   // In der Beschreibung zählen Tiere und Essen nicht: „Nichtraucherhaushalt, ein Hund“ ist kein Angebot
-  const textBlock = inText?.kind === 'block' && !['animal', 'food'].includes(inText.group);
+  // Bei Spielen, Filmen und Büchern beschreibt „Waffen“ den Inhalt: nicht ablehnen, das Team sieht es sich an
+  const media = inText?.group === 'weapon' && !inTitle && /(^| )(\p{L}*spiele?|game|film|dvd|blu ?ray|buch|b\u00fccher|roman|comic|lego|playmobil|ps[345]|xbox|nintendo)( |$)/u.test(itemWords(title));
+  const textBlock = inText?.kind === 'block' && !['animal', 'food'].includes(inText.group) && !media;
   if (inTitle?.kind === 'block' || textBlock || list.some(w => SALE_ALWAYS.test(w) || /^(welpen?|kätzchen)$/.test(w)) || SALE_PHRASE.test(words) || itemWords(title).split(' ').some(w => SALE_WORDS.test(w)))
     fail(400, 'prohibited', 'Dieser Artikel darf auf BringMove nicht angeboten werden. Bitte sieh dir die erlaubten Artikel in der Hilfe an.');
-  if (inTitle || list.some(w => SALE_WORDS.test(w))) return 'Artikel bitte ansehen: könnte nicht erlaubt sein'; // unklar („Messer“, „Abholung mit Ausweis“)
+  if (media || inTitle || list.some(w => SALE_WORDS.test(w))) return 'Artikel bitte ansehen: könnte nicht erlaubt sein'; // unklar („Messer“, „Abholung mit Ausweis“)
   for (const [re, reason] of CONTACT_PATTERNS) if (re.test(text)) return reason;
   return null;
 }

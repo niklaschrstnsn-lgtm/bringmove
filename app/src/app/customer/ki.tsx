@@ -4,10 +4,14 @@
  * Fällt die KI aus, geht es mit dem Formular weiter, mit allem, was schon gesagt wurde. */
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Platform, Pressable, TextInput, View } from 'react-native';
+import { useQuery } from '@tanstack/react-query';
+import { get, post, type Listing } from '@/lib/api';
+import { dayText } from '@/lib/draft';
 import { Redirect, router } from 'expo-router';
 import { AlarmNote } from '@/components/AiFill';
 import { ChatPhoto, type ItemIdea } from '@/components/ChatPhoto';
 import { HitList } from '@/components/HitList';
+import { ListingCard } from '@/components/ListingCard';
 import { Robot } from '@/components/Easy';
 import { MicButton } from '@/components/MicButton';
 import { Button, Icon, LinkBtn, Photo, Screen, T } from '@/components/ui';
@@ -26,7 +30,7 @@ import { useServicesLive } from '@/lib/services';
 import { shopsLive } from '@/lib/shops';
 import { marketPath, useSession } from '@/lib/session';
 import { useDictation } from '@/lib/speech';
-import { C, F } from '@/lib/theme';
+import { C, F, R } from '@/lib/theme';
 
 type Line = { me?: boolean; text: string; photo?: string; /** nur auf dem Gerät, geht nie an die KI (die Begrüßung nennt den Vornamen) */ local?: boolean };
 const SIZE_WORD: Record<string, string> = { XS: 'sehr klein, passt in einen Rucksack', S: 'klein, wie ein Karton', M: 'mittel, wie ein Stuhl', L: 'groß, wie ein Sofa oder Schrank' };
@@ -71,7 +75,9 @@ export default function AiChat() {
     // Mitten in einer Anfrage ist „bitte aufbauen“ eine Antwort, kein neuer Wunsch. Ansicht und Vorlesen gehen immer
     const point = pointerFor(words, { services, market, talk: canCall(), easy: true });
     if (point && (point.action || (!fields.title && !asking))) { setPointer(point); reply(shown, point.say, false); return; }
-    const nextPlaces = readPlaces(words, places, asking, me?.homeAddress); setPlaces(nextPlaces); setBusy(true);
+    const nextPlaces = readPlaces(words, places, asking, me?.homeAddress); setPlaces(nextPlaces);
+    if (nextPlaces.open && nextPlaces.open !== places.open) { setDone(false); reply(shown, `Ist ${nextPlaces.open.street} die neue Abholadresse oder die neue Lieferadresse?`); return; }
+    setBusy(true);
     const r = await askChat({ lines: shown.filter(l => !l.local).map(l => ({ me: !!l.me, text: l.text })), fields, have: haveOf(nextPlaces), priceWanted });
     setBusy(false);
     if (!r.reply) { const why = r.message ?? 'Die KI-Hilfe ist gerade nicht verfügbar.'; setDown(why); if (call.active.current) { call.say(why, false); } return; }
@@ -90,6 +96,18 @@ export default function AiChat() {
   });
   useEffect(() => { const t = setTimeout(() => begin(), 0); return () => clearTimeout(t); }, []);
   useEffect(() => { if (Platform.OS === 'web' && lines.length > 1) end.current?.scrollIntoView?.({ block: 'end', behavior: 'smooth' }); }, [lines.length, busy, stop, down]);
+  // Wie viele Kuriere würden wir fragen? Dieselbe echte Zahl wie in der Übersicht (cargo.ts)
+  const size = fields.size, helpers = fields.helpers ?? (size === 'L' || fields.weight === 'heavy' ? 1 : 0);
+  const fit = useQuery({ queryKey: ['kifit', size, helpers, fields.weight, places.pickup.zip, places.drop.zip, fields.assembly, fields.day, fields.slot], enabled: done && !!size && !!places.pickup.zip, staleTime: 30_000,
+    queryFn: () => post<{ couriers: number | null }>('/orders/fit', { size, helpers, weight: fields.weight ?? 'unknown', category: fields.assembly && fields.assembly !== 'none' ? 'Möbel' : '', assembly: fields.assembly ?? 'none',
+      pickupFloor: fields.pickupFloor ?? 0, pickupElevator: !!fields.pickupLift, dropFloor: fields.dropFloor ?? 0, dropElevator: !!fields.dropLift, pickupZip: places.pickup.zip, dropZip: places.drop.zip, ...(fields.day && fields.slot ? { date: fields.day, slot: fields.slot } : {}) }) });
+  const couriers = done ? fit.data?.couriers ?? null : null;
+  // Kuriere mit eigenem Festpreis, die zu Größe, Helfern und beiden Orten passen: echte, veröffentlichte Angebote, nie erfundene
+  const offers = useQuery({ queryKey: ['kioffers', size, places.pickup.zip], enabled: done && !!size && !!places.pickup.zip, staleTime: 30_000, queryFn: () => get<Listing[]>(`/listings?size=${size}&zip=${places.pickup.zip}`) });
+  const picks = done ? (offers.data ?? []).filter(l => l.bookable && !l.mine && !!l.driver && helpers <= l.helpers && (l.area === 'all' || l.area.some(a => a.zip === places.drop.zip))).slice(0, 3) : [];
+  const where = (x: Places['pickup']) => [x.street, x.zip].filter(Boolean).join(', ');
+  // Die Karte mit den Angaben ganz zeigen, sobald sie da ist
+  useEffect(() => { if (Platform.OS === 'web' && done) end.current?.scrollIntoView?.({ block: 'end', behavior: 'smooth' }); }, [done, couriers, picks.length]);
   if (!me) return <Redirect href="/" />;
   if (!on) return <Redirect href={me.ai?.available ? '/ki-hilfe' : '/customer' as any} />;
 
@@ -113,15 +131,17 @@ export default function AiChat() {
   };
   const send = () => { const t = text.trim(); if (t && !busy) void answer(t); };
   return <Screen gap={12} header={<ChatHead name="KI-Assistent" sub="Sucht und plant mit dir" fallback="/customer" face={<Robot size={58} />} />}
-    footer={done ? <Button label="Übersicht öffnen" arrow onPress={() => finish()} /> : call.phase !== 'off' ? <View style={{ gap: 10, alignItems: 'center' }}>
+    footer={call.phase !== 'off' ? <View style={{ gap: 10, alignItems: 'center' }}>
       <T w="bold" size={16} color={C.navy} accessibilityLiveRegion="polite">{busy || call.phase === 'think' ? 'Einen Moment …' : call.phase === 'speak' ? 'Ich spreche …' : call.phase === 'listen' ? 'Ich höre dir zu …' : 'Tippen und antworten'}</T>
       {!!call.said && <T raw size={15} color={C.muted} center>{call.said}</T>}
       {!!call.problem && call.phase === 'wait' && <T size={14} color={C.red} center accessibilityLiveRegion="polite">{call.problem}</T>}
+      {done && <Button label="Ja, Kuriere fragen" arrow onPress={() => finish()} style={{ alignSelf: 'stretch' }} />}
       <Pressable disabled={busy} onPress={call.phase === 'listen' ? call.stop : call.listen} accessibilityRole="button" accessibilityLabel={call.phase === 'listen' ? 'Fertig gesprochen' : 'Jetzt antworten'} style={({ pressed }) => ({ width: 76, height: 76, borderRadius: 38, alignItems: 'center', justifyContent: 'center', backgroundColor: call.phase === 'listen' ? C.red : C.bubble || C.fill, opacity: busy ? 0.45 : pressed ? 0.8 : 1 })}><Icon name="mic" size={34} color="#fff" /></Pressable>
       <Button small kind="danger" icon="phone" label="Auflegen" onPress={call.end} style={{ alignSelf: 'stretch' }} />
       <T size={12.5} color={C.muted} center>Hier spricht ein Computer. Vorlesen und Zuhören macht dein Browser, zum Beispiel über Google oder Apple.</T>
     </View> : <View style={{ gap: 8 }}>
-      {canCall() && !stop?.alarm && <Button small kind="outline" icon="phone" label="Mit der KI sprechen" disabled={busy || !lines.length} onPress={() => { mic.cancel(); call.start([...lines].reverse().find(l => !l.me)?.text ?? 'Was soll transportiert werden?'); }} />}
+      {done && <Button label="Ja, Kuriere fragen" arrow onPress={() => finish()} />}
+      {canCall() && !stop?.alarm && !done && <Button small kind="outline" icon="phone" label="Mit der KI sprechen" disabled={busy || !lines.length} onPress={() => { mic.cancel(); call.start([...lines].reverse().find(l => !l.me)?.text ?? 'Was soll transportiert werden?'); }} />}
       {!!mic.problem && <T size={14} color={C.red} accessibilityLiveRegion="polite">{mic.problem}</T>}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <ChatPhoto disabled={busy} onPhoto={photo} onIdea={seen} />
@@ -132,6 +152,18 @@ export default function AiChat() {
       </View></View>}>
     <View accessibilityLiveRegion="polite" style={{ gap: 8 }}>{lines.map((l, i) => <Bubble key={i} mine={l.me} tail={!lines[i + 1] || !!lines[i + 1].me !== !!l.me}>{l.photo ? <Photo source={{ uri: l.photo }} accessibilityLabel="Dein Foto" style={{ width: 180, height: 135, borderRadius: 12 }} /> : <T raw size={17} color={l.me ? '#fff' : C.ink}>{l.text}</T>}</Bubble>)}
       {busy && <T size={14.5} color={C.muted} style={{ marginLeft: 8 }}>Einen Moment …</T>}</View>
+    {done && !busy && <View accessibilityLabel="Deine Angaben" style={{ gap: 6, borderWidth: 1, borderColor: C.line, borderRadius: R.card, backgroundColor: C.card, padding: 14 }}>
+      <T raw w="bold" size={16} color={C.navy}>{fields.title}</T>
+      <T raw size={14.5} color={C.ink}>Abholung: {where(places.pickup)}</T>
+      <T raw size={14.5} color={C.ink}>Lieferung: {where(places.drop)}</T>
+      {!!fields.day && <T size={14.5} color={C.ink}>Wann: {dayText(fields.day)}{fields.slot ? `, ${fields.slot} Uhr` : ''}</T>}
+      {couriers != null && <T w="semibold" size={14.5} color={C.navy}>{couriers ? `${couriers} ${couriers === 1 ? 'Kurier' : 'Kuriere'} mit passendem Fahrzeug in der Gegend. Zugesagt hat noch niemand.` : picks.length ? 'Für eine Anfrage ist gerade kein Kurier gemeldet. Unten stehen Festpreise, abschicken kannst du trotzdem.' : 'Gerade ist kein passender Kurier gemeldet. Du kannst trotzdem abschicken.'}</T>}
+      <T size={13} color={C.muted}>Stimmt etwas nicht? Schreib es einfach.</T>
+    </View>}
+    {!busy && picks.length > 0 && <View style={{ gap: 8 }}>
+      <T w="bold" size={15} color={C.navy}>Diese Kuriere passen und haben einen Festpreis</T>
+      {picks.map(l => <ListingCard key={l.id} l={l} onPress={() => { call.end(); router.push(`/listings/${l.id}` as any); }} />)}
+    </View>}
     {!busy && <HitList hits={hits} onOpen={to => { call.end(); router.push(to as any); }} />}
     {wanted && !busy && <View style={{ gap: 8 }}>
       {wanted.kind === 'helper' && services && <Button small label="Helfer anfragen" onPress={() => { call.end(); router.push('/helfer/neu' as any); }} />}

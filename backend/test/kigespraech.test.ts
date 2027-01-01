@@ -55,7 +55,7 @@ test('Adressen gehen nie hinaus, die App schickt nur „vorhanden“ und die PLZ
   says('Dann habe ich alles.', {});
   const f = { title: 'Couch', size: 'L', pickupTown: 'Griesheim', dropTown: 'Darmstadt', day: '2030-01-01', slot: '14:00–16:00', pickupFloor: 2, dropFloor: 0 };
   const r = await talk(u.t, [[true, 'Abholung Rheinstraße 12, 64347 Griesheim, bei Lea Muster, Tel 0151 23456789, Lieferung Am Karlshof 4, 64287']], { fields: f, have: { pickupAddress: true, dropAddress: true, pickupZip: '64347', dropZip: '64287' } });
-  assert.equal(r.body.done, true); assert.match(r.body.reply, /^Super, ich habe alles\. Ich öffne dir jetzt die Übersicht\./);
+  assert.equal(r.body.done, true); assert.match(r.body.reply, /^Super, ich habe alles\. Soll ich Kuriere dafür fragen\?/);
   const out = JSON.stringify(sent.at(-1)); for (const s of ['Rheinstra', '64347', 'Lea', 'Muster', '0151', 'Karlshof', '64287']) assert.ok(!out.includes(s), s);
   assert.ok(out.includes('vorhanden'));
 });
@@ -80,7 +80,7 @@ test('Antworten mit Preis, Zusage oder Privatem werden verworfen; dann geht es o
 });
 test('Fremde Felder und unerlaubte Werte fallen weg, Platzhalter werden nicht wiederholt', () => {
   const c = cleanChat({ reply: 'Ich habe [Adresse] notiert. Wann passt es?', fields: { title: 'Ruf 0151 23456789', size: 'XXL', pickupTown: 'Rheinstraße 12', pickupFloor: 99, measure: 'groß', weight: 'superschwer', book: true, price: 5 }, asking: 'buchen', wantsPrice: 'ja' }, []);
-  assert.deepEqual(c, { reply: 'Ich habe die Adresse notiert. Wann passt es?', fields: {}, asking: null, wantsPrice: false });
+  assert.deepEqual(c, { reply: 'Wann passt es?', fields: {}, asking: null, wantsPrice: false });
   assert.equal(cleanChat('Hallo', []), null); assert.equal(cleanChat({ reply: '' }, []), null);
 });
 test('Was fehlt, in fester Reihenfolge; Stockwerke nur bei Großem', () => {
@@ -97,4 +97,23 @@ test('Ohne Zustimmung kein Aufruf; eigene Tagesgrenze; Protokoll ohne Text', asy
   const row = one("SELECT * FROM ai_calls WHERE user_id = ? AND purpose = 'gespraech'", u.id)!; assert.ok(!JSON.stringify(row).includes('Hallo'));
   for (let i = 0; i < CHAT_PER_DAY; i++) run("INSERT INTO ai_calls (id, user_id, at, purpose, model, input_tokens, output_tokens, cost_micros, result) VALUES (?,?,?,'gespraech','m',0,0,0,'ok')", `x${n}_${i}`, u.id, now());
   assert.equal((await talk(u.t, [[true, 'Sofa']])).status, 429);
+});
+test('Die App führt: leere Rückfragen werden ersetzt, ein Nein zählt, keine Helferfrage beim Karton', async () => {
+  const u = await user();
+  const f = { title: 'Paket', size: 'S', pickupTown: 'Darmstadt', dropTown: 'Darmstadt' };
+  says('Alles klar. Brauchst du noch etwas?', {});
+  let r = await talk(u.t, [[true, 'Nein']], { fields: f });
+  assert.match(r.body.reply, /^Alles klar\. An welchem Tag soll abgeholt werden\?$/); assert.equal(r.body.asking, 'day');
+  says('Verstanden. Brauchst du einen Helfer oder etwas zum Aufbauen?', {});
+  r = await talk(u.t, [[true, 'Ein Paket']], { fields: f });
+  assert.doesNotMatch(r.body.reply, /Helfer|Aufbau/); assert.match(r.body.reply, /Welcher Tag|An welchem Tag/);
+  says('Wann passt es?', {});
+  r = await talk(u.t, [[false, 'Brauchst du einen Helfer?'], [true, 'Nein']], { fields: { ...f, title: 'Sofa', size: 'L' } });
+  assert.equal(r.body.fields.helpers, 0);
+  says('Wie nennst du das Paket kurz?', {});
+  r = await talk(u.t, [[true, 'Was meinst du?']], { fields: f });
+  assert.match(r.body.reply, /An welchem Tag/);
+  says('Noch etwas?', {});
+  r = await talk(u.t, [[true, 'Hast du einen Fahrer gefunden?']], { fields: f });
+  assert.match(r.body.reply, /^Noch nicht: Die Anfrage ist noch nicht abgeschickt\./);
 });

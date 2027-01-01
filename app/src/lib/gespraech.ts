@@ -60,7 +60,7 @@ const liftIn = (said: string): boolean | null => { const s = plain(said); return
 const DIGIT_ZIP = [/(?<!\d)\d{5}(?!\d)/, /(?<!\d)\d{2}[ .]\d{3}(?!\d)/, /(?<!\d)(?:\d ){4}\d(?!\d)/, /(?<!\d)\d{2} \d{2} \d(?!\d)/];
 const NAMES: [RegExp, string][] = [[/\bbessungen\b/, '64285'], [/\bkranichstein\b/, '64289'], [/\barheilgen\b/, '64291'], [/\beberstadt\b/, '64297'], [/\bgriesheim\b/, '64347'], [/\bpfungstadt\b/, '64319'],
   [/\bdarmstadt (stadt)?mitte\b|\b(innenstadt|stadtmitte)\b/, '64283'], [/\bdarmstadt ost\b/, '64287'], [/\bdarmstadt nord\b/, '64293'], [/\bdarmstadt west\b/, '64295']];
-const KIND = /(stra(ß|ss)e|str\.?|weg|platz|allee|gasse|ring|ufer|damm|pfad|steig|promenade|chaussee|landstr(aße)?|berg|hof|markt|graben|wiese|garten|feld)$/i;
+export const STREET_KIND = /(stra(ß|ss)e|str\.?|weg|platz|allee|gasse|ring|ufer|damm|pfad|steig|promenade|chaussee|landstr(aße)?|berg|hof|markt|graben|wiese|garten|feld)$/i;
 const STOP = new Set('ich du er sie es wir ihr wohne wohnt wohnen bei beim meiner meinem meine mein unserer unserem seiner ihrer schwester bruder tochter sohn mutter vater freundin freund nachbarin nachbar enkel enkelin bekannten tante onkel ist das die der den dem in und nach zur zum zu von vom aus aber nein ja bitte also adresse abholen geholt gebracht bringen holen soll sollen es genau hier dort lautet heisst strasse:'.split(' '));
 /** Straße mit Hausnummer und Postleitzahl aus einem gesprochenen Satz */
 export function addressIn(said: string): { street?: string; zip?: string } {
@@ -74,11 +74,11 @@ export function addressIn(said: string): { street?: string; zip?: string } {
       const words = m[1].split(/[\s,]+/).filter(Boolean), out: string[] = [];
       for (let i = words.length - 1; i >= 0 && out.length < 5; i--) {
         const w = plain(words[i]);
-        if (out.length && /^(am|im|an|auf|unter|ober|hinter|vor)$/.test(w)) { if (!KIND.test(out.at(-1)!) || out.length > 1) out.unshift(words[i]); break; } // „Am Karlshof“, „An der Kirche“
-        if (out.length && /^(der|den|dem)$/.test(w) && /^(an|auf|in|unter|hinter|vor)$/.test(plain(words[i - 1] ?? '')) && !KIND.test(out.at(-1)!)) { out.unshift(words[i - 1], words[i]); break; }
+        if (out.length && /^(am|im|an|auf|unter|ober|hinter|vor)$/.test(w)) { if (!STREET_KIND.test(out.at(-1)!) || out.length > 1) out.unshift(words[i]); break; } // „Am Karlshof“, „An der Kirche“
+        if (out.length && /^(der|den|dem)$/.test(w) && /^(an|auf|in|unter|hinter|vor)$/.test(plain(words[i - 1] ?? '')) && !STREET_KIND.test(out.at(-1)!)) { out.unshift(words[i - 1], words[i]); break; }
         if (STOP.has(w)) break;
         out.unshift(words[i]);
-        if (/.{4,}/.test(words[i]) && KIND.test(words[i]) && !/^(stra(ß|ss)e|weg|platz|allee|gasse|ring|ufer|damm|markt)$/i.test(words[i])) { if (/(hof|berg|markt|graben|wiese|garten|feld|ufer|damm)$/i.test(words[i]) && /^(am|im)$/.test(plain(words[i - 1] ?? ''))) out.unshift(words[i - 1]); break; } // „Rheinstraße“ ist vollständig, „Heidelberger Straße“ braucht das Wort davor
+        if (/.{4,}/.test(words[i]) && STREET_KIND.test(words[i]) && !/^(stra(ß|ss)e|weg|platz|allee|gasse|ring|ufer|damm|markt)$/i.test(words[i])) { if (/(hof|berg|markt|graben|wiese|garten|feld|ufer|damm)$/i.test(words[i]) && /^(am|im)$/.test(plain(words[i - 1] ?? ''))) out.unshift(words[i - 1]); break; } // „Rheinstraße“ ist vollständig, „Heidelberger Straße“ braucht das Wort davor
       }
       const name = out.join(' ');
       if (name.replace(/[^A-Za-zÄÖÜäöüß]/g, '').length >= 3 && !/^(stra(ß|ss)e|weg|platz)$/i.test(name)) { street = `${name[0].toUpperCase()}${name.slice(1)} ${m[2]}${m[3] ? m[3].toLowerCase() : ''}`; after = rest.slice(m[0].length); }
