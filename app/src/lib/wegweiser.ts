@@ -65,6 +65,7 @@ const SAY_FORBIDDEN: Partial<Record<string, string>> = {
   animal: 'Lebende Tiere dürfen unsere Kuriere nicht transportieren.',
   weapon: 'Waffen und Teile davon dürfen unsere Kuriere nicht transportieren.',
   drug: 'Das dürfen unsere Kuriere nicht transportieren.',
+  cash: 'Bargeld dürfen unsere Kuriere nicht transportieren.',
 };
 const quote = (t: string) => `„${t.length > 60 ? t.slice(0, 59).trimEnd() + '…' : t}“`;
 

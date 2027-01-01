@@ -6,7 +6,7 @@
  * Geprüft wird jedes Wort für sich, nicht mehr jeder Wortteil: „Waffeleisen“, „Hundebett“ und „Sortierregal“ sind erlaubt,
  * „Waffe“, „Schäferhund“ und „Benzinkanister“ bleiben gesperrt.
  * Drei Ergebnisse: gesperrt (block), unklar (ask: der Kunde bestätigt, sonst sieht das Team es sich an) oder erlaubt (null). */
-export type ItemGroup = 'weapon' | 'fire' | 'danger' | 'animal' | 'drug' | 'medicine' | 'food';
+export type ItemGroup = 'weapon' | 'fire' | 'danger' | 'animal' | 'drug' | 'medicine' | 'food' | 'cash';
 export type ItemRule = { kind: 'block' | 'ask'; group: ItemGroup };
 
 /** Haustiere, die eindeutig sind. Mehrdeutige Wörter („Pferd“, „Ente“) stehen in ASK_ANIMAL */
@@ -63,6 +63,12 @@ const PIZZA_GEAR = /(^| )pizza (?=(ofen|öfen|stein|blech|karton|kartons|schiebe
 /** „Transportbox für Katzen“, „Bett für meinen Hund“, „Bild mit Hund“ */
 const FOR_ANIMAL = new RegExp(`(^| )für (?:(?:den|die|das|einen|eine|ein|meinen|meine|unseren|unsere|große|großen|kleine|kleinen|zwei) )*(?:\\p{L}*hunde?n?|\\p{L}*katzen?|${PET})(?= |$)`, 'gu');
 const PICTURE = new RegExp(`(^| )(bild|bilder|gemälde|poster|figur|figuren|statue|skulptur|stofftier|plüschtier|kuscheltier) (?:(?:mit|von|einer|eines|einem) )?(?:${PET})(?= |$)`, 'g');
+
+/** Bargeld ist nur gesperrt, wenn es selbst der Gegenstand ist („Umschlag mit Bargeld“).
+ * „Nur Bargeld“, „Ich zahle mit Bargeld“, „Spielgeld“ oder „Banknoten Sammlung“ bleiben erlaubt, denn bezahlt wird oft bar. */
+const CASH = /^(bargeld|geld|geldscheine?n?|geldb\u00fcndel|m\u00fcnzgeld|banknoten)$/;
+const CASH_FILL = /^(ein|eine|einen|einem|einer|der|die|das|den|dem|mit|in|im|und|voll|voller|von|aus|f\u00fcr|nach|zu|zur|zum|mein|meine|meinen|etwas|viel|euro|umschlag|briefumschlag|tasche|koffer|box|kiste|karton|beutel|sack|b\u00fcndel|ich|m\u00f6chte|will|soll|bitte|transport|transportieren|bringen|liefern|abholen|holen|schicken|lassen)$/;
+const isCash = (words: string[]) => words.some(w => CASH.test(w)) && words.every(w => CASH.test(w) || CASH_FILL.test(w));
 
 export const itemWords = (name: string) => name.normalize('NFC').toLowerCase()
   .replace(/(\p{L})[-‐‑–](?=\p{L})/gu, '$1') // „Hunde-Bett“ ist ein Wort
@@ -123,6 +129,7 @@ export function itemRule(name: string): ItemRule | null {
   const clean = (n: string) => itemWords(n).replace(PICTURE, '$1$2').replace(FOR_ANIMAL, '$1').replace(GEAR_WORDS, '$1').replace(PIZZA_GEAR, '$1').split(' ');
   const words = clean(name), found = rate(words);
   if (found?.kind === 'block') return found;
+  if (isCash(itemWords(name).split(' '))) return { kind: 'block', group: 'cash' };
   const pretend = words.filter(x => PRETEND.test(x));
   for (const w of disguised(name)) { const r = rate([w, ...pretend]); if (r?.kind === 'block') return r; }
   for (const w of pairs(words)) { const r = rate([w, ...pretend]); if (r?.kind === 'block' && r.group !== 'animal' && r.group !== 'food') return r; }
@@ -133,7 +140,7 @@ export const FORBIDDEN_TEXT = 'Dieser Gegenstand darf nicht transportiert werden
 /** Bestätigung, wenn die Bezeichnung unklar ist */
 export const ASK_ITEM: Record<ItemGroup, string> = {
   weapon: 'Ich bestätige: Das ist keine Waffe. Klingen sind sicher verpackt.', animal: 'Ich bestätige: Das ist kein lebendes Tier.', food: 'Ich bestätige: Das ist kein Lebensmittel.',
-  medicine: 'Ich bestätige: Das ist kein Medikament.', drug: 'Ich bestätige: Das sind keine Drogen.', fire: 'Ich bestätige: Das ist kein Feuerwerk.', danger: 'Ich bestätige: Es sind kein Benzin, kein Gas und kein anderer Gefahrstoff dabei. Tanks sind leer.',
+  medicine: 'Ich bestätige: Das ist kein Medikament.', drug: 'Ich bestätige: Das sind keine Drogen.', fire: 'Ich bestätige: Das ist kein Feuerwerk.', cash: 'Ich bestätige: Es ist kein Bargeld dabei.', danger: 'Ich bestätige: Es sind kein Benzin, kein Gas und kein anderer Gefahrstoff dabei. Tanks sind leer.',
 };
 
 /* ---------- Geburtsdatum ---------- */
