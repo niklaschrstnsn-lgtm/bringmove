@@ -163,7 +163,7 @@ export const onWay = (o: Order) => o.status === 'confirmed' && !!o.times.setOff;
 export function runningInfo(o: Order) {
   const { label, tone } = orderState(o), st = { label, tone: tone === 'grey' ? 'blue' as const : tone };
   const info = o.status === 'in_transit' ? `Lieferung nach ${short(o.drop.district)}` : o.status === 'open' ? `${short(o.pickup.district)} → ${short(o.drop.district)}` : o.window.label;
-  const to = o.status === 'open' && o.offerCount ? `/customer/offers/${o.id}` : o.status === 'in_transit' ? `/customer/track/${o.id}` : o.status === 'at_dropoff' ? `/customer/code/${o.id}` : `/customer/order/${o.id}`;
+  const to = o.status === 'open' && o.offerCount ? `/customer/offers/${o.id}` : ['in_transit', 'at_dropoff'].includes(o.status) ? `/customer/track/${o.id}` : `/customer/order/${o.id}`;
   return { ...st, info: `${info}${o.driver ? ` · ${o.driver.name}` : ''}`, to };
 }
 export function RunningOrders({ orders }: { orders: Order[] }) {

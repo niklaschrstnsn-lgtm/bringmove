@@ -42,8 +42,10 @@ test('Beispiel 1: alles in einem Satz, Preis vom Server erst mit den Stockwerken
   assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.reply, 'Alles klar, eine 2-Meter-Couch von Griesheim nach Darmstadt. Wann würde es euch passen?');
   assert.deepEqual([r.body.fields.title, r.body.fields.pickupTown, r.body.done], ['Couch', 'Griesheim', false]); assert.equal(r.body.missing[0], 'day');
   const f1 = r.body.fields, day = sent.at(-1).response_format.json_schema.schema.properties.fields.properties.day.enum[6];
+  // Wochentag zum Datum, nie der heutige: Sonst fragt der Server zu Recht „heute oder in einer Woche?“ (der Test war jeden Samstag rot)
+  const tag = new Date(day + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'long', timeZone: 'UTC' });
   says('Das hängt vom Tragen ab. Muss die Couch Treppen runter oder hoch?', { day, slot: '14:00–16:00' }, { asking: 'pickupFloor', wantsPrice: true });
-  r = await talk(u.t, [[true, '...'], [false, '...'], [true, 'Samstag nachmittag. Was kostet das ungefähr?']], { fields: f1 });
+  r = await talk(u.t, [[true, '...'], [false, '...'], [true, `${tag} nachmittag. Was kostet das ungefähr?`]], { fields: f1 });
   assert.equal(r.body.reply, 'Das hängt vom Tragen ab. Muss die Couch Treppen runter oder hoch?'); assert.equal(r.body.priceWanted, true);
   says('Jetzt fehlen mir nur noch die beiden Adressen.', { pickupFloor: 2, pickupLift: false, dropFloor: 0 }, { asking: 'pickupAddress' });
   r = await talk(u.t, [[true, 'Zweiter Stock ohne Aufzug, bei meinem Vater Erdgeschoss.']], { fields: { ...f1, day, slot: '14:00–16:00' }, priceWanted: true });
