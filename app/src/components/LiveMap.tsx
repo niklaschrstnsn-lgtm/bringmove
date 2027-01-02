@@ -22,8 +22,9 @@ const STREET = 16, MIN = 9, MAX = 18;
 type Mid = { x: number; y: number };
 
 /** `follow`: startet nah am Kurier und wandert mit; sonst (und ohne Kurier) die ganze Strecke */
-export function LiveMap({ pickup, drop, driver, heading, route = [], target = 'drop', height = 360, follow = false, solid = false, inset = 0 }: {
+export function LiveMap({ pickup, drop, driver, heading, route = [], target = 'drop', height = 360, follow = false, solid = false, inset = 0, calm = false, focus, pill, car = false }: {
   pickup: Pt; drop: Pt; driver?: Pt | null; heading?: number | null; route?: [number, number][]; target?: 'pickup' | 'drop'; height?: number; follow?: boolean; /** Wegbeschreibung: durchgezogene, kräftige Linie */ solid?: boolean; /** so viel verdeckt ein Hinweis oben: Knöpfe und Quellenangabe rutschen darunter */ inset?: number;
+  /** ruhige, graue Karte hinter einem Blatt (Kundensicht) */ calm?: boolean; /** ohne Kurierposition nur diesen Ort zeigen */ focus?: 'pickup' | 'drop'; /** Schild am Ziel, z. B. „Lieferort“ */ pill?: string; /** Kurier als Auto von oben statt als Pfeil */ car?: boolean;
 }) {
   const [width, setWidth] = useState(0);
   const [mode, setMode] = useState<'follow' | 'all' | 'free'>(follow ? 'follow' : 'all');
@@ -37,14 +38,15 @@ export function LiveMap({ pickup, drop, driver, heading, route = [], target = 'd
   const [drag, setDrag] = useState<{ x0: number; y0: number; dx: number; dy: number } | null>(null);
   const onLayout = (e: LayoutChangeEvent) => setWidth(Math.round(e.nativeEvent.layout.width));
   const view = mode === 'follow' && !driver ? 'all' : mode;
-  const pts: Pt[] = [pickup, drop, ...(driver ? [driver] : []), ...route.map(([lat, lng]) => ({ lat, lng }))];
+  const spot = focus && !driver ? (focus === 'pickup' ? pickup : drop) : null;
+  const pts: Pt[] = spot ? [spot] : [pickup, drop, ...(driver ? [driver] : []), ...route.map(([lat, lng]) => ({ lat, lng }))];
   // Ganze Strecke: größte Zoomstufe, bei der alle Punkte mit Rand sichtbar sind
   let fit = STREET;
   if (width && view === 'all') {
     for (; fit > MIN; fit--) {
       const ps = pts.map(p => project(p, fit));
       const w = Math.max(...ps.map(p => p.x)) - Math.min(...ps.map(p => p.x)), h = Math.max(...ps.map(p => p.y)) - Math.min(...ps.map(p => p.y));
-      if (w < width - 80 && h < height - 110) break;
+      if (w < width - 80 && h < height - 110 - (calm ? inset : 0)) break;
     }
   }
   const z = view === 'all' ? fit : near, size = TILE * 2 ** z;
@@ -52,7 +54,7 @@ export function LiveMap({ pickup, drop, driver, heading, route = [], target = 'd
     if (view === 'free') return { x: mid.x * size, y: mid.y * size };
     const ps = view === 'follow' ? [project(driver!, z)] : pts.map(p => project(p, z));
     // Unter einem Hinweis oben rückt die eigene Position in die Mitte des freien Teils (bei gedrehter Karte macht das die Drehung selbst)
-    const below = view === 'follow' && !navi ? inset / 2 : 0;
+    const below = (view === 'follow' && !navi) || calm ? inset / 2 : 0;
     return { x: (Math.max(...ps.map(p => p.x)) + Math.min(...ps.map(p => p.x))) / 2, y: (Math.max(...ps.map(p => p.y)) + Math.min(...ps.map(p => p.y))) / 2 + 20 - below }; // etwas Platz für die Karte darunter
   };
   const c = center(), cx = c.x - (drag?.dx ?? 0), cy = c.y - (drag?.dy ?? 0);
@@ -81,7 +83,7 @@ export function LiveMap({ pickup, drop, driver, heading, route = [], target = 'd
         onResponderRelease={endDrag} onResponderTerminate={endDrag}>
         {/* Die eigene Position steht im unteren Drittel, gedreht wird um sie herum */}
         <View style={[{ position: 'absolute', left: 0, top: 0, width, height }, turned && { transformOrigin: `${width / 2}px ${height / 2}px`, transform: [{ translateY: height * 0.2 }, { rotate: `${-turn}deg` }] }, turned && Platform.OS === 'web' && ({ transition: 'transform 0.7s ease' } as object)]}>
-        {tiles.map(t => <Image key={`${z}-${t.x}-${t.y}`} source={{ uri: tileUrl(z, t.x, t.y, turned ? heading ?? 0 : 0) }} style={{ position: 'absolute', left: t.x * TILE - left, top: t.y * TILE - top, width: TILE, height: TILE }} />)}
+        {tiles.map(t => <Image key={`${z}-${t.x}-${t.y}`} source={{ uri: tileUrl(z, t.x, t.y, turned ? heading ?? 0 : 0) }} style={[{ position: 'absolute', left: t.x * TILE - left, top: t.y * TILE - top, width: TILE, height: TILE }, calm && Platform.OS === 'web' && ({ filter: 'grayscale(0.85) brightness(1.04)' } as object)]} />)}
         {!!width && <Svg width={width + more * 2} height={height + more * 2} viewBox={`${-more} ${-more} ${width + more * 2} ${height + more * 2}`} style={{ position: 'absolute', left: -more, top: -more }}>
           {route.length > 1 && <Polyline points={line(route)} fill="none" stroke={C.fill} strokeOpacity={solid ? 0.8 : 0.45} strokeWidth={solid ? 7 : 5} strokeDasharray={solid ? undefined : '2 9'} strokeLinecap="round" strokeLinejoin="round" />}
           {/* Abholung (grün) und Ziel (dunkelblau, Fahne) */}
@@ -89,11 +91,17 @@ export function LiveMap({ pickup, drop, driver, heading, route = [], target = 'd
           <G x={D.x} y={D.y}><Circle r={12} fill={C.deep} stroke="#fff" strokeWidth={3} /><Path d="M-3 5 V-6 L5 -3 L-3 0" stroke="#fff" strokeWidth={2} fill="#fff" strokeLinejoin="round" /></G>
           {V && <G x={V.x} y={V.y}>
             <Circle r={22} fill={C.fill} opacity={0.15} />
-            <Circle r={13} fill={C.fill} stroke="#fff" strokeWidth={3} />
-            {heading != null && <Path d="M0 -9 L5 3 L0 0 L-5 3 Z" fill="#fff" transform={`rotate(${heading})`} />}
+            {car ? <G transform={`rotate(${heading ?? 0})`}>
+              <Path d="M-9 -13 Q-9 -19 0 -19 Q9 -19 9 -13 V14 Q9 19 0 19 Q-9 19 -9 14 Z" fill="#fff" stroke="#8A93A8" strokeWidth={1.2} />
+              <Path d="M-7 -8 Q0 -12 7 -8 L5.5 -3 H-5.5 Z M-5.5 11 H5.5 L6.5 15 Q0 17 -6.5 15 Z" fill="#1D2540" /><Path d="M-5.5 -1 H5.5 V9 H-5.5 Z" fill="#E6EAF2" />
+            </G> : <Circle r={13} fill={C.fill} stroke="#fff" strokeWidth={3} />}
+            {!car && heading != null && <Path d="M0 -9 L5 3 L0 0 L-5 3 Z" fill="#fff" transform={`rotate(${heading})`} />}
           </G>}
         </Svg>}
         </View>
+        {!!pill && !!width && (() => { const q = target === 'pickup' ? P : D; return <View pointerEvents="none" style={{ position: 'absolute', left: q.x - 70, top: q.y + 18, width: 140, alignItems: 'center' }}>
+          <View style={{ width: 12, height: 12, backgroundColor: '#0A1230', transform: [{ rotate: '45deg' }], marginBottom: -8 }} />
+          <View style={{ backgroundColor: '#0A1230', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 6 }}><T w="semibold" size={16} color="#fff">{pill}</T></View></View>; })()}
       </View>
       <View style={{ position: 'absolute', right: 12, top: inset ? inset + 20 : 28, backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: C.line, overflow: 'hidden' }}>
         <MapBtn label="Karte vergrößern" text="+" off={z >= MAX} onPress={() => zoom(1)} />

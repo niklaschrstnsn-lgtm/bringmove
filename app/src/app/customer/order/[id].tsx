@@ -31,8 +31,8 @@ function CourierNow({ o }: { o: Order }) {
       : o.status === 'in_transit' ? { icon: 'truck' as const, title: `${name} bringt die Lieferung`, text: `Abgeholt um ${hm(o.times.pickup!)} Uhr` }
         : o.status === 'at_dropoff' ? { icon: 'home' as const, title: `${name} ist am Lieferort`, text: `Dort${at(o.times.atDropoff)}` } : null;
   if (!now) return null;
-  return <View accessibilityLiveRegion="polite"><Card padded style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}><Icon name={now.icon} size={28} color={C.blue} />
-    <View style={{ flex: 1, gap: 2 }}><T w="bold" size={17} color={C.navy}>{now.title}</T><T size={14} color={C.muted}>{now.text}</T></View></Card></View>;
+  return <View accessibilityLiveRegion="polite"><Card padded onPress={() => router.push(`/customer/track/${o.id}`)} style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}><Icon name={now.icon} size={28} color={C.blue} />
+    <View style={{ flex: 1, gap: 2 }}><T w="bold" size={17} color={C.navy}>{now.title}</T><T size={14} color={C.muted}>{now.text}</T></View><Icon name="right" size={22} color={C.muted} /></Card></View>;
 }
 
 export default function OrderDetail() {
