@@ -21,7 +21,7 @@ import { ago, firstName, hm, nb, rating } from '@/lib/format';
 function headline(o: Order, t?: Track): [string, string] {
   const name = firstName(o.driver!.name), min = t?.remainingMin;
   if (o.status === 'at_dropoff') return [`${name} ist angekommen`, 'Prüfe deinen Gegenstand und zeige dann den Übergabe-Code.'];
-  if (o.status === 'in_transit') return min != null ? [`${name} kommt in ca. ${min} Min.`, [t?.eta ? `Voraussichtlich um ${hm(t.eta)} Uhr` : '', t?.remainingKm != null ? `noch ${nb(`${String(t.remainingKm).replace('.', ',')} km`)}` : ''].filter(Boolean).join(', ')] : [`${name} bringt die Lieferung`, 'Die Ankunftszeit erscheint gleich.'];
+  if (o.status === 'in_transit') return min != null ? [`${name} kommt in ca. ${min} Min.`, [t?.eta ? `Voraussichtlich um ${hm(t.eta)} Uhr` : '', t?.remainingKm != null ? `noch ${String(t.remainingKm).replace('.', ',')}\u00A0km` : ''].filter(Boolean).join(', ')] : [`${name} bringt die Lieferung`, 'Die Ankunftszeit erscheint gleich.'];
   if (o.status === 'at_pickup') return [`${name} ist am Abholort`, 'Dein Gegenstand wird gerade abgeholt.'];
   if (onWay(o)) return [`${name} ist auf dem Weg zur Abholung`, min != null ? `Noch ca. ${min} Min. bis zum Abholort` : `Losgefahren um ${hm(o.times.setOff!)} Uhr`];
   if (o.status === 'delivered') return ['Zugestellt', `${name} hat deine Lieferung übergeben.`];
